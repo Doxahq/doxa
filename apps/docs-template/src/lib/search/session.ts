@@ -5,6 +5,8 @@ import {
 } from "@doxahq/contracts/docs-search";
 import type { BrowserSearchEngine } from "@doxahq/docs-search/browser";
 
+import { prefersLessData } from "@/src/lib/save-data";
+
 /** The site can change its version or provider while a tab stays open. */
 const CONFIG_MAX_AGE_MS = 10 * 60 * 1000;
 const SERVER_MODE: DocsSearchClientConfig = { mode: "server" };
@@ -132,23 +134,6 @@ async function loadSnippets(
   } catch {
     // Results keep their summary line.
   }
-}
-
-interface NetworkInformation {
-  saveData?: boolean;
-  effectiveType?: string;
-}
-
-/** Data saver or a 2G connection: download only after the visitor asks. */
-export function prefersLessData(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const connection = (navigator as Navigator & { connection?: NetworkInformation })
-    .connection;
-  return (
-    connection?.saveData === true ||
-    connection?.effectiveType === "2g" ||
-    connection?.effectiveType === "slow-2g"
-  );
 }
 
 /** Forgets the loaded state. For tests. */

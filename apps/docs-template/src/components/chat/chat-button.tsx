@@ -2,14 +2,18 @@ import { LuMessagesSquare } from "react-icons/lu";
 
 import { Button } from "@/src/components/ui/button";
 import { useChatContext } from "@/src/components/chat/chat-context";
+import { useChatPanelIntent } from "@/src/components/chat/chat-panel";
 
 export function ChatButton() {
   const { isOpen, requestChatInputFocus, setOpen } = useChatContext();
+  const preloadChatPanel = useChatPanelIntent();
 
   return (
     <Button
       variant="outline"
       size="icon"
+      onPointerEnter={preloadChatPanel}
+      onFocus={preloadChatPanel}
       onClick={() => {
         const nextOpen = !isOpen;
         setOpen(nextOpen);

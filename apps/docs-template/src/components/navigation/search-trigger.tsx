@@ -1,18 +1,14 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { LuSearch } from "react-icons/lu";
 
-const loadSearchDialog = () => import("@/src/components/navigation/search");
-const SearchDialog = lazy(loadSearchDialog);
+import type { SearchDialogProps } from "@/src/components/navigation/search";
+import { whenPageIdleAfterLoad } from "@/src/lib/deferred-preload";
+import { preloadableComponent } from "@/src/lib/preloadable-component";
 
-/** The longest wait for an idle moment after the page loads. */
-const PRELOAD_IDLE_TIMEOUT_MS = 1_500;
+const searchDialog = preloadableComponent<SearchDialogProps>(() =>
+  import("@/src/components/navigation/search").then((module) => module.default)
+);
+const SearchDialog = searchDialog.Component;
 
 /**
  * Loads the dialog code and the search index right after the page finishes
@@ -20,37 +16,22 @@ const PRELOAD_IDLE_TIMEOUT_MS = 1_500;
  * goes straight to search finds it ready.
  */
 function preloadSearchWhenIdle(): () => void {
-  let cancelIdle = () => {};
-  const start = () => {
-    if (typeof window.requestIdleCallback === "function") {
-      const handle = window.requestIdleCallback(runPreload, {
-        timeout: PRELOAD_IDLE_TIMEOUT_MS,
-      });
-      cancelIdle = () => window.cancelIdleCallback(handle);
-    } else {
-      const handle = window.setTimeout(runPreload, 200);
-      cancelIdle = () => window.clearTimeout(handle);
-    }
-  };
-  if (document.readyState === "complete") {
-    start();
-    return () => cancelIdle();
-  }
-  window.addEventListener("load", start, { once: true });
+  let cancelled = false;
+  void whenPageIdleAfterLoad().then(() => {
+    if (cancelled) return;
+    void searchDialog.preload();
+    void import("@/src/lib/search").then(({ preloadSearch }) =>
+      preloadSearch()
+    );
+  });
   return () => {
-    window.removeEventListener("load", start);
-    cancelIdle();
+    cancelled = true;
   };
-}
-
-function runPreload(): void {
-  void loadSearchDialog();
-  void import("@/src/lib/search").then(({ preloadSearch }) => preloadSearch());
 }
 
 /** The visitor moved to the search box, so it loads on any connection. */
 function preloadOnIntent(): void {
-  void loadSearchDialog();
+  void searchDialog.preload();
   void import("@/src/lib/search").then(({ preloadSearch }) =>
     preloadSearch({ visitorAsked: true }),
   );

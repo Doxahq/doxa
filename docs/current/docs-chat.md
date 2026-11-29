@@ -14,6 +14,16 @@ The docs chat answers readers' questions on a published docs site, from that sit
 
 The events use the AG-UI names that the chat panel already reads: `TOOL_CALL_START`, `TOOL_CALL_ARGS`, `TOOL_CALL_END`, `TEXT_MESSAGE_*`, `RUN_STARTED`, `RUN_FINISHED` and `RUN_ERROR` (`DocsChatStreamEvent` in `packages/contracts/src/docs-chat.ts`).
 
+## Panel Loading
+
+The chat panel code is about 100 KB gzip with its Markdown parser, so the first page load never includes it (`components/chat/chat-panel.tsx`).
+
+- Answers color code with refractor's common set of 36 languages and 10 more that docs often use (`lib/chat-code-highlight.ts`). Code in another language shows without colors. All of refractor's nearly 300 languages would add about 180 KB gzip.
+- If the site has chat on, the code loads after the `load` event, in an idle moment (`useChatPanelPreload`). With data saver or a 2G connection, it loads only when the visitor points at or focuses a chat control (`useChatPanelIntent`).
+- After its code loads, the panel opens in the frame of the click, with no Suspense fallback (`preloadableComponent`).
+- The panel mounts on its first open and then stays mounted. It slides open and closed, and an answer continues while the panel is closed. A closed panel is `inert`.
+- The server never draws the panel, so the HTML of a page, and its cache, do not change. The platform server build still leaves the chat code out.
+
 ## Security
 
 - The site comes only from the dispatcher's host resolution. The context (`siteId`, `versionId`, `hostname`, `clientKey`) is made by the dispatcher, carried by a service binding, and passed to the origin under the origin key. No field of the reader's request can name a site.

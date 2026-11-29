@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { DemoModeProvider } from "@/src/contexts/demo-mode";
 import { Providers } from "@/src/providers";
 import type { DocsDeliveryCapability } from "@/src/runtime/request-context";
@@ -35,28 +35,16 @@ import {
   ChatProvider,
   useChatContext,
 } from "@/src/components/chat/chat-context";
+import {
+  chatPanelFor,
+  useChatPanelPreload,
+} from "@/src/components/chat/chat-panel";
 import { FloatingChatBar } from "@/src/components/chat/floating-chat-bar";
 import { Navbar } from "@/src/components/navigation/navbar";
 import { NavigationProgress } from "@/src/components/navigation/navigation-progress";
 import globalsCss from "@/src/styles/globals.css?url";
 
 const fallbackConfig = toClientSiteConfig(resolveSiteConfig({}));
-
-// The chat draws only in the browser, after a visitor opens it. On a
-// published site it answers through the dispatcher (`/__doxa/chat`), so the
-// platform server build leaves the chat code out of the server bundle.
-const ChatWithDocs = lazy<ComponentType>(() =>
-  import.meta.env.SSR && import.meta.env.DOXA_OMIT_LOCAL_CONTENT_SOURCE
-    ? Promise.resolve({ default: NoChat })
-    : import("@/src/components/chat").then((module) => ({
-        default: module.ChatWithDocs,
-      }))
-);
-const DemoChatWithDocs = lazy(() =>
-  import("@/src/components/chat/demo-chat").then((module) => ({
-    default: module.DemoChatWithDocs,
-  }))
-);
 
 export const Route = createRootRoute({
   loader: () => loadRootSiteConfig(),
@@ -194,20 +182,24 @@ function serializeDeliveryCapability(
   return JSON.stringify(capability).replace(/</g, "\\u003c");
 }
 
-function NoChat() {
-  return null;
-}
-
 function ChatInterface({ isDemoMode }: { isDemoMode: boolean }) {
   const { isOpen } = useChatContext();
   const { features } = useSiteConfig();
-  if (!isChatAvailable(features)) return null;
+  const chatAvailable = isChatAvailable(features);
+  // The panel mounts on its first open and then stays, so it keeps its
+  // answer and slides closed and open again. The server never draws it.
+  const [hasOpened, setHasOpened] = useState(false);
+  if (isOpen && !hasOpened) setHasOpened(true);
+  useChatPanelPreload(chatAvailable);
+
+  if (!chatAvailable) return null;
+  const ChatPanel = chatPanelFor(isDemoMode).Component;
 
   return (
     <>
-      {isOpen && (
+      {hasOpened && (
         <Suspense fallback={null}>
-          {isDemoMode ? <DemoChatWithDocs /> : <ChatWithDocs />}
+          <ChatPanel />
         </Suspense>
       )}
       {features.ai.floatingInput && !isDemoMode && <FloatingChatBar />}

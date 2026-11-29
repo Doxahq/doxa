@@ -4,9 +4,10 @@ import {
 } from "@doxahq/docs-search/contracts";
 import type { DocsSearchClientConfig } from "@doxahq/contracts/docs-search";
 
+import { prefersLessData } from "@/src/lib/save-data";
+
 import {
   loadBrowserEngine,
-  prefersLessData,
   readSearchConfig,
   readyBrowserEngine,
 } from "./session";

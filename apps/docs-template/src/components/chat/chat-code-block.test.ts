@@ -1,13 +1,12 @@
 import type { Element } from "hast";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import Markdown, { type Options } from "react-markdown";
-import rehypePrism from "rehype-prism-plus";
+import Markdown from "react-markdown";
 import { describe, expect, it } from "vitest";
 
-import { ChatCodeBlock, codeFenceOf } from "./chat-code-block";
+import { CHAT_REHYPE_PLUGINS as REHYPE_PLUGINS } from "@/src/lib/chat-code-highlight";
 
-const REHYPE_PLUGINS: Options["rehypePlugins"] = [[rehypePrism, { ignoreMissing: true }]];
+import { ChatCodeBlock, codeFenceOf } from "./chat-code-block";
 
 /** The `<pre>` node of a fence, after the same highlighter as the chat. */
 function preNodeOf(markdown: string): Element | undefined {

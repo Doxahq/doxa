@@ -35,7 +35,7 @@ const SEARCH_DEBOUNCE_MS = 150;
 
 type SectionFilter = "all" | string;
 
-interface SearchDialogProps {
+export interface SearchDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 }

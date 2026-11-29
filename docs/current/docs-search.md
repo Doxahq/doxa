@@ -125,8 +125,9 @@ These sizes come from the template pages and synthetic pages grown from them (20
 
 ### Page Load
 
-`search-trigger.tsx` starts the work after the `load` event, in an idle moment, within 1.5 seconds. It loads the dialog code and the index. The page never waits for it.
+`search-trigger.tsx` starts the work after the `load` event, in an idle moment, within 2 seconds (`whenPageIdleAfterLoad` in `lib/deferred-preload.ts`). It loads the dialog code and the index. The page never waits for it.
 
+- After its code loads, the dialog opens in the frame of the click (`preloadableComponent` in `lib/preloadable-component.tsx`). A `React.lazy` dialog suspends on each first open, and React holds a Suspense reveal for up to 300 ms.
 - MiniSearch code loads only in browser mode.
 - `loadJSONAsync` yields while it loads, so a large index does not freeze typing.
 - With data saver or a 2G connection, nothing downloads until the visitor moves to the search box. Snippets do not download at all.

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { LuFileText } from "react-icons/lu";
 import Markdown, { type Components } from "react-markdown";
-import rehypePrism from "rehype-prism-plus";
 import remarkGfm from "remark-gfm";
 
+import { CHAT_REHYPE_PLUGINS } from "@/src/lib/chat-code-highlight";
 import { Link } from "@/src/lib/transition";
 import type { ChatMessage, MessagePart } from "@/src/components/chat";
 import { AgentActivityFooter } from "@/src/components/chat/agent-activity";
@@ -120,7 +120,7 @@ function TextBubble({ content, isStreaming }: TextBubbleProps) {
         <div className="chat-prose prose prose-sm max-w-none dark:prose-invert prose-headings:text-sm prose-headings:font-semibold prose-headings:text-foreground prose-p:my-1.5 prose-p:leading-relaxed prose-p:text-foreground/90 prose-a:text-primary prose-blockquote:border-primary/40 prose-blockquote:text-foreground/70 prose-strong:font-semibold prose-strong:text-foreground prose-em:text-foreground/80 prose-code:text-primary prose-ol:my-1.5 prose-ul:my-1.5 prose-li:my-0.5 prose-li:text-foreground/90 prose-th:text-foreground prose-td:text-foreground/80 prose-hr:my-2">
           <Markdown
             remarkPlugins={[remarkGfm]}
-            rehypePlugins={[[rehypePrism, { ignoreMissing: true }]]}
+            rehypePlugins={CHAT_REHYPE_PLUGINS}
             components={markdownComponents}
             // An answer can carry text from pages or the model: no image loads in
             // the reader's browser (a tracking beacon), and raw HTML stays out.

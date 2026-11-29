@@ -32,8 +32,10 @@ export function ChatInput({
   useEffect(() => {
     if (!isOpen || isLoading) return;
 
+    // No scroll: while the drawer slides open, a scroll to the input would
+    // move the panel inside its narrower frame.
     const frame = requestAnimationFrame(() => {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     });
 
     return () => cancelAnimationFrame(frame);

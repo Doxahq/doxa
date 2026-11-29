@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   LuHistory,
   LuMaximize2,
@@ -23,6 +23,28 @@ interface ChatDrawerProps {
 const btnClass =
   "cursor-pointer rounded-xs p-1 opacity-70 hover:opacity-100 focus:outline-none";
 
+/**
+ * `open`, but false until the browser drew one frame. The drawer mounts on
+ * its first open, and its CSS transition needs a drawn closed state to slide
+ * from. The second frame comes after that draw.
+ */
+function useOpenAfterFirstFrame(open: boolean): boolean {
+  const [drawn, setDrawn] = useState(false);
+
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setDrawn(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, []);
+
+  return open && drawn;
+}
+
 export function ChatDrawer({
   onHistoryClick,
   onNewChat,
@@ -31,6 +53,9 @@ export function ChatDrawer({
   const { isOpen, isExpanded, isMobile, setOpen, toggleExpanded } =
     useChatContext();
 
+  // `shown` moves the drawer. `isOpen` decides at once whether a visitor can
+  // reach it: a closed drawer stays mounted, and `inert` keeps focus out.
+  const shown = useOpenAfterFirstFrame(isOpen);
   const panelWidth = isExpanded ? PANEL_WIDTH_EXPANDED : PANEL_WIDTH;
 
   useEventListener("keydown", (e) => {
@@ -40,7 +65,7 @@ export function ChatDrawer({
   if (isMobile) {
     return (
       <>
-        {isOpen && (
+        {shown && (
           <div
             className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
             onClick={() => setOpen(false)}
@@ -51,9 +76,10 @@ export function ChatDrawer({
           role="dialog"
           aria-modal="true"
           aria-label="Chat with Docs"
+          inert={!isOpen}
           className="fixed inset-0 z-50 flex flex-col bg-background transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
-            transform: isOpen ? "translateY(0)" : "translateY(100%)",
+            transform: shown ? "translateY(0)" : "translateY(100%)",
             pointerEvents: isOpen ? "auto" : "none",
           }}
         >
@@ -97,10 +123,11 @@ export function ChatDrawer({
     <aside
       role="dialog"
       aria-label="Chat with Docs"
+      inert={!isOpen}
       className="sticky top-0 h-screen shrink-0 overflow-hidden border-l border-transparent bg-background transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
       style={{
-        width: isOpen ? panelWidth : "0px",
-        borderColor: isOpen ? "var(--border)" : "transparent",
+        width: shown ? panelWidth : "0px",
+        borderColor: shown ? "var(--border)" : "transparent",
         maxWidth: PANEL_MAX_WIDTH,
       }}
     >

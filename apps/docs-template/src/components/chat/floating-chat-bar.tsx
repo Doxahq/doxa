@@ -4,11 +4,13 @@ import { LuArrowUp } from "react-icons/lu";
 import { useOnClickOutside } from "usehooks-ts";
 
 import { useChatContext } from "@/src/components/chat/chat-context";
+import { useChatPanelIntent } from "@/src/components/chat/chat-panel";
 
 export function FloatingChatBar() {
   const { isOpen, requestChatInputFocus, submitQuery, setOpen } =
     useChatContext();
   const isDemoMode = useDemoMode();
+  const preloadChatPanel = useChatPanelIntent();
   const [value, setValue] = useState("");
   const [expanded, setExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,6 +44,7 @@ export function FloatingChatBar() {
     <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4">
       <div
         ref={containerRef}
+        onPointerEnter={preloadChatPanel}
         onClick={() => {
           if (!expanded) handleExpand();
         }}
@@ -56,7 +59,10 @@ export function FloatingChatBar() {
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          onFocus={() => setExpanded(true)}
+          onFocus={() => {
+            preloadChatPanel();
+            setExpanded(true);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

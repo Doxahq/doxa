@@ -169,10 +169,28 @@ const parsedDocumentSchema = z.discriminatedUnion("ok", [
     .strict(),
 ]);
 
+/**
+ * The public part of the chat settings: what the chat panel shows. The
+ * owner's instructions and rules are not here, so they never reach route data.
+ */
+const chatSupportFields = {
+  url: z.string().optional(),
+  email: z.string().optional(),
+  label: z.string().optional(),
+};
+
+const chatAssistantFields = {
+  name: z.string().optional(),
+  welcomeMessage: z.string().optional(),
+  starterQuestions: z.array(z.string()).optional(),
+  support: z.object(chatSupportFields).strict().optional(),
+};
+
 const aiFeatureFields = {
   chat: z.boolean(),
   chatWithPage: z.boolean(),
   floatingInput: z.boolean(),
+  assistant: z.object(chatAssistantFields).strict().optional(),
 };
 
 const copyPageFeatureFields = { markdown: z.boolean(), rawText: z.boolean() };
@@ -208,7 +226,10 @@ export type PublicDocsFeatureConfig = z.infer<
  */
 const featureConfigProjectionSchema = z.object({
   ...publicDocsFeatureConfigSchema.shape,
-  ai: z.object(aiFeatureFields),
+  ai: z.object({
+    ...aiFeatureFields,
+    assistant: z.object({ ...chatAssistantFields, support: z.object(chatSupportFields).optional() }).optional(),
+  }),
   copyPage: z.object(copyPageFeatureFields),
 });
 

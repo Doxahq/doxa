@@ -1,5 +1,5 @@
 import type { ComponentType } from "react"
-import { Activity, Bot, ChevronRight, Info, PanelsTopLeft, PenLine, Settings } from "lucide-react"
+import { Activity, Bot, ChevronRight, Info, MessagesSquare, PanelsTopLeft, PenLine, Settings } from "lucide-react"
 
 import { BetaTag } from "~/components/dashboard/beta-tag"
 import { DoxabotIcon } from "~/components/dashboard/doxabot/doxabot-icon"
@@ -23,6 +23,7 @@ const NAV_ITEMS: readonly SkeletonNavItem[] = [
   { icon: PenLine, label: "Content", hint: "chevron" },
   { icon: Activity, label: "Generations" },
   { icon: DoxabotIcon, label: "Doxabot", hint: "beta" },
+  { icon: MessagesSquare, label: "AI assistant" },
   { icon: Bot, label: "Requests" },
   { icon: Settings, label: "Settings" },
 ]

@@ -5,6 +5,7 @@ export default defineConfig({
     index: "src/index.ts",
     node: "src/adapters/node.ts",
     structure: "src/structure.ts",
+    core: "src/core/index.ts",
   },
   format: ["esm"],
   dts: {

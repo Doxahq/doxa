@@ -75,7 +75,7 @@ export function createRuntimeSearchDocument(
   const parsed = parsePageContent(page.content);
   const navigationMetadata = getNavigationMetadata(page, navigation);
   const slug = normalizeSearchSlug(page.route);
-  const lines = extractSearchLines(parsed.body);
+  const { lines } = extractSearchText(parsed.body);
   const headings = lines
     .filter((line) => line.anchor !== undefined)
     .map((line) => line.text);
@@ -97,8 +97,20 @@ export function createRuntimeSearchDocument(
   };
 }
 
+/**
+ * The text of a page's code blocks, for the remote index of the docs chat.
+ * It is not part of `search/index.json`: the index worker adds it when it
+ * writes the remote index, so published artifacts keep their shape.
+ */
+export function extractSearchCode(pageContent: string): string {
+  return extractSearchText(parsePageContent(pageContent).body).code;
+}
+
 function parsePageContent(content: string): ParsedPageContent {
-  const match = /^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?/.exec(content);
+  // Without a closing line the regex cannot match, and on a long whitespace
+  // run it backtracks quadratically: skip it (a regex DoS on the API).
+  const hasClosingLine = content.startsWith("---") && content.includes("\n---", 3);
+  const match = hasClosingLine ? /^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?/.exec(content) : null;
   if (!match) return { body: content, description: "", keywords: [] };
 
   const metadata = new Map<string, string>();
@@ -171,8 +183,22 @@ function getNavigationMetadata(
   };
 }
 
-function extractSearchLines(body: string): RuntimeSearchDocument["lines"] {
+/**
+ * Characters of code kept for one page. Code is indexed for the docs chat
+ * only, so an identifier that appears only in a sample can still be found.
+ * The cap keeps one page's code from filling the index.
+ */
+export const SEARCH_CODE_MAX_CHARS = 20_000;
+
+interface SearchText {
+  lines: RuntimeSearchDocument["lines"];
+  /** The lines inside code fences, without the fences. Empty when there are none. */
+  code: string;
+}
+
+function extractSearchText(body: string): SearchText {
   const lines: RuntimeSearchDocument["lines"] = [];
+  const code = createBoundedText(SEARCH_CODE_MAX_CHARS);
   let currentAnchor: string | undefined;
   let fenceMarker: string | null = null;
 
@@ -184,7 +210,11 @@ function extractSearchLines(body: string): RuntimeSearchDocument["lines"] {
       fenceMarker = fenceMarker === marker ? null : marker;
       continue;
     }
-    if (!trimmed || fenceMarker !== null) continue;
+    if (fenceMarker !== null) {
+      if (trimmed) code.add(trimmed);
+      continue;
+    }
+    if (!trimmed) continue;
 
     const heading = /^(#{1,6})\s+(.+)$/.exec(trimmed);
     if (heading) {
@@ -200,7 +230,24 @@ function extractSearchLines(body: string): RuntimeSearchDocument["lines"] {
     lines.push({ text, ...(currentAnchor ? { anchor: currentAnchor } : {}) });
   }
 
-  return lines;
+  return { lines, code: code.text() };
+}
+
+/** Lines joined by newlines, cut at `maxChars`. */
+function createBoundedText(maxChars: number) {
+  const parts: string[] = [];
+  let length = 0;
+  return {
+    add(line: string): void {
+      if (length >= maxChars) return;
+      const separator = parts.length > 0 ? 1 : 0;
+      const kept = line.slice(0, maxChars - length - separator);
+      if (!kept) return;
+      parts.push(kept);
+      length += kept.length + separator;
+    },
+    text: (): string => parts.join("\n"),
+  };
 }
 
 function stripMarkdown(value: string): string {
@@ -212,7 +259,11 @@ function stripMarkdown(value: string): string {
     .trim();
 }
 
-function slugifyHeading(value: string): string {
+/**
+ * The anchor of a heading, as search results name it. The docs chat reads one
+ * section of a page by this anchor, so both must compute it the same way.
+ */
+export function slugifyHeading(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")

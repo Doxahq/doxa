@@ -108,7 +108,7 @@ pricing decisions of 2026-10-29 and 2026-10-30.
 | Doxa Agent (generation from a repo) | No | Yes | Yes |
 | Doxabot (pull request and merge runs) | No | Yes | Yes |
 | Approval before publish | No | Yes | Yes |
-| AI chat on the docs site | No | After launch (section 10.9) | After launch |
+| AI chat on the docs site | No | Yes, 5 credits per answer (section 10.9) | Yes |
 | Branches per site | 2 | Unlimited | Unlimited |
 | Docs storage | 20 MB | Unlimited | Unlimited |
 | Site assets (images and files) | 50 MB, 200 files | Unlimited (D20) | Unlimited |
@@ -130,7 +130,7 @@ credits = base fee + ceil(model cost in USD × markup × 100)
 |---|---|---|---|---|
 | Full generation (`generation.run`): every generation a person starts (warm or cold), and a pull request or merge run without a baseline, which is cold (D21). | 50 | Model cost × 3 | 3,000 | |
 | Update run (`doxabot.run`): warm, builds on a baseline. A pull request preview or a merge run that has a baseline. | 20 | Model cost × 3 | 500 | A run that changes nothing pays the usage only (decision D12). |
-| Docs chat answer | Not set | Not set | Not set | Planned. Section 10.9 keeps a place for it. |
+| Docs chat answer | Not included | 5 credits (flat) | 5 credits (flat) | Live. An unanswered question costs 0 (section 10.9). |
 | MCP tool call, hosting, previews | 0 | 0 | | Never charged |
 
 The base fees, the markup 3 and the caps are decided (D11 and D13). Phase 5
@@ -1045,30 +1045,31 @@ credits charged against the model cost for each account and action. A later
 change to the markup or to the price table does not change old entries. These
 numbers are internal. No customer API returns the USD cost.
 
-### 10.9 Docs chat (planned, decision D10)
+### 10.9 Docs chat (live since 2026-11-28, decision D10)
 
-Chat ships after launch. Billing keeps a place for it, so the chat project
-only connects to it:
+Chat launched after the billing launch. The design of the chat is in
+`docs/current/docs-chat.md`. Billing decisions (2026-11-28):
 
-- The catalog has `docs_chat.answer` with `status: "planned"` and
-  `pricing.kind: "unset"`. The chat project chooses `metered` or `flat`
-  pricing when it knows the cost of one answer. `defineCatalog()` refuses
-  `status: "live"` while the pricing is `unset` or `perSiteDailyCapCredits` is
-  null.
-- While the action is `planned`, `resolveEntitlements` gives
-  `ai.docs_chat = false` with the reason `coming_soon` on every plan. The
-  pricing page hides the chat line.
+- `docs_chat.answer` is `live` with `pricing: { kind: "flat", credits: 5 }`.
+  The meter treats it as metered with base 5 and markup 0.
+- Charge rules: only an answer that the docs fully support (`answered`) is
+  charged. A partial answer (`partial`: the docs answer only part of the
+  question, free since 2026-11-29), an answer the docs do not support
+  (`no_answer`), an owner rule reply, a fallback and an error (`failed`)
+  cost 0. `defineCatalog` refuses a chat price without a rule for each
+  outcome in `DOCS_CHAT_OUTCOMES`.
+- Free has `ai.docs_chat = false`. Pro and Enterprise have it.
 - The meter is the meter of section 10.5. The subject is the chat request
-  (`subject_kind = "chat_request"`). Charge rule: an answer is charged. No
-  answer and an error cost 0.
-- `apps/api/src/services/docs-chat-billing.ts` defines the port that chat
-  calls: `begin(siteId, requestId)` returns `{ accrue(usage), finish(outcome) }`.
-  It finds the billing account of the site and opens the meter. Tests run it
-  with a fake chat flow. No route uses it until chat exists.
-- Visitors of a docs site start chat requests, but the site owner pays. Before
-  chat goes live, it needs a rate limit for each visitor and for each site,
-  and the daily cap for each site. Without them, a bot can use all the credits
-  of an account.
+  (`subject_kind = "chat_request"`). The API wraps the port in
+  `apps/api/src/services/docs-chat/billing.ts` (`DocsChatBillingGate`).
+- Visitors start chat requests, but the site owner pays. So every question
+  passes, before any model call: a rate limit for each client (10 a minute)
+  and for each site (300 a minute) in the dispatcher, the site's daily cap
+  (`perSiteDailyCapCredits: 1_000`), and the project's monthly chat cap
+  (`docs_chat_settings`, default 2,000 credits, set by `billing.manage`). The
+  caps count the price of every answer, also when enforcement is not `on`.
+- A refused question gets search results with no AI answer. A reader never
+  sees why in billing terms.
 
 ### 10.10 Pay-as-you-go (decisions D16, D17, D18, D19)
 
@@ -1537,7 +1538,7 @@ and named `*.integration.test.ts`.
 | `metering.test.ts` | The price formula. One rounding at settle (1,000 calls of $0.00001 give 1 credit at markup 1, not 1,000). Each charge rule of each action. Clamp at the cap. Extension in steps. The stop signal when an extension fails. A replayed call ID adds nothing. A usage record after the settle is not charged. A null cost adds 0. |
 | `metering.property.test.ts` | `fast-check`: random streams of call costs, with up to 24 calls in flight. Invariants: the charge is never above the cap, available is never negative, a shortfall happens only when the calls in flight cost more than the margin, and settled plus released equals the final hold. |
 | `offers.test.ts` | Founder slots: hold at Checkout, release at Checkout expiry, hold through the trial, claim at the first paid invoice, release when the trial ends without a payment, no reopen after a claim, the 51st account gets `then`, the founder Portal configuration. |
-| `docs-chat-billing.test.ts` | The planned chat port with a fake chat flow: an answer is charged, no answer and an error cost 0, and the entitlement is `coming_soon` while the action is `planned`. |
+| `docs-chat-billing.test.ts` | The chat port with a fake chat flow: a full answer is charged, a partial answer, no answer and an error cost 0, and the entitlement is `coming_soon` while the action is `planned`. |
 | `resolve-entitlements.test.ts` | Each plan × each subscription status × with and without overrides × expired overrides × the grace period edge (one second before and after). |
 | `allowance.test.ts` | Windows from anchors on the 1st, 15th, 28th, 29th, 30th and 31st, leap years, the yearly anchor, the monthly to yearly switch, and the trial start. |
 | `ledger.test.ts` (memory store) | Grant, reserve, extend, settle below, at and above the hold, release, revoke after partial use, expiry during a hold, shortfall, idempotent replay of each operation, debit order across grants. |

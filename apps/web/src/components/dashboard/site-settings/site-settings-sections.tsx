@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react"
 import { Loader2 } from "lucide-react"
 
 import { BrandingTab } from "~/components/dashboard/content/site-settings/tabs/branding-tab"
+import { AiAssistantTab } from "~/components/dashboard/content/site-settings/tabs/ai-assistant-tab"
 import { FeaturesTab } from "~/components/dashboard/content/site-settings/tabs/features-tab"
 import { FooterTab } from "~/components/dashboard/content/site-settings/tabs/footer-tab"
 import { HomePageTab } from "~/components/dashboard/content/site-settings/tabs/home-page-tab"
@@ -81,6 +82,19 @@ export function FeaturesSettingsPage() {
         description="Turn site features on or off."
       />
       <FeaturesTab />
+    </>
+  )
+}
+
+export function AiAssistantSettingsPage() {
+  return (
+    <>
+      <PageHeading
+        label="Site settings"
+        title="AI assistant"
+        description="The chat that answers readers' questions from this documentation: where it shows, what it says, and how it answers."
+      />
+      <AiAssistantTab />
     </>
   )
 }

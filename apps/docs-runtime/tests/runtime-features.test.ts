@@ -42,6 +42,35 @@ describe("runtimeFeatures", () => {
     });
   });
 
+  // The chat's instructions and rules are for the API only. Route data is
+  // public, so they must never reach it; the panel's settings must.
+  test("sends the public chat settings and never the owner's instructions or rules", () => {
+    const assistant = {
+      name: "Acme Assistant",
+      welcomeMessage: "Ask about the SDK.",
+      starterQuestions: ["How do I install it?"],
+      support: { url: "https://acme.dev/support", label: "Support" },
+    };
+    const config = resolveSiteConfig({
+      name: "acme",
+      features: {
+        ai: {
+          chat: true,
+          assistant,
+          instructions: "Never mention competitors.",
+          rules: [{ triggers: ["pricing"], action: "reply", text: "See /pricing." }],
+        },
+      },
+    });
+
+    const features = runtimeFeatures(config);
+
+    expect(() => publicDocsFeatureConfigSchema.parse(features)).not.toThrow();
+    expect(features.ai).toEqual({ chat: true, chatWithPage: false, floatingInput: false, assistant });
+    expect(features.ai).not.toHaveProperty("instructions");
+    expect(features.ai).not.toHaveProperty("rules");
+  });
+
   test("passes every key of the default site config through the strict contract", () => {
     const features = runtimeFeatures(resolveSiteConfig({ name: "docs" }));
 

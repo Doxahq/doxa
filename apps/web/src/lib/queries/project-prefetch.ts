@@ -14,6 +14,7 @@ import {
 } from "~/lib/queries/dashboard"
 import { docsBranchListQueryOptions } from "~/lib/queries/docs-branches"
 import { doxabotInstructionsQueryOptions } from "~/lib/queries/doxabot-instructions"
+import { docsChatGapsQueryOptions, docsChatOverviewQueryOptions, docsChatQuestionsQueryOptions } from "~/lib/queries/docs-chat"
 import { generationReviewQueryOptions } from "~/lib/queries/generation-review"
 
 /** The project routes whose loaders start requests. */
@@ -23,6 +24,7 @@ export type ProjectPrefetchPage =
   | "content"
   | "generations"
   | "doxabot"
+  | "chat"
   | "requests"
   | "settings"
 
@@ -96,6 +98,12 @@ function projectPageRequests(
         queryClient.ensureQueryData(doxabotInstructionsQueryOptions(projectId)),
         queryClient.ensureQueryData(projectDoxabotQueryOptions(projectId)),
         queryClient.ensureQueryData(projectGenerationCacheQueryOptions(projectId)),
+      ]
+    case "chat":
+      return [
+        queryClient.ensureQueryData(docsChatOverviewQueryOptions(projectId)),
+        queryClient.ensureQueryData(docsChatGapsQueryOptions(projectId)),
+        queryClient.ensureQueryData(docsChatQuestionsQueryOptions(projectId, "all")),
       ]
     // Settings reads the project detail, which the project layout loads.
     case "settings":

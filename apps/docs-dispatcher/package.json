@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:chat-gateway": "wrangler dev --config dev/wrangler.chat-gateway.json --ip 127.0.0.1 --port 8793 --inspector-port 9236"
   },
   "dependencies": {
     "@doxahq/contracts": "workspace:*",

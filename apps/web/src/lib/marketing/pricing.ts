@@ -90,9 +90,12 @@ const doxabotPricing = DOXA_CATALOG.actions["doxabot.run"].pricing
 const creditCents = DOXA_CATALOG.credit.unitPriceCents
 /** "$0.01". */
 export const CREDIT_PRICE = formatUsd(creditCents, { cents: true })
-/** Decision D10: docs chat launches later, so the page hides every chat line while it is planned. */
-const docsChatStatus: string = DOXA_CATALOG.actions["docs_chat.answer"].status
+/** Decision D10: the page shows the chat lines only while chat is live (live since 2026-11-28). */
+const docsChatAction = DOXA_CATALOG.actions["docs_chat.answer"]
+const docsChatStatus: string = docsChatAction.status
 export const DOCS_CHAT_LIVE = docsChatStatus === "live"
+/** Credits per answer that the docs fully support. A partial answer or an unanswered question costs nothing. */
+export const DOCS_CHAT_ANSWER_CREDITS = docsChatAction.pricing.kind === "flat" ? docsChatAction.pricing.credits : 0
 const payg = DOXA_CATALOG.payg
 const usd = (credits: number) => formatUsd(credits * creditCents)
 
@@ -264,6 +267,9 @@ export const COMPARE_ROWS: CompareRow[] = [
   item("AI credits per month", no, v(fmt(PRO_MONTHLY_CREDITS)), v("50,000+")),
   item("Full generation", no, v(`${generationPricing.base} + model usage`), v(`${generationPricing.base} + model usage`)),
   item("Update run (pull request or merge)", no, v(`${doxabotPricing.base} + model usage`), v(`${doxabotPricing.base} + model usage`)),
+  ...(DOCS_CHAT_LIVE
+    ? [item("Docs chat answer (partial or unanswered: free)", no, v(`${DOCS_CHAT_ANSWER_CREDITS}`), v(`${DOCS_CHAT_ANSWER_CREDITS}`))]
+    : []),
   item("Credits above the allowance", no, v(`Pay-as-you-go, ${CREDIT_PRICE} each`), v("Volume pricing")),
   group("Docs platform"),
   item("Hosted MDX docs site", yes, yes, yes),

@@ -20,6 +20,16 @@ export {
   searchProviderChoiceSchema,
 } from "./schema/features";
 export {
+  docsChatAssistantSchema,
+  docsChatInstructionsSchema,
+  docsChatRuleSchema,
+  docsChatRulesSchema,
+  docsChatSupportSchema,
+  type DocsChatAssistantSettings,
+  type DocsChatRule,
+  type DocsChatSupport,
+} from "./schema/docs-chat";
+export {
   DEFAULT_LAYOUT,
   docsLayout,
   layoutSchema,

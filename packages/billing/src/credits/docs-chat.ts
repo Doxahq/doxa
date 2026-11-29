@@ -1,4 +1,5 @@
 import type { Catalog } from "../catalog/define";
+import type { DocsChatOutcome } from "../catalog/keys";
 import type { Entitlements } from "../entitlements/resolve";
 import { PlanLimitError } from "../errors";
 import type { CreditMeter } from "./meter";
@@ -6,8 +7,9 @@ import type { CreditMeter } from "./meter";
 /**
  * The planned docs chat port (spec 10.9, decision D10). The chat project
  * only connects to it: `begin(siteId, requestId)` finds the billing account
- * of the site and opens the meter of `docs_chat.answer`. An answer is
- * charged; no answer and an error cost 0.
+ * of the site and opens the meter of `docs_chat.answer`. An answer that the
+ * docs fully support is charged. A partial answer, no answer and an error
+ * cost 0.
  *
  * While the action is `planned`, `begin` throws `PlanLimitError` with
  * `coming_soon`. `apps/api/src/services/docs-chat-billing.ts` wraps this.
@@ -16,7 +18,6 @@ import type { CreditMeter } from "./meter";
 export const DOCS_CHAT_ACTION = "docs_chat.answer" as const;
 export const DOCS_CHAT_SUBJECT_KIND = "chat_request";
 
-export type DocsChatOutcome = "answered" | "no_answer" | "failed";
 
 export interface DocsChatSession {
   accrue(usage: { callId: string; costUsd: number | string | null }): Promise<{ stopped: boolean }>;

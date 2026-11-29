@@ -18,6 +18,7 @@ import { TooltipProvider } from "~/components/ui/tooltip"
 import { IssueSummary } from "~/components/dashboard/content/site-settings/site-settings-issue-summary"
 import { SiteSettingsProvider } from "~/components/dashboard/content/site-settings/site-settings-context"
 import { BrandingTab } from "~/components/dashboard/content/site-settings/tabs/branding-tab"
+import { AiAssistantTab } from "~/components/dashboard/content/site-settings/tabs/ai-assistant-tab"
 import { FeaturesTab } from "~/components/dashboard/content/site-settings/tabs/features-tab"
 import { FooterTab } from "~/components/dashboard/content/site-settings/tabs/footer-tab"
 import type { JsonRevealRequest } from "~/components/dashboard/content/site-settings/tabs/json-tab"
@@ -51,6 +52,7 @@ const TAB_CONTENT: Record<Exclude<SiteSettingsTab, "json">, () => ReactNode> = {
   footer: () => <FooterTab />,
   seo: () => <SeoTab />,
   features: () => <FeaturesTab />,
+  ai: () => <AiAssistantTab />,
 }
 
 type FooterMode = "default" | "confirm-close" | "confirm-reset"

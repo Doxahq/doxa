@@ -23,6 +23,7 @@ describe the implemented state.
 - [Generation reviews](generation-reviews.md)
 - [Site branding discovery](site-branding.md)
 - [Docs search](docs-search.md)
+- [Docs chat](docs-chat.md)
 - [Docs export](docs-export.md)
 - [Storage garbage collection](storage-garbage-collection.md)
 - [MDX formatting](mdx-formatting.md)

@@ -683,6 +683,13 @@ export const docsSites = pgTable(
       withTimezone: true,
     }),
     /**
+     * The remote index that the docs chat searches. The chat searches only a
+     * remote index, so a site whose search box uses browser search still gets
+     * one when chat is on. It is the same index as `search_index_key` when the
+     * search box is remote too. Null when chat is off or no index is ready.
+     */
+    chatIndexKey: text("chat_index_key"),
+    /**
      * Set when an operator clears the generation cache. Versions created at or
      * before this instant are ineligible as generation baselines, so the next
      * run analyzes from scratch. Published docs keep serving throughout.
@@ -1159,6 +1166,14 @@ export const docsSearchIndexes = pgTable(
     provider: text("provider"),
     /** The remote index of this build. Set before a remote write starts. */
     indexKey: text("index_key"),
+    /**
+     * What the search box of this version uses, when it differs from
+     * `provider`: a version whose search box uses browser search builds a
+     * remote index for its chat. Null means the same as `provider`.
+     */
+    searchBoxProvider: text("search_box_provider"),
+    /** True when this build serves the docs chat. */
+    servesChat: boolean("serves_chat").notNull().default(false),
     documentCount: integer("document_count"),
     indexedBytes: bigint("indexed_bytes", { mode: "number" }),
     attempts: integer("attempts").notNull().default(0),
@@ -1212,6 +1227,137 @@ export const docsSearchUsageDaily = pgTable(
       columns: [table.day, table.siteId, table.provider, table.outcome],
     }),
     index("docs_search_usage_daily_site_idx").on(table.siteId, table.day),
+  ],
+);
+
+/**
+ * The docs chat settings of a project that are about money. The settings that
+ * change answers (instructions, rules, starters) live in the site config of
+ * each branch instead, so they go through preview and publish.
+ */
+export const docsChatSettings = pgTable("docs_chat_settings", {
+  projectId: uuid("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  /** The most credits that chat answers may use in one calendar month (UTC). */
+  monthlyCreditCap: integer("monthly_credit_cap").notNull(),
+  updatedByUserId: text("updated_by_user_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("docs_chat_settings_monthly_cap", sql`${table.monthlyCreditCap} >= 0`),
+]);
+
+/**
+ * Chat answers of a site per day (UTC). The caps read it, and the Chat page
+ * shows it. It has no foreign key, so the usage of a deleted site stays.
+ */
+export const docsChatUsageDaily = pgTable(
+  "docs_chat_usage_daily",
+  {
+    day: date("day").notNull(),
+    siteId: uuid("site_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    questions: integer("questions").notNull().default(0),
+    answered: integer("answered").notNull().default(0),
+    noAnswer: integer("no_answer").notNull().default(0),
+    fallback: integer("fallback").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    /**
+     * Credits that count against the caps: the price of each answer. With
+     * billing enforcement on, it equals what the meter charged.
+     */
+    creditsUsed: integer("credits_used").notNull().default(0),
+    /**
+     * Questions that were admitted to run the model, answered or not. It is
+     * never given back, so it bounds the model cost of questions that cost
+     * the owner nothing (no answer).
+     */
+    modelRuns: integer("model_runs").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.day, table.siteId] }),
+    index("docs_chat_usage_daily_project_idx").on(table.projectId, table.day),
+  ],
+);
+
+/**
+ * The answers that `docs_chat_usage_daily` already counted, by answer id. It
+ * makes a new try of the usage write safe: the same transaction adds the key
+ * and the counts, so an answer that has its key is never counted again. A
+ * new try comes within seconds, so the keys are deleted after one day.
+ */
+export const docsChatUsageSettlements = pgTable(
+  "docs_chat_usage_settlements",
+  {
+    answerId: uuid("answer_id").primaryKey(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("docs_chat_usage_settlements_created_idx").on(table.createdAt)],
+);
+
+/**
+ * One reader conversation on a docs site. `visitor_hash` is a keyed hash of
+ * the client's rate-limit key: it groups questions, and it cannot be turned
+ * back into an address. Rows are deleted after the retention period.
+ */
+export const docsChatConversations = pgTable(
+  "docs_chat_conversations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    siteId: uuid("site_id")
+      .notNull()
+      .references(() => docsSites.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull(),
+    /** The id that the docs page made, unique per site. */
+    clientConversationId: text("client_conversation_id").notNull(),
+    visitorHash: text("visitor_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // The visitor is part of the key: a reader who reuses another reader's id gets a conversation of their own.
+    uniqueIndex("docs_chat_conversations_client_idx").on(table.siteId, table.clientConversationId, table.visitorHash),
+    index("docs_chat_conversations_project_idx").on(table.projectId, table.lastMessageAt),
+  ],
+);
+
+/** One question and its answer. The question text is what a reader typed. */
+export const docsChatMessages = pgTable(
+  "docs_chat_messages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => docsChatConversations.id, { onDelete: "cascade" }),
+    siteId: uuid("site_id").notNull(),
+    projectId: uuid("project_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    /** answered, no_answer, fallback or failed (the check constraint below). */
+    outcome: text("outcome").$type<"answered" | "no_answer" | "fallback" | "failed">().notNull(),
+    /** supported, partial or unsupported, from the answer check. */
+    scope: text("scope"),
+    fallbackReason: text("fallback_reason"),
+    citations: jsonb("citations").$type<{ title: string; href: string }[]>().notNull().default([]),
+    pageHref: text("page_href"),
+    creditsCharged: integer("credits_charged").notNull().default(0),
+    modelCostUsd: numeric("model_cost_usd", { precision: 12, scale: 6 }),
+    latencyMs: integer("latency_ms"),
+    /** 1 helpful, -1 not helpful, null no feedback. */
+    feedback: integer("feedback"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("docs_chat_messages_project_idx").on(table.projectId, table.createdAt),
+    index("docs_chat_messages_conversation_idx").on(table.conversationId, table.createdAt),
+    check(
+      "docs_chat_messages_outcome",
+      sql`${table.outcome} IN ('answered', 'no_answer', 'fallback', 'failed')`,
+    ),
+    check("docs_chat_messages_feedback", sql`${table.feedback} IS NULL OR ${table.feedback} IN (-1, 1)`),
   ],
 );
 

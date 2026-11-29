@@ -73,6 +73,8 @@ export function projectCrumbs(pathname: string, projectId: string, isPagePending
         : ["Generations", shortenGenerationId(rest[1])]
     case "doxabot":
       return rest[1] === "instructions" ? ["Doxabot", "Instructions"] : ["Doxabot"]
+    case "chat":
+      return ["AI assistant"]
     case "requests":
       return ["Requests"]
     case "settings":

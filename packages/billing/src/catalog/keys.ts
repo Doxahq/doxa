@@ -65,6 +65,17 @@ export type LimitKey = (typeof LIMIT_KEYS)[number];
 export const ACTION_KEYS = ["generation.run", "doxabot.run", "docs_chat.answer", "mcp.tool_call"] as const;
 export type ActionKey = (typeof ACTION_KEYS)[number];
 
+/**
+ * The billing outcomes of one docs chat answer (`docs_chat.answer`). The
+ * catalog must give each one a charge rule (`defineCatalog` checks it):
+ * - `answered`: the docs support the whole answer.
+ * - `partial`: the docs support only part of the answer (free, decided 2026-11-29).
+ * - `no_answer`: the docs do not answer it, or an owner rule replied.
+ * - `failed`: the run failed.
+ */
+export const DOCS_CHAT_OUTCOMES = ["answered", "partial", "no_answer", "failed"] as const;
+export type DocsChatOutcome = (typeof DOCS_CHAT_OUTCOMES)[number];
+
 /** The AI features. A past-due account past its grace period loses these (spec 9.1). */
 export const AI_FEATURE_KEYS = ["ai.doxa_agent", "ai.doxabot", "ai.docs_chat", "ai.payg"] as const satisfies readonly FeatureKey[];
 

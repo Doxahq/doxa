@@ -64,6 +64,7 @@ const SECTION_FOR_TAB: Record<SiteSettingsTab, SiteSettingsSection> = {
   footer: "navigation",
   seo: "seo",
   features: "features",
+  ai: "ai-assistant",
   json: "advanced",
 }
 

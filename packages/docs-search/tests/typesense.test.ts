@@ -43,6 +43,20 @@ function acknowledge(body: string): string {
 }
 
 describe("Typesense reader", () => {
+  it("searches code only for the chat profile, with exact matching on code", async () => {
+    const { calls, connection: conn } = connection(() => Response.json({ results: [{ hits: [] }] }));
+    const reader = createTypesenseReader(conn);
+    await reader.search({ indexKey: INDEX, query: "createClient", limit: 5 });
+    await reader.search({ indexKey: INDEX, query: "createClient", limit: 5, profile: "chat" });
+
+    const [site, chat] = calls.map((call) => JSON.parse(String(call.init.body)).searches[0]);
+    expect(site.query_by).toBe("title,headings,keywords,content");
+    expect(chat.query_by).toBe("title,headings,keywords,content,code");
+    expect(chat.query_by_weights).toBe("5,3,2,1,1");
+    expect(chat.num_typos).toBe("2,2,2,2,0");
+    expect(chat.include_fields).not.toContain("code");
+  });
+
   it("sends search text in the body with fixed settings", async () => {
     const { calls, connection: conn } = connection(() =>
       Response.json({
@@ -132,6 +146,21 @@ describe("Typesense writer", () => {
     expect(calls[1]!.url).toContain(`/collections/${INDEX}/documents/import?action=upsert`);
     expect(facts.documents).toBe(251);
     expect(facts.indexedBytes).toBeGreaterThan(0);
+  });
+
+  it("indexes code as an optional field and counts its bytes", async () => {
+    const withCode = { ...document, id: "/code", code: "createClient({ retries: 3 })" };
+    const { calls, connection: conn } = connection((url, init) =>
+      url.endsWith("/collections") ? new Response("{}", { status: 201 }) : new Response(acknowledge(String(init.body))),
+    );
+    const facts = await createTypesenseWriter(conn).writeIndex({ indexKey: INDEX, documents: [document, withCode] });
+
+    const schema = JSON.parse(String(calls[0]!.init.body));
+    expect(schema.fields).toContainEqual({ name: "code", type: "string", optional: true });
+    const [plain, coded] = String(calls[1]!.init.body).split("\n").map((line) => JSON.parse(line));
+    expect(plain).not.toHaveProperty("code");
+    expect(coded.code).toBe("createClient({ retries: 3 })");
+    expect(facts.indexedBytes).toBeGreaterThan(2 * new TextEncoder().encode("alpha text").length);
   });
 
   it("fails when a document is rejected", async () => {

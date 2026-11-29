@@ -77,6 +77,52 @@ exports[`issue model and schema output > emits stable JSON Schemas 1`] = `
           "additionalProperties": false,
           "default": {},
           "properties": {
+            "assistant": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "starterQuestions": {
+                  "items": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "maxItems": 4,
+                  "type": "array",
+                },
+                "support": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "format": "email",
+                      "maxLength": 254,
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                      "type": "string",
+                    },
+                    "label": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "url": {
+                      "maxLength": 2048,
+                      "type": "string",
+                    },
+                  },
+                  "type": "object",
+                },
+                "welcomeMessage": {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string",
+                },
+              },
+              "type": "object",
+            },
             "chat": {
               "default": false,
               "type": "boolean",
@@ -88,6 +134,48 @@ exports[`issue model and schema output > emits stable JSON Schemas 1`] = `
             "floatingInput": {
               "default": false,
               "type": "boolean",
+            },
+            "instructions": {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string",
+            },
+            "rules": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "instruct",
+                      "reply",
+                    ],
+                    "type": "string",
+                  },
+                  "text": {
+                    "maxLength": 600,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "triggers": {
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 8,
+                    "minItems": 1,
+                    "type": "array",
+                  },
+                },
+                "required": [
+                  "triggers",
+                  "action",
+                  "text",
+                ],
+                "type": "object",
+              },
+              "maxItems": 20,
+              "type": "array",
             },
           },
           "type": "object",

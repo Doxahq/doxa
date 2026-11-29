@@ -5,6 +5,7 @@ import {
   CLIENT_IP_HEADER,
   CLIENT_REGION_HEADER,
   FORWARD_URL_HEADER,
+  DOCS_CHAT_CONTEXT_HEADER,
   ORIGIN_KEY_HEADER,
   PUBLIC_URL_HEADER,
   bridgeCallPath,
@@ -575,5 +576,42 @@ describe("client IP rate-limit key", () => {
     expect(preflight.status).not.toBe(429);
     expect(webhook.status).not.toBe(429);
     expect(publicLimit.limit).not.toHaveBeenCalled();
+  });
+});
+
+describe("docs chat entrypoint", () => {
+  const context = { siteId: "s", versionId: "v", hostname: "acme.doxa.page", clientKey: "1.2.3.4" };
+
+  it("streams the question to the origin's chat path with the origin key and the context", async () => {
+    const origin = stubOrigin(() => new Response("data: {}\n\n", { headers: { "content-type": "text/event-stream" } }));
+    const api = new edge.DocsChatApi({} as ExecutionContext, createEnv(liveOrigin(origin.binding)));
+    const body = new Response('{"messages":[]}').body;
+
+    const response = await api.answer(body, context);
+
+    expect(await response.text()).toBe("data: {}\n\n");
+    const sent = origin.requests[0]!;
+    expect(new URL(sent.url).pathname).toBe("/__docs-chat");
+    expect(sent.method).toBe("POST");
+    expect(sent.headers.get(ORIGIN_KEY_HEADER)).toBe(ORIGIN_KEY);
+    expect(JSON.parse(sent.headers.get(DOCS_CHAT_CONTEXT_HEADER)!)).toEqual(context);
+    expect(await sent.text()).toBe('{"messages":[]}');
+  });
+
+  // SECURITY: the public proxy never reaches the chat path, so only the binding can.
+  it("is not reachable from the public API host", async () => {
+    const origin = stubOrigin();
+    const response = await worker.fetch(new Request("https://api.doxa.so/__docs-chat", { method: "POST" }), createEnv(liveOrigin(origin.binding)));
+    expect(response.status).toBe(404);
+    expect(origin.requests).toHaveLength(0);
+  });
+
+  it("drops a context header that a public request sends", async () => {
+    const origin = stubOrigin();
+    await worker.fetch(
+      new Request("https://api.doxa.so/me", { headers: { [DOCS_CHAT_CONTEXT_HEADER]: JSON.stringify(context) } }),
+      createEnv(liveOrigin(origin.binding)),
+    );
+    expect(origin.requests[0]?.headers.has(DOCS_CHAT_CONTEXT_HEADER)).toBe(false);
   });
 });

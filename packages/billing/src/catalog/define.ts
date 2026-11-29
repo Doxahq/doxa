@@ -1,6 +1,7 @@
 import {
   ACTION_KEYS,
   BILLING_INTERVALS,
+  DOCS_CHAT_OUTCOMES,
   FEATURE_KEYS,
   LIMIT_KEYS,
   PLAN_KEYS,
@@ -308,6 +309,13 @@ export function findCatalogProblems(catalog: Catalog): string[] {
     if (pricing.kind === "flat" && !isNonNegativeInt(pricing.credits)) problem(`action ${actionKey} flat credits must be a non-negative integer`);
     if (pricing.kind !== "free" && Object.keys(pricing.charge).length === 0) problem(`action ${actionKey} needs charge rules`);
     if (pricing.kind !== "free" && pricing.charge.failed !== "none") problem(`action ${actionKey} must charge nothing for a failed run`);
+    // The chat settles with each of these outcomes, and the meter refuses an
+    // outcome that has no rule, after the reader already saw the answer.
+    if (actionKey === "docs_chat.answer" && pricing.kind !== "free") {
+      for (const outcome of DOCS_CHAT_OUTCOMES) {
+        if (!pricing.charge[outcome]) problem(`action ${actionKey} needs a charge rule for outcome ${outcome}`);
+      }
+    }
   }
   for (const actionKey of Object.keys(catalog.actions)) {
     if (!(ACTION_KEYS as readonly string[]).includes(actionKey)) problem(`unknown action ${actionKey}`);

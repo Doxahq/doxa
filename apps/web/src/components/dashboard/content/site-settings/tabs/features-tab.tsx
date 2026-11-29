@@ -4,7 +4,6 @@ import { Select, SettingsSection, SwitchRow, TextInput } from "~/components/dash
 import { EntitlementBadge } from "~/components/dashboard/content/site-settings/fields/entitlement-gate"
 import { ValidatedField } from "~/components/dashboard/content/site-settings/fields/validated-field"
 import { useSiteSettingsContext } from "~/components/dashboard/content/site-settings/site-settings-context"
-import { SHOW_AI_ASSISTANT_SETTINGS } from "~/lib/dashboard/site-settings-flags"
 import { fieldIdForPointer } from "~/lib/dashboard/site-settings-issues"
 
 type Features = EditableSiteConfig["features"]
@@ -20,7 +19,8 @@ const SEARCH_LOCKED_REASON = "Only paid plans can use cloud search. Upgrade the 
 /**
  * The features a reader can notice. `branding`, `loadFromGithub`, and
  * `AgressiveNavPrefetch` change nothing on a published site, so they are
- * editable only in the JSON tab.
+ * editable only in the JSON tab. The AI assistant (`features.ai`) has its own
+ * page (`ai-assistant-tab.tsx`).
  */
 export function FeaturesTab() {
   const { state } = useSiteSettingsContext()
@@ -40,8 +40,6 @@ export function FeaturesTab() {
     checked: features[key],
     onCheckedChange: (checked: boolean) => setFeatures((current) => ({ ...current, [key]: checked })),
   })
-  const setAi = (next: Partial<Features["ai"]>) =>
-    setFeatures((current) => ({ ...current, ai: { ...current.ai, ...next } }))
   const setCopyPage = (next: Partial<Features["copyPage"]>) =>
     setFeatures((current) => ({ ...current, copyPage: { ...current.copyPage, ...next } }))
   // An empty field removes the setting, which turns Try it off.
@@ -94,36 +92,6 @@ export function FeaturesTab() {
           )}
         </ValidatedField>
       </SettingsSection>
-
-      {SHOW_AI_ASSISTANT_SETTINGS && (
-        <SettingsSection title="AI assistant">
-          <div className="divide-y divide-border">
-            <SwitchRow
-              id={fieldIdForPointer("/features/ai/chat")}
-              title="Chat with the docs"
-              description="An assistant that answers questions from this documentation."
-              checked={features.ai.chat}
-              onCheckedChange={(chat) => setAi({ chat })}
-            />
-            <SwitchRow
-              id={fieldIdForPointer("/features/ai/chatWithPage")}
-              title="Ask about this page"
-              description={features.ai.chat ? "A page action that starts a chat about the current page." : "Needs 'Chat with the docs'."}
-              checked={features.ai.chatWithPage}
-              disabled={!features.ai.chat}
-              onCheckedChange={(chatWithPage) => setAi({ chatWithPage })}
-            />
-            <SwitchRow
-              id={fieldIdForPointer("/features/ai/floatingInput")}
-              title="Floating question bar"
-              description={features.ai.chat ? "A question input that stays at the bottom of the page." : "Needs 'Chat with the docs'."}
-              checked={features.ai.floatingInput}
-              disabled={!features.ai.chat}
-              onCheckedChange={(floatingInput) => setAi({ floatingInput })}
-            />
-          </div>
-        </SettingsSection>
-      )}
 
       <SettingsSection title="Copy page">
         <div className="divide-y divide-border">

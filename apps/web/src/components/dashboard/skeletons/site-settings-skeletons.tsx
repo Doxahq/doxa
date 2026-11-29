@@ -7,9 +7,9 @@ import {
   SkeletonRegion,
   TextBar,
 } from "~/components/dashboard/skeletons/skeleton-kit"
-import { SHOW_AI_ASSISTANT_SETTINGS } from "~/lib/dashboard/site-settings-flags"
+import { RelatedPageNoteSkeleton } from "~/components/dashboard/skeletons/chat-skeletons"
 
-type Section = "appearance" | "navigation" | "domains" | "seo" | "features" | "advanced"
+type Section = "appearance" | "navigation" | "domains" | "seo" | "features" | "ai-assistant" | "advanced"
 
 interface CardShape {
   title: string
@@ -42,10 +42,13 @@ const SECTIONS: Record<Section, { title: string; description: string; cards: Car
   features: {
     title: "Features",
     description: "Turn site features on or off.",
-    cards: [
-      { title: "Page layout", rows: 4 },
-      SHOW_AI_ASSISTANT_SETTINGS ? { title: "AI assistant", rows: 2 } : { title: "Search", rows: 1 },
-    ],
+    cards: [{ title: "Page layout", rows: 4 }, { title: "Search", rows: 1 }],
+  },
+  "ai-assistant": {
+    title: "AI assistant",
+    description:
+      "The chat that answers readers' questions from this documentation: where it shows, what it says, and how it answers.",
+    cards: [{ title: "AI assistant", rows: 3 }],
   },
   advanced: {
     title: "Advanced (JSON)",
@@ -94,6 +97,7 @@ function SiteSettingsSectionContent({ section }: { section: Section }) {
     <>
       <PageHeadingSkeleton label="Site settings" title={shape.title} description={shape.description} />
       {section === "domains" ? <DomainsSkeleton /> : null}
+      {section === "ai-assistant" ? <RelatedPageNoteSkeleton /> : null}
       {section === "advanced" ? (
         <div className="surface-card min-h-[32rem] p-4">
           <div className="flex flex-col gap-3">

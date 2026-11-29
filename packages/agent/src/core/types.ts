@@ -215,7 +215,8 @@ export type AgentUsageOperation =
   | "structure"
   | "structure_review"
   | "page_write"
-  | "mdx_repair";
+  | "mdx_repair"
+  | "docs_chat";
 
 export interface AgentUsageContext {
   operation: AgentUsageOperation;

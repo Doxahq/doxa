@@ -14,6 +14,7 @@ import {
   FOUNDER_PRICE_NOTE,
   PLANS,
   upgradeUrl,
+  DOCS_CHAT_ANSWER_CREDITS,
 } from "~/lib/marketing/pricing"
 import { GET_STARTED_URL } from "~/lib/marketing/links"
 import { billingQueryKeys } from "~/lib/queries/billing"
@@ -46,9 +47,13 @@ describe("pricing page numbers come from the catalog", () => {
     expect(FOUNDER_PRICE_NOTE).toBe("Founder price for the first 50 paying customers, locked in forever")
   })
 
-  test("the docs chat lines are hidden while chat is planned (D10)", () => {
-    expect(DOXA_CATALOG.actions["docs_chat.answer"].status).toBe("planned")
-    expect(compareText + proText).not.toMatch(/chat/i)
+  // Live since 2026-11-28: the Pro list and the comparison name chat and its price from the catalog.
+  test("the docs chat lines show while chat is live, with the catalog's price", () => {
+    expect(DOXA_CATALOG.actions["docs_chat.answer"].status).toBe("live")
+    expect(proText).toMatch(/AI chat on your docs site/)
+    expect(compareText).toMatch(/AI chat on your docs site/)
+    expect(compareText).toMatch(/Docs chat answer \(partial or unanswered: free\)/)
+    expect(DOCS_CHAT_ANSWER_CREDITS).toBe(5)
   })
 
   test("Upgrade to Pro opens sign-in, then the dashboard Checkout at the interval", () => {

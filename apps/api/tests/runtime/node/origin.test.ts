@@ -12,6 +12,8 @@ import {
   RELEASE_HEADER,
   callRemote,
   rpcPath,
+  DOCS_CHAT_CONTEXT_HEADER,
+  DOCS_CHAT_PATH,
 } from "@doxahq/api-bridge";
 import type { Env } from "../../../src/env";
 import { BackgroundTasks } from "../../../src/runtime/node/background-tasks";
@@ -55,16 +57,18 @@ function originWith(overrides: Partial<Parameters<typeof createOriginHandler>[0]
   const tasks = new BackgroundTasks();
   const { calls, entrypoints } = recordingEntrypoints();
   const api = vi.fn(async (request: Request) => Response.json({ url: request.url, ip: request.headers.get("cf-connecting-ip") }));
+  const docsChat = vi.fn(async (request: Request) => Response.json({ context: request.headers.get(DOCS_CHAT_CONTEXT_HEADER) }));
   const handler = createOriginHandler({
     env,
     originKey: KEY,
     api,
     rpc: createRpcHandler({ env, originKey: KEY, createExecutionContext: () => tasks.createExecutionContext(), entrypoints }),
     cron: createCronHandler({ env, originKey: KEY, tasks, runJobs: () => {}, withLock: async (_env, work) => (await work(), true) }),
+    docsChat,
     createExecutionContext: () => tasks.createExecutionContext(),
     ...overrides,
   });
-  return { handler, api, calls, tasks };
+  return { handler, api, docsChat, calls, tasks };
 }
 
 describe("origin key", () => {
@@ -319,3 +323,28 @@ describe("API entrypoints", () => {
 function isPrivateHelper(entrypoint: string, method: string): boolean {
   return (entrypoint === "PrerenderTaskApi" && method === "repository") || (entrypoint === "AgentActionsApi" && method === "handler");
 }
+
+describe("docs chat path", () => {
+  const context = JSON.stringify({ siteId: "s", versionId: "v", hostname: "acme.doxa.page", clientKey: "1.2.3.4" });
+
+  it("reaches the docs chat handler only with the origin key", async () => {
+    const { handler, docsChat, api } = originWith();
+    const unkeyed = await handler(new Request(`${ORIGIN}${DOCS_CHAT_PATH}`, { method: "POST", headers: { [DOCS_CHAT_CONTEXT_HEADER]: context } }));
+    expect(unkeyed.status).toBe(401);
+    expect(docsChat).not.toHaveBeenCalled();
+
+    const keyed = await handler(
+      new Request(`${ORIGIN}${DOCS_CHAT_PATH}`, { method: "POST", headers: { [ORIGIN_KEY_HEADER]: KEY, [DOCS_CHAT_CONTEXT_HEADER]: context } }),
+    );
+    await expect(keyed.json()).resolves.toEqual({ context });
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  // SECURITY: a public request cannot carry a chat context into an API route.
+  it("drops the chat context header from public requests", async () => {
+    const { handler, api } = originWith();
+    await handler(new Request(`${ORIGIN}/me`, { headers: { [ORIGIN_KEY_HEADER]: KEY, [DOCS_CHAT_CONTEXT_HEADER]: context } }));
+    const forwarded = api.mock.calls[0]![0] as Request;
+    expect(forwarded.headers.has(DOCS_CHAT_CONTEXT_HEADER)).toBe(false);
+  });
+});

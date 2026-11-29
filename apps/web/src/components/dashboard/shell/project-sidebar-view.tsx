@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { BetaTag } from "~/components/dashboard/beta-tag"
-import { Activity, Bot, ChevronRight, Info, PenLine, Settings } from "lucide-react"
+import { Activity, Bot, ChevronRight, Info, MessagesSquare, PenLine, Settings } from "lucide-react"
 import type { GenerationJobDto } from "@doxahq/contracts"
 
 import { DoxabotIcon } from "~/components/dashboard/doxabot/doxabot-icon"
@@ -77,6 +77,13 @@ export function ProjectSidebarView({ projectId }: { projectId: string }) {
         label="Doxabot"
         active={isOn("doxabot")}
         hint={<BetaTag />}
+      />
+      <SidebarNavLink
+        to="/dashboard/projects/$projectId/chat"
+        params={{ projectId }}
+        icon={MessagesSquare}
+        label="AI assistant"
+        active={isOn("chat")}
       />
       <SidebarNavLink
         to="/dashboard/projects/$projectId/requests"

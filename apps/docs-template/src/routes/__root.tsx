@@ -42,9 +42,9 @@ import globalsCss from "@/src/styles/globals.css?url";
 
 const fallbackConfig = toClientSiteConfig(resolveSiteConfig({}));
 
-// The chat draws only in the browser, after a visitor opens it. The platform
-// renderer serves no chat (see `chat-api.ts`), so its server build leaves the
-// chat code out of the server bundle.
+// The chat draws only in the browser, after a visitor opens it. On a
+// published site it answers through the dispatcher (`/__doxa/chat`), so the
+// platform server build leaves the chat code out of the server bundle.
 const ChatWithDocs = lazy<ComponentType>(() =>
   import.meta.env.SSR && import.meta.env.DOXA_OMIT_LOCAL_CONTENT_SOURCE
     ? Promise.resolve({ default: NoChat })

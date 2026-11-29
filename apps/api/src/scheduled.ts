@@ -18,6 +18,7 @@ import { resolveOAuthConfig } from "./services/oauth/oauth-config";
 import { OAuthDataPurge } from "./services/oauth/purge";
 import { createStorageGarbageCollector } from "./services/storage-gc";
 import { reportCronHeartbeat } from "./services/cron-heartbeat";
+import { purgeDocsChatQuestions, purgeDocsChatUsageSettlements } from "./services/docs-chat/retention";
 
 /**
  * The jobs of one 5-minute cron tick. Each job runs in `waitUntil`, so a
@@ -52,6 +53,10 @@ export function runScheduledJobs(scheduledTime: number, env: Env, context: Execu
     run(AgentSignupPurge.fromEnv(env).run());
   }
   run(purgeAgentLiveEvents(env));
+  if (isFirstCronRunOfHour(scheduledTime)) {
+    run(purgeDocsChatQuestions(env));
+    run(purgeDocsChatUsageSettlements(env));
+  }
   run(runBillingJobs(scheduledTime, env));
   // Last, after every job of the tick: the uptime monitor's cron heartbeat.
   context.waitUntil(reportCronHeartbeat(env.OPENSTATUS_CRON_HEARTBEAT_URL, jobs));

@@ -1,0 +1,36 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "doxa-docs-chat-dev-gateway",
+  "main": "chat-gateway.ts",
+  "compatibility_date": "2026-06-12",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "API_BASE_URL": "http://localhost:8787"
+  },
+  "services": [
+    {
+      "binding": "DOCS_CHAT",
+      "service": "doxa-api",
+      "entrypoint": "DocsChatApi"
+    },
+    {
+      "binding": "DOCS_RUNTIME",
+      "service": "doxa-docs-runtime",
+      "entrypoint": "RuntimeSourceApi"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "DOCS_CHAT_CLIENT",
+      "namespace_id": "3020",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "DOCS_CHAT_SITE",
+      "namespace_id": "3021",
+      "simple": { "limit": 300, "period": 60 }
+    }
+  ]
+}

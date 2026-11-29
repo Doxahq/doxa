@@ -17,6 +17,10 @@
     "./structure": {
       "types": "./dist/structure.d.ts",
       "import": "./dist/structure.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
     }
   },
   "files": [

@@ -157,6 +157,10 @@ describe("issue store", () => {
     expect(tabForIssue(issue("/branding/ogImage", "asset_not_found"))).toBe("seo")
     expect(tabForIssue(issue("/footer/groups/0/links/1/href", "invalid_href"))).toBe("footer")
     expect(tabForIssue(issue("/features/loadFromGithub", "invalid_type"))).toBe("json")
+    // The docs chat settings have their own page.
+    expect(tabForIssue(issue("/features/ai/assistant/support/url", "invalid_href"))).toBe("ai")
+    expect(tabForIssue(issue("/features/ai/rules/0/triggers", "invalid_length"))).toBe("ai")
+    expect(tabForIssue(issue("/features/searchProvider", "entitlement_required"))).toBe("features")
     expect(tabForIssue(issue("/navbar/nope", "unknown_key"))).toBe("json")
     expect(tabForIssue(issue("", "invalid_json"))).toBe("json")
   })

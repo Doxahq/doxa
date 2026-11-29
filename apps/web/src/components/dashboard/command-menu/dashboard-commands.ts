@@ -11,6 +11,7 @@ import {
   LogOut,
   Mail,
   Maximize2,
+  MessagesSquare,
   PanelLeft,
   PenLine,
   Plus,
@@ -55,6 +56,7 @@ type ProjectPage =
   | "/dashboard/projects/$projectId/content"
   | "/dashboard/projects/$projectId/generations"
   | "/dashboard/projects/$projectId/doxabot"
+  | "/dashboard/projects/$projectId/chat"
   | "/dashboard/projects/$projectId/requests"
   | "/dashboard/projects/$projectId/settings"
 
@@ -81,6 +83,7 @@ export function useDashboardCommands(projectId: string | null): DashboardCommand
         projectPage("content", "Content", PenLine, "c", ...pageActions(projectId, "/dashboard/projects/$projectId/content"), ["pages", "editor", "write"]),
         projectPage("generations", "Generations", Activity, "g", ...pageActions(projectId, "/dashboard/projects/$projectId/generations"), ["runs", "generate"]),
         projectPage("doxabot", "Doxabot", DoxabotIcon, "d", ...pageActions(projectId, "/dashboard/projects/$projectId/doxabot"), ["bot", "instructions", "pull requests", "cache"]),
+        projectPage("chat", "AI assistant", MessagesSquare, "h", ...pageActions(projectId, "/dashboard/projects/$projectId/chat"), ["chat", "questions", "gaps", "credits", "cap"]),
         projectPage("requests", "Requests", Bot, "r", ...pageActions(projectId, "/dashboard/projects/$projectId/requests"), ["approvals", "agents"]),
         projectPage("settings", "Project settings", Settings, "s", ...pageActions(projectId, "/dashboard/projects/$projectId/settings")),
         projectPage("site-settings", "Site settings", Globe, "w", () => openSiteSettings(projectId), undefined, ["theme", "navigation", "domain"]),

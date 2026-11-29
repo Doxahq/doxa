@@ -187,12 +187,16 @@ export const DOXA_CATALOG = defineCatalog({
         },
       },
     },
-    // Section 10.9. Planned: the pricing page hides it and entitlements deny it.
+    // Section 10.9. Live since 2026-11-28 (decided: flat 5 credits per answer,
+    // no chat on Free). Only an answer that the docs fully support is charged:
+    // a partial answer (free since 2026-11-29), an answer the docs do not
+    // support, a fallback and an error cost nothing. The meter's base is the
+    // flat price; usage adds 0.
     "docs_chat.answer": {
-      status: "planned",
+      status: "live",
       feature: "ai.docs_chat",
-      pricing: { kind: "unset", charge: { answered: "base+usage", no_answer: "none", failed: "none" } },
-      perSiteDailyCapCredits: null, // must be set before the status is "live"
+      pricing: { kind: "flat", credits: 5, charge: { answered: "base+usage", partial: "none", no_answer: "none", failed: "none" } },
+      perSiteDailyCapCredits: 1_000, // 200 answers a day for one site
     },
     "mcp.tool_call": { status: "live", pricing: { kind: "free" } },
   },

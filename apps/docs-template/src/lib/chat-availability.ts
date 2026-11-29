@@ -4,15 +4,10 @@ export interface ChatFeatureFlags {
 }
 
 /**
- * True when the site turns chat on and this build can answer it. The platform
- * renderer build (`DOXA_OMIT_LOCAL_CONTENT_SOURCE`) has no chat assistant, so
- * it never draws chat controls that would only fail. The template's own build
- * keeps chat.
+ * True when the site turns chat on. A published site answers through the
+ * docs dispatcher (`/__doxa/chat`); the template's own build answers from its
+ * own content. Private docs and previews get no answer from the dispatcher.
  */
-export function isChatAvailable(
-  features: ChatFeatureFlags,
-  omitsLocalContent: boolean = import.meta.env
-    .DOXA_OMIT_LOCAL_CONTENT_SOURCE === true
-): boolean {
-  return features.ai.chat && !omitsLocalContent;
+export function isChatAvailable(features: ChatFeatureFlags): boolean {
+  return features.ai.chat;
 }

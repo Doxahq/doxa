@@ -70,6 +70,7 @@ import { createDocsDomainRoutes } from "./docs-domains";
 import { createProjectApprovalRequestRoutes } from "./approval-requests";
 import { createProjectApprovalSettingsRoutes } from "./approval-settings";
 import { createDoxabotRoutes } from "./doxabot";
+import { createDocsChatRoutes } from "./docs-chat";
 import { createProjectTeamRoutes, teamErrorResponse } from "./teams";
 import { TeamService } from "../services/teams/team-service";
 import { createCreditEstimateRoutes } from "./billing";
@@ -252,6 +253,7 @@ export function createProjectRoutes(): ApiApp {
   );
 
   app.route("/:projectId/content", createDocsContentRoutes());
+  app.route("/:projectId/docs-chat", createDocsChatRoutes());
   app.route("/:projectId/branches", createDocsBranchRoutes());
   app.route("/:projectId/agent-activity", createAgentActivityRoutes());
   app.route("/:projectId/generation-review", createGenerationReviewRoutes());

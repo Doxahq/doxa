@@ -3,6 +3,7 @@ import {
   CLIENT_IP_HEADER,
   CLIENT_REGION_HEADER,
   CRON_PATH,
+  DOCS_CHAT_PATH,
   EDGE_ONLY_HEADERS,
   ORIGIN_KEY_HEADER,
   PUBLIC_URL_HEADER,
@@ -27,6 +28,8 @@ export interface OriginHandlerDeps {
   api: ScopedFetch;
   rpc: (request: Request) => Promise<Response>;
   cron: (request: Request) => Promise<Response>;
+  /** The docs chat answer stream (`DocsChatApi.answer` at the edge). */
+  docsChat: (request: Request) => Promise<Response>;
   createExecutionContext(): ExecutionContext;
   /** DOXA_RELEASE_ID of this origin. Unset in development. */
   releaseId?: string;
@@ -62,6 +65,7 @@ function createRouter(deps: OriginHandlerDeps, checkEdgeRelease: (request: Reque
 
     if (pathname.startsWith(RPC_PATH_PREFIX)) return deps.rpc(request);
     if (pathname === CRON_PATH) return deps.cron(request);
+    if (pathname === DOCS_CHAT_PATH) return deps.docsChat(request);
 
     return deps.api(asPublicRequest(request), deps.env, deps.createExecutionContext());
   };

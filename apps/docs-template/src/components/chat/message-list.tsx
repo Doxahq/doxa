@@ -5,12 +5,14 @@ import rehypePrism from "rehype-prism-plus";
 import remarkGfm from "remark-gfm";
 
 import { Link } from "@/src/lib/transition";
-import type { ChatMessage, MessagePart, ToolPart } from "@/src/components/chat";
+import type { ChatMessage, MessagePart } from "@/src/components/chat";
 import { AgentActivityFooter } from "@/src/components/chat/agent-activity";
+import { ChatCodeBlock } from "@/src/components/chat/chat-code-block";
 import { useChatContext } from "@/src/components/chat/chat-context";
+import { ChatEmptyState } from "@/src/components/chat/chat-empty-state";
 import {
+  isToolRunning,
   ToolCallDisplay,
-  type ToolCallStep,
 } from "@/src/components/chat/tool-call-display";
 
 /**
@@ -30,6 +32,16 @@ interface MessageListProps {
   isLoading: boolean;
   isStreaming: boolean;
   scrollToMsgId: string | null;
+  /** Asks a starter question. */
+  onAsk: (question: string) => void;
+}
+
+/**
+ * A path on this docs site. `//host` and `/\host` are other hosts to a
+ * browser, so they open as external links, never through the router.
+ */
+export function isSameSiteHref(href: string | undefined): href is string {
+  return href !== undefined && href.startsWith("/") && !href.startsWith("//") && !href.includes("\\");
 }
 
 function DocLink({
@@ -37,7 +49,7 @@ function DocLink({
   children,
   ...props
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-  const isInternal = href?.startsWith("/");
+  const isInternal = isSameSiteHref(href);
   if (isInternal && href) {
     return (
       <Link
@@ -78,34 +90,17 @@ function StreamingCursor() {
   );
 }
 
+const CHAT_DISALLOWED_ELEMENTS = ["img"];
+
 const markdownComponents: Components = {
   a: DocLink,
-  code: ({
-    children,
-    className,
-  }: {
-    children?: React.ReactNode;
-    className?: string;
-  }) => {
-    const isBlock = className?.startsWith("language-");
-    if (isBlock) {
-      return (
-        <code className={`block text-xs leading-relaxed ${className}`}>
-          {children}
-        </code>
-      );
-    }
-    return (
-      <code className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.8125em] font-medium text-primary before:content-none after:content-none">
-        {children}
-      </code>
-    );
-  },
-  pre: ({ children }: { children?: React.ReactNode }) => (
-    <pre className="chat-code-block overflow-x-auto rounded-md border border-border/30 bg-muted/80 p-3">
+  // Inline code only: `ChatCodeBlock` draws the code of a fenced block itself.
+  code: ({ children }: { children?: React.ReactNode }) => (
+    <code className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[0.8125em] font-medium text-primary before:content-none after:content-none">
       {children}
-    </pre>
+    </code>
   ),
+  pre: ChatCodeBlock,
   table: ({ children }: { children?: React.ReactNode }) => (
     <div className="overflow-x-auto rounded-md border border-border/40">
       <table className="w-full">{children}</table>
@@ -122,11 +117,16 @@ function TextBubble({ content, isStreaming }: TextBubbleProps) {
   return (
     <div className="flex justify-start">
       <div className="max-w-[92%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-sm sm:max-w-[85%]">
-        <div className="chat-prose prose prose-sm max-w-none dark:prose-invert prose-headings:text-sm prose-headings:font-semibold prose-headings:text-foreground prose-p:my-1.5 prose-p:leading-relaxed prose-p:text-foreground/90 prose-a:text-primary prose-blockquote:border-primary/40 prose-blockquote:text-foreground/70 prose-strong:font-semibold prose-strong:text-foreground prose-em:text-foreground/80 prose-code:text-primary prose-pre:bg-transparent prose-pre:p-0 prose-ol:my-1.5 prose-ul:my-1.5 prose-li:my-0.5 prose-li:text-foreground/90 prose-th:text-foreground prose-td:text-foreground/80 prose-hr:my-2">
+        <div className="chat-prose prose prose-sm max-w-none dark:prose-invert prose-headings:text-sm prose-headings:font-semibold prose-headings:text-foreground prose-p:my-1.5 prose-p:leading-relaxed prose-p:text-foreground/90 prose-a:text-primary prose-blockquote:border-primary/40 prose-blockquote:text-foreground/70 prose-strong:font-semibold prose-strong:text-foreground prose-em:text-foreground/80 prose-code:text-primary prose-ol:my-1.5 prose-ul:my-1.5 prose-li:my-0.5 prose-li:text-foreground/90 prose-th:text-foreground prose-td:text-foreground/80 prose-hr:my-2">
           <Markdown
             remarkPlugins={[remarkGfm]}
             rehypePlugins={[[rehypePrism, { ignoreMissing: true }]]}
             components={markdownComponents}
+            // An answer can carry text from pages or the model: no image loads in
+            // the reader's browser (a tracking beacon), and raw HTML stays out.
+            disallowedElements={CHAT_DISALLOWED_ELEMENTS}
+            unwrapDisallowed
+            skipHtml
           >
             {isStreaming ? sanitizeStreamingMarkdown(content) : content}
           </Markdown>
@@ -137,52 +137,19 @@ function TextBubble({ content, isStreaming }: TextBubbleProps) {
   );
 }
 
-function parseToolDisplayArg(step: ToolCallStep): string {
-  const raw = step.args;
-  if (!raw) return "";
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const file = typeof parsed.file === "string" ? parsed.file : null;
-    const pattern = typeof parsed.pattern === "string" ? parsed.pattern : null;
-    const command = typeof parsed.command === "string" ? parsed.command : null;
-    return file ?? pattern ?? command ?? raw;
-  } catch {
-    return raw;
-  }
-}
-
-function truncate(text: string, max = 48): string {
-  if (text.length <= max) return text;
-  return text.slice(0, max - 1) + "…";
-}
-
-function describeActiveTool(step: ToolCallStep): string {
-  const verb =
-    step.name === "cat"
-      ? "Reading"
-      : step.name === "grep"
-        ? "Searching"
-        : `Running ${step.name}`;
-  const arg = parseToolDisplayArg(step);
-  if (!arg) return `${verb}…`;
-  return `${verb} ${truncate(arg)}`;
-}
-
-function computeAgentStatus(parts: MessagePart[] | undefined): string | null {
-  if (!parts) return "Thinking…";
-
-  const activeTool = parts.find(
-    (p): p is ToolPart =>
-      p.type === "tool" &&
-      (p.step.status === "calling" || p.step.status === "executing")
-  );
-  if (activeTool) return describeActiveTool(activeTool.step);
-
-  const last = parts[parts.length - 1];
-  if (last && last.type === "text" && last.content.length > 0) {
-    // Text is actively streaming — StreamingCursor covers the visual.
+/**
+ * The footer status while an answer streams, or null when the answer already
+ * shows progress: a running tool's card has its own spinner, and streaming
+ * text has the cursor. So the reader sees one loading state at a time.
+ */
+export function agentActivityStatus(
+  parts: readonly MessagePart[] | undefined
+): string | null {
+  if (parts?.some((part) => part.type === "tool" && isToolRunning(part.step))) {
     return null;
   }
+  const last = parts?.at(-1);
+  if (last?.type === "text" && last.content.length > 0) return null;
   return "Thinking…";
 }
 
@@ -191,6 +158,7 @@ export function MessageList({
   isLoading,
   isStreaming,
   scrollToMsgId,
+  onAsk,
 }: MessageListProps) {
   const { isOpen } = useChatContext();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -257,25 +225,7 @@ export function MessageList({
     });
   }, [isOpen, messages.length, scrollToBottomImmediately]);
 
-  if (messages.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-6 text-center">
-        <p className="mb-3 text-sm font-medium text-foreground">
-          Chat with the docs
-        </p>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Ask anything about the documentation and get instant answers with
-          links to relevant sections.
-        </p>
-        <div className="space-y-2 text-xs text-muted-foreground">
-          <p>Try asking:</p>
-          <p className="italic">&quot;How do I get started?&quot;</p>
-          <p className="italic">&quot;What components are available?&quot;</p>
-          <p className="italic">&quot;How do I add a new page?&quot;</p>
-        </div>
-      </div>
-    );
-  }
+  if (messages.length === 0) return <ChatEmptyState onAsk={onAsk} />;
 
   const lastMsg = messages[messages.length - 1];
   const showLoadingDots = isLoading && !isStreaming && lastMsg?.role === "user";
@@ -333,7 +283,7 @@ export function MessageList({
 
             const lastIdx = parts ? parts.length - 1 : -1;
             const agentStatus = isCurrentlyStreaming
-              ? computeAgentStatus(parts)
+              ? agentActivityStatus(parts)
               : null;
 
             return (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { chatWithDocsStream } from "@/src/lib/chat-api";
+import { readChatError, sendChatRequest } from "@/src/lib/chat-transport";
 import type {
   ChatPageContext,
   ChatRequestMessage,
@@ -243,21 +243,18 @@ export function ChatWithDocs() {
           })
         );
 
-        const response = (await chatWithDocsStream({
-          data: { messages: allMessages },
-          signal: controller.signal,
-        })) as Response;
+        const response = await sendChatRequest(
+          {
+            messages: allMessages,
+            ...(conversationIdRef.current
+              ? { conversationId: conversationIdRef.current }
+              : {}),
+          },
+          controller.signal
+        );
 
         if (!response.ok || !response.body) {
-          const text = await response.text().catch(() => "");
-          let errorMsg = `Request failed with status ${response.status}`;
-          try {
-            const parsed = JSON.parse(text);
-            if (parsed.error) errorMsg = parsed.error;
-          } catch {
-            // not JSON
-          }
-          throw new Error(errorMsg);
+          throw new Error(await readChatError(response));
         }
 
         const reader = response.body.getReader();
@@ -559,6 +556,7 @@ export function ChatWithDocs() {
         isLoading={isLoading}
         isStreaming={isStreaming}
         scrollToMsgId={scrollToMsgId}
+        onAsk={(question) => handleSend(question)}
       />
       {error && (
         <div className="px-4 pb-2">

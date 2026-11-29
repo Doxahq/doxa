@@ -3,7 +3,6 @@ import {
   type DocsSearchProvider,
   type DocsSearchRemoteProvider,
 } from "@doxahq/contracts/docs-search";
-import { resolveSearchProvider } from "@doxahq/contracts/entitlements";
 import { searchIndexPathForPrefix } from "@doxahq/docs-engine";
 import { parseRuntimeSearchArtifact } from "@doxahq/docs-search";
 import type { SearchIndexFacts } from "@doxahq/docs-search/providers";
@@ -12,6 +11,8 @@ import { z } from "zod";
 
 import { abortable } from "./abortable";
 import { DOCS_SEARCH_TASK_BUDGET_MS } from "./limits";
+import { withPageCode } from "./page-code";
+import { decideSearchTarget, PRIVATE_DOCS_SEARCH_TARGET, type DocsSearchTarget } from "./search-target";
 import type { DocsSearchWriters } from "./providers";
 import type { SearchPolicyService } from "./policy";
 
@@ -38,19 +39,34 @@ export interface DocsSearchRecheck {
   indexKey: string | null;
   siteProvider: string;
   siteIndexKey: string | null;
+  servesChat: boolean;
+  siteChatIndexKey: string | null;
+}
+
+/**
+ * The result of one build. `chat` is present only when the build serves the
+ * docs chat; it names what the search box serves, which can be browser search
+ * while the build is remote.
+ */
+export interface DocsSearchBuildOutcome {
+  provider: DocsSearchProvider;
+  facts: SearchIndexFacts | null;
+  chat?: { searchBox: DocsSearchProvider };
 }
 
 export interface DocsSearchTaskStore {
   claimNext(ids?: readonly string[]): Promise<ClaimedDocsSearchTask | null>;
-  /** The index to write, or null if the worker must not write. */
+  /**
+   * The index to write, or null if the worker must not write. `servesChat`
+   * is part of the index's shape (a chat index has the `code` field), so a
+   * change of it never reuses the old index.
+   */
   beginWrite(
     task: ClaimedDocsSearchTask,
     provider: DocsSearchRemoteProvider,
+    servesChat: boolean,
   ): Promise<string | null>;
-  complete(
-    task: ClaimedDocsSearchTask,
-    outcome: { provider: DocsSearchProvider; facts: SearchIndexFacts | null },
-  ): Promise<void>;
+  complete(task: ClaimedDocsSearchTask, outcome: DocsSearchBuildOutcome): Promise<void>;
   fail(task: ClaimedDocsSearchTask, error: string): Promise<void>;
   listRechecks(): Promise<DocsSearchRecheck[]>;
   markRechecked(id: string): Promise<void>;
@@ -68,11 +84,20 @@ export interface DocsSearchIndexWorkerDeps {
 
 const MAX_TASKS_PER_RUN = 10;
 
-const siteSearchChoiceSchema = z.object({
+/** The parts of the published site settings that decide search. */
+const siteSearchSettingsSchema = z.object({
   features: z
-    .object({ searchProvider: searchProviderChoiceSchema.optional() })
+    .object({
+      searchProvider: searchProviderChoiceSchema.optional(),
+      ai: z.object({ chat: z.boolean().optional() }).optional(),
+    })
     .optional(),
 });
+
+interface SiteSearchSettings {
+  choice: DocsSearchProvider | undefined;
+  chatOn: boolean;
+}
 
 /** Sends a published version's search documents to its provider. */
 export class DocsSearchIndexWorker {
@@ -131,11 +156,17 @@ export class DocsSearchIndexWorker {
     signal: AbortSignal,
   ): Promise<boolean> {
     if (row.status === "failed" || row.status === "superseded") return true;
-    const wanted = await this.chooseProvider(row);
-    if (row.provider !== wanted || row.siteProvider !== wanted) return true;
-    if (!isRemoteSearchProvider(wanted)) return row.siteIndexKey !== null;
-    if (!row.indexKey || row.siteIndexKey !== row.indexKey) return true;
-    const writer = this.deps.writers[wanted];
+    const target = await this.chooseTarget(row);
+    if (row.provider !== target.build || row.siteProvider !== target.searchBox) return true;
+    if (row.servesChat !== target.chat) return true;
+    if (!isRemoteSearchProvider(target.build)) {
+      return row.siteIndexKey !== null || row.siteChatIndexKey !== null;
+    }
+    if (!row.indexKey) return true;
+    const searchBoxKey = isRemoteSearchProvider(target.searchBox) ? row.indexKey : null;
+    const chatKey = target.chat ? row.indexKey : null;
+    if (row.siteIndexKey !== searchBoxKey || row.siteChatIndexKey !== chatKey) return true;
+    const writer = this.deps.writers[target.build];
     if (!writer) return false;
     return !(await writer.hasIndex(row.indexKey, signal));
   }
@@ -145,15 +176,16 @@ export class DocsSearchIndexWorker {
     signal: AbortSignal,
   ): Promise<void> {
     try {
-      const provider = await abortable(this.chooseProvider(task), signal);
+      const target = await abortable(this.chooseTarget(task), signal);
+      const provider = target.build;
       if (!isRemoteSearchProvider(provider)) {
-        await this.deps.tasks.complete(task, { provider, facts: null });
+        await this.deps.tasks.complete(task, buildOutcome(target, null));
         return;
       }
-      const indexKey = await this.deps.tasks.beginWrite(task, provider);
+      const indexKey = await this.deps.tasks.beginWrite(task, provider, target.chat);
       if (!indexKey) return;
-      const facts = await this.writeRemoteIndex(task, provider, indexKey, signal);
-      await this.deps.tasks.complete(task, { provider, facts });
+      const facts = await this.writeRemoteIndex(task, target, provider, indexKey, signal);
+      await this.deps.tasks.complete(task, buildOutcome(target, facts));
     } catch (error) {
       // The class name only: a provider message can repeat request data.
       const name = error instanceof Error ? error.name : "UnknownError";
@@ -170,40 +202,41 @@ export class DocsSearchIndexWorker {
     }
   }
 
-  /**
-   * The setting says what the owner wants, and the plan says what is allowed.
-   * Private docs never leave our storage, whatever the setting says.
-   */
-  private async chooseProvider(
+  /** What this version needs from search: see `decideSearchTarget`. */
+  private async chooseTarget(
     task: Pick<ClaimedDocsSearchTask, "projectId" | "artifactPrefix">,
-  ): Promise<DocsSearchProvider> {
-    if (!this.deps.isPublic) return "minisearch";
-    const [policy, choice] = await Promise.all([
+  ): Promise<DocsSearchTarget> {
+    if (!this.deps.isPublic) return PRIVATE_DOCS_SEARCH_TARGET;
+    const [policy, settings] = await Promise.all([
       this.deps.policy.getSearchPolicy(task.projectId),
-      this.readChoice(task.artifactPrefix),
+      this.readSettings(task.artifactPrefix),
     ]);
-    const provider = resolveSearchProvider(choice, policy);
-    if (isRemoteSearchProvider(provider) && !this.deps.writers[provider]) {
-      return "minisearch";
-    }
-    return provider;
+    return decideSearchTarget({
+      isPublic: true,
+      policy,
+      choice: settings.choice,
+      chatOn: settings.chatOn,
+      canWrite: (provider) => Boolean(this.deps.writers[provider]),
+    });
   }
 
-  private async readChoice(
-    artifactPrefix: string,
-  ): Promise<DocsSearchProvider | undefined> {
+  private async readSettings(artifactPrefix: string): Promise<SiteSearchSettings> {
+    const none: SiteSearchSettings = { choice: undefined, chatOn: false };
     const raw = await this.deps.read(`${artifactPrefix}/settings/site.json`);
-    if (!raw) return undefined;
+    if (!raw) return none;
     try {
-      const parsed = siteSearchChoiceSchema.safeParse(JSON.parse(raw));
-      return parsed.success ? parsed.data.features?.searchProvider : undefined;
+      const parsed = siteSearchSettingsSchema.safeParse(JSON.parse(raw));
+      if (!parsed.success) return none;
+      const features = parsed.data.features;
+      return { choice: features?.searchProvider, chatOn: features?.ai?.chat === true };
     } catch {
-      return undefined;
+      return none;
     }
   }
 
   private async writeRemoteIndex(
     task: ClaimedDocsSearchTask,
+    target: DocsSearchTarget,
     provider: DocsSearchRemoteProvider,
     indexKey: string,
     signal: AbortSignal,
@@ -216,10 +249,19 @@ export class DocsSearchIndexWorker {
     );
     const artifact = raw ? parseRuntimeSearchArtifact(raw) : null;
     if (!artifact) throw new Error("Search documents are not readable.");
-    return writer.writeIndex({
-      indexKey,
-      documents: artifact.documents,
-      signal,
-    });
+    // Only the chat searches code, so only a chat index reads the page sources.
+    const documents = target.chat
+      ? await withPageCode(artifact.documents, task.artifactPrefix, this.deps.read, signal)
+      : artifact.documents;
+    return writer.writeIndex({ indexKey, documents, signal });
   }
+}
+
+/** The outcome keeps its old shape for a version without chat. */
+function buildOutcome(target: DocsSearchTarget, facts: SearchIndexFacts | null): DocsSearchBuildOutcome {
+  return {
+    provider: target.build,
+    facts,
+    ...(target.chat ? { chat: { searchBox: target.searchBox } } : {}),
+  };
 }

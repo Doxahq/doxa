@@ -1,3 +1,4 @@
+import type { PublicDocsFeatureConfig } from "@doxahq/contracts/docs-prerender";
 import type { ResolvedSiteConfig, ThemePresetName } from "@doxahq/site-config";
 
 import type { IconName } from "../settings/icons";
@@ -32,6 +33,8 @@ export interface RuntimeFeatureConfig {
     chat: boolean;
     chatWithPage: boolean;
     floatingInput: boolean;
+    /** What the chat panel shows. The owner's instructions and rules never reach the renderer. */
+    assistant?: PublicDocsFeatureConfig["ai"]["assistant"];
   };
   copyPage: {
     markdown: boolean;

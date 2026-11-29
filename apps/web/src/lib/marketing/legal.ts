@@ -27,7 +27,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDocMeta> = {
     path: "/legal/privacy",
     summary:
       "What Doxa collects, why we collect it, who processes it for us, and how you can see, export or delete it.",
-    updated: "November 25, 2026",
+    updated: "November 28, 2026",
     effective: "October 28, 2026",
   },
   terms: {

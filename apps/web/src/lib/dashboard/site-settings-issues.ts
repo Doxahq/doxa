@@ -7,6 +7,7 @@ export const SITE_SETTINGS_TABS = [
   "footer",
   "seo",
   "features",
+  "ai",
   "json",
 ] as const
 
@@ -19,6 +20,7 @@ export const SITE_SETTINGS_TAB_LABELS = {
   footer: "Footer",
   seo: "SEO",
   features: "Features",
+  ai: "AI assistant",
   json: "JSON",
 } as const satisfies Record<SiteSettingsTab, string>
 
@@ -56,11 +58,13 @@ export function tabForPointer(pointer: string): SiteSettingsTab {
     // Layout is drawn on the Appearance page with the theme.
     case "layout":
       return "theme"
+    // The docs chat settings have their own page.
+    case "features":
+      return second === "ai" ? "ai" : "features"
     case "theme":
     case "navbar":
     case "footer":
     case "seo":
-    case "features":
       return head
     default:
       return "json"
@@ -101,6 +105,7 @@ export function countIssuesByTab(
     footer: empty(),
     seo: empty(),
     features: empty(),
+    ai: empty(),
     json: empty(),
   }
   for (const issue of issues) {

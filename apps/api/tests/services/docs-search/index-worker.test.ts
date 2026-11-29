@@ -45,9 +45,20 @@ const searchFile = JSON.stringify({
   ],
 });
 
+const manifestFile = JSON.stringify({
+  schemaVersion: 2,
+  siteConfig: { path: "settings/site.json", sha256: "0".repeat(64) },
+  siteId: "s",
+  versionId: "v",
+  projectSlug: "p",
+  generatedAt: "2026-11-28T00:00:00.000Z",
+  pages: [{ title: "A", href: "/a", sourcePath: "source/a/index.mdx" }],
+});
+
 function setup(options: {
   paid?: boolean;
   choice?: string;
+  chat?: boolean;
   isPublic?: boolean;
   provisioned?: boolean;
   searchFile?: string | null;
@@ -74,9 +85,14 @@ function setup(options: {
   const read = vi.fn(options.read ?? (async (key: string) => {
     if (key.endsWith("settings/site.json")) {
       return JSON.stringify({
-        features: options.choice ? { searchProvider: options.choice } : {},
+        features: {
+          ...(options.choice ? { searchProvider: options.choice } : {}),
+          ...(options.chat ? { ai: { chat: true } } : {}),
+        },
       });
     }
+    if (key.endsWith("manifest.json")) return manifestFile;
+    if (key.endsWith("source/a/index.mdx")) return "---\ntitle: A\n---\n\n```ts\ncreateClient({ retries: 3 })\n```\n";
     return options.searchFile === undefined ? searchFile : options.searchFile;
   }));
   const worker = new DocsSearchIndexWorker({
@@ -169,7 +185,7 @@ describe("search index worker", () => {
   it("records the provider before it writes", async () => {
     const { worker, beginWrite, writeIndex } = setup({ paid: true });
     await worker.run();
-    expect(beginWrite).toHaveBeenCalledWith(task, "typesense");
+    expect(beginWrite).toHaveBeenCalledWith(task, "typesense", false);
     expect(beginWrite.mock.invocationCallOrder[0]).toBeLessThan(
       writeIndex.mock.invocationCallOrder[0]!,
     );
@@ -257,6 +273,8 @@ const recheck: DocsSearchRecheck = {
   indexKey: INDEX_KEY,
   siteProvider: "typesense",
   siteIndexKey: INDEX_KEY,
+  servesChat: false,
+  siteChatIndexKey: null,
 };
 const browserRecheck = {
   ...recheck,
@@ -418,5 +436,114 @@ describe("search time rules", () => {
     expect(DOCS_SEARCH_COLLECT_GRACE_SECONDS).toBeGreaterThan(
       budgetSeconds + requestSeconds,
     );
+  });
+});
+
+describe("search index for the docs chat", () => {
+  it("builds a Typesense index with page code for chat while the search box stays in the browser", async () => {
+    const { worker, writeIndex, complete, beginWrite } = setup({ paid: true, choice: "minisearch", chat: true });
+    await worker.run();
+
+    expect(beginWrite).toHaveBeenCalledWith(task, "typesense", true);
+    const documents = (writeIndex.mock.calls[0]![0] as { documents: { slug: string; code?: string }[] }).documents;
+    expect(documents).toEqual([expect.objectContaining({ slug: "/a", code: "createClient({ retries: 3 })" })]);
+    expect(complete).toHaveBeenCalledWith(task, {
+      provider: "typesense",
+      facts: { documents: 1, indexedBytes: 1 },
+      chat: { searchBox: "minisearch" },
+    });
+  });
+
+  it("uses one index for the search box and the chat on a Typesense site", async () => {
+    const { worker, writeIndex, complete } = setup({ paid: true, chat: true });
+    await worker.run();
+    expect(writeIndex).toHaveBeenCalledTimes(1);
+    expect(complete).toHaveBeenCalledWith(task, {
+      provider: "typesense",
+      facts: { documents: 1, indexedBytes: 1 },
+      chat: { searchBox: "typesense" },
+    });
+  });
+
+  it("sends no code to a provider when chat is off", async () => {
+    const { worker, writeIndex, beginWrite } = setup({ paid: true });
+    await worker.run();
+    expect(beginWrite).toHaveBeenCalledWith(task, "typesense", false);
+    const documents = (writeIndex.mock.calls[0]![0] as { documents: object[] }).documents;
+    expect(documents[0]).not.toHaveProperty("code");
+  });
+
+  // COST GUARDRAIL: a free plan never gets a remote index, chat or not.
+  it("builds nothing remote for chat on a free site", async () => {
+    const { worker, writeIndex, complete } = setup({ chat: true });
+    await worker.run();
+    expect(writeIndex).not.toHaveBeenCalled();
+    expect(complete).toHaveBeenCalledWith(task, { provider: "minisearch", facts: null });
+  });
+
+  // SECURITY GUARDRAIL: private docs never leave our storage.
+  it("builds nothing remote for chat on private docs", async () => {
+    const { worker, writeIndex, complete } = setup({ paid: true, chat: true, isPublic: false });
+    await worker.run();
+    expect(writeIndex).not.toHaveBeenCalled();
+    expect(complete).toHaveBeenCalledWith(task, { provider: "minisearch", facts: null });
+  });
+
+  it("still builds the index when the manifest cannot be read", async () => {
+    const { worker, writeIndex, complete } = setup({
+      paid: true,
+      choice: "minisearch",
+      chat: true,
+      read: async (key) => {
+        if (key.endsWith("settings/site.json")) return JSON.stringify({ features: { searchProvider: "minisearch", ai: { chat: true } } });
+        if (key.endsWith("manifest.json")) return null;
+        return searchFile;
+      },
+    });
+    await worker.run();
+    const documents = (writeIndex.mock.calls[0]![0] as { documents: object[] }).documents;
+    expect(documents[0]).not.toHaveProperty("code");
+    expect(complete).toHaveBeenCalledWith(task, expect.objectContaining({ chat: { searchBox: "minisearch" } }));
+  });
+});
+
+describe("chat index recheck", () => {
+  const chatRecheck = {
+    ...recheck,
+    provider: "typesense",
+    siteProvider: "minisearch",
+    siteIndexKey: null,
+    servesChat: true,
+    siteChatIndexKey: INDEX_KEY,
+  };
+
+  it("leaves a matching chat index alone", async () => {
+    const { worker, reopen } = setup({ paid: true, choice: "minisearch", chat: true, rechecks: [chatRecheck] });
+    await worker.reconcile(signal());
+    expect(reopen).not.toHaveBeenCalled();
+  });
+
+  it("builds a chat index when the owner turns chat on", async () => {
+    const browserOnly = { ...recheck, status: "skipped", provider: "minisearch", indexKey: null, siteProvider: "minisearch", siteIndexKey: null };
+    const { worker, reopen } = setup({ paid: true, choice: "minisearch", chat: true, rechecks: [browserOnly] });
+    await worker.reconcile(signal());
+    expect(reopen).toHaveBeenCalledWith("t");
+  });
+
+  it("drops the chat index when the owner turns chat off", async () => {
+    const { worker, reopen } = setup({ paid: true, choice: "minisearch", rechecks: [chatRecheck] });
+    await worker.reconcile(signal());
+    expect(reopen).toHaveBeenCalledWith("t");
+  });
+
+  it("repairs a site whose chat key points to another index", async () => {
+    const { worker, reopen } = setup({
+      paid: true,
+      choice: "minisearch",
+      chat: true,
+      rechecks: [{ ...chatRecheck, siteChatIndexKey: "s_other" }],
+    });
+    await worker.reconcile(signal());
+    expect(reopen).toHaveBeenCalledWith("t");
   });
 });

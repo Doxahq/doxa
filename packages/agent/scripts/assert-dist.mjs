@@ -5,7 +5,7 @@ import { basename, join, relative } from "node:path";
 const packageRoot = new URL("..", import.meta.url).pathname;
 const distDir = join(packageRoot, "dist");
 const packageJsonPath = join(packageRoot, "package.json");
-const requiredFiles = new Set(["index.d.ts", "index.js", "node.d.ts", "node.js", "structure.d.ts", "structure.js"]);
+const requiredFiles = new Set(["index.d.ts", "index.js", "node.d.ts", "node.js", "structure.d.ts", "structure.js", "core.d.ts", "core.js"]);
 const requiredRuntimeFiles = new Set([
   "mdx-validator-core.mjs",
   "mdx-validator-server.mjs",

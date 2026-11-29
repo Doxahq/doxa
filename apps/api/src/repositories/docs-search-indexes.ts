@@ -1,7 +1,6 @@
 import {
   createDocsSearchIndexKey,
   docsSearchRemoteProviderSchema,
-  type DocsSearchProvider,
   type DocsSearchRemoteProvider,
 } from "@doxahq/contracts/docs-search";
 import {
@@ -28,6 +27,7 @@ import {
 
 import type {
   ClaimedDocsSearchTask,
+  DocsSearchBuildOutcome,
   DocsSearchRecheck,
   DocsSearchTaskStore,
 } from "../services/docs-search/index-worker";
@@ -48,6 +48,12 @@ import { enqueueStorageCollection } from "./storage-gc";
 
 const sites = schema.docsSites;
 const versions = schema.docsVersions;
+
+/**
+ * The remote index that a site serves: its search box's, else its chat's.
+ * When both are remote they are the same index.
+ */
+const servedIndexKey = sql<string | null>`coalesce(${sites.searchIndexKey}, ${sites.chatIndexKey})`;
 
 const SWEEP_LIMIT = 50;
 const RECONCILE_LIMIT = 25;
@@ -210,6 +216,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
   async beginWrite(
     task: ClaimedDocsSearchTask,
     provider: DocsSearchRemoteProvider,
+    servesChat: boolean,
   ): Promise<string | null> {
     return this.db.transaction(async (tx) => {
       const [site] = await tx
@@ -224,6 +231,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
           siteId: tasks.siteId,
           provider: tasks.provider,
           indexKey: tasks.indexKey,
+          servesChat: tasks.servesChat,
         })
         .from(tasks)
         .where(
@@ -231,7 +239,8 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
         )
         .for("update");
       if (!row) return null;
-      if (row.provider === provider && row.indexKey) return row.indexKey;
+      // A chat index has the `code` field; an index made without it cannot gain it.
+      if (row.provider === provider && row.servesChat === servesChat && row.indexKey) return row.indexKey;
 
       const replaced = toResource(row);
       if (replaced) {
@@ -240,7 +249,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
       const indexKey = createDocsSearchIndexKey(task);
       await tx
         .update(tasks)
-        .set({ provider, indexKey, updatedAt: sql`now()` })
+        .set({ provider, indexKey, servesChat, updatedAt: sql`now()` })
         .where(eq(tasks.id, task.id));
       return indexKey;
     });
@@ -252,13 +261,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
    * changes what the site serves and retires other indexes. A version that left
    * production retires itself, so a late finisher cannot harm the live version.
    */
-  async complete(
-    task: ClaimedDocsSearchTask,
-    outcome: {
-      provider: DocsSearchProvider;
-      facts: { documents: number; indexedBytes: number } | null;
-    },
-  ): Promise<void> {
+  async complete(task: ClaimedDocsSearchTask, outcome: DocsSearchBuildOutcome): Promise<void> {
     await withDocsCacheInvalidation(this.db, this.env, async (tx, enqueue) => {
       const [site] = await tx
         .select({
@@ -266,6 +269,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
           searchProvider: sites.searchProvider,
           searchIndexKey: sites.searchIndexKey,
           searchIndexStaleSince: sites.searchIndexStaleSince,
+          chatIndexKey: sites.chatIndexKey,
         })
         .from(sites)
         .where(eq(sites.id, task.siteId))
@@ -290,6 +294,8 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
       const isLive = site.publishedVersionId === task.versionId;
       const isRemote = readRemoteProvider(outcome.provider) !== null;
       const owned = toResource(row);
+      const searchBoxProvider = outcome.chat?.searchBox ?? outcome.provider;
+      const servesChat = isRemote && outcome.chat !== undefined;
 
       // Browser search needs no index, so a version that had one gives it up.
       if (owned && !isRemote) {
@@ -301,6 +307,8 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
           status: resultStatus(isLive, isRemote),
           provider: outcome.provider,
           indexKey: isRemote ? row.indexKey : null,
+          searchBoxProvider: searchBoxProvider === outcome.provider ? null : searchBoxProvider,
+          servesChat,
           documentCount: outcome.facts?.documents ?? null,
           indexedBytes: outcome.facts?.indexedBytes ?? null,
           claimToken: null,
@@ -317,17 +325,21 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
         return;
       }
 
-      const indexKey = isRemote ? row.indexKey : null;
+      const indexKey = readRemoteProvider(searchBoxProvider) !== null ? row.indexKey : null;
+      const chatIndexKey = servesChat ? row.indexKey : null;
+      // Only the search box is part of the host resolution and the page caches.
       const targetChanged =
-        site.searchProvider !== outcome.provider ||
+        site.searchProvider !== searchBoxProvider ||
         site.searchIndexKey !== indexKey;
+      const chatChanged = site.chatIndexKey !== chatIndexKey;
       // A repair can finish with the same index while the timer runs.
-      if (targetChanged || site.searchIndexStaleSince) {
+      if (targetChanged || chatChanged || site.searchIndexStaleSince) {
         await tx
           .update(sites)
           .set({
-            searchProvider: outcome.provider,
+            searchProvider: searchBoxProvider,
             searchIndexKey: indexKey,
+            chatIndexKey,
             searchIndexStaleSince: null,
             updatedAt: sql`now()`,
           })
@@ -416,7 +428,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
             eq(tasks.siteId, sites.id),
             eq(tasks.versionId, sites.publishedVersionId),
             ne(tasks.status, "ready"),
-            sql`${tasks.indexKey} is distinct from ${sites.searchIndexKey}`,
+            sql`${tasks.indexKey} is distinct from ${servedIndexKey}`,
           ),
         ),
     );
@@ -429,7 +441,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
       .set({ searchIndexStaleSince: sql`now()` })
       .where(
         and(
-          isNotNull(sites.searchIndexKey),
+          isNotNull(servedIndexKey),
           isNull(sites.searchIndexStaleSince),
           isBehindLiveVersion,
         ),
@@ -440,7 +452,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
       .select({ siteId: sites.id })
       .from(sites)
       .where(
-        and(isNotNull(sites.searchIndexKey), hasExpired, isBehindLiveVersion),
+        and(isNotNull(servedIndexKey), hasExpired, isBehindLiveVersion),
       )
       .limit(SWEEP_LIMIT);
 
@@ -450,7 +462,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
         const [site] = await tx
           .select({
             publishedVersionId: sites.publishedVersionId,
-            searchIndexKey: sites.searchIndexKey,
+            servedIndexKey,
             hasExpired,
           })
           .from(sites)
@@ -471,16 +483,18 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
         if (
           !live ||
           live.status === "ready" ||
-          live.indexKey === site.searchIndexKey
+          live.indexKey === site.servedIndexKey
         ) {
           return;
         }
 
+        // The chat stops too: it answers only from current content.
         await tx
           .update(sites)
           .set({
             searchProvider: "minisearch",
             searchIndexKey: null,
+            chatIndexKey: null,
             searchIndexStaleSince: null,
             updatedAt: sql`now()`,
           })
@@ -504,6 +518,8 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
         indexKey: tasks.indexKey,
         siteProvider: sites.searchProvider,
         siteIndexKey: sites.searchIndexKey,
+        servesChat: tasks.servesChat,
+        siteChatIndexKey: sites.chatIndexKey,
       })
       .from(tasks)
       .innerJoin(
@@ -553,7 +569,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
       );
   }
 
-  /** True while the site serves this index or a task still owns it. */
+  /** True while the site serves this index (search box or chat) or a task still owns it. */
   async isIndexInUse(resource: DocsSearchIndexResource): Promise<boolean> {
     const [site] = await this.db
       .select({ id: sites.id })
@@ -561,7 +577,7 @@ export class DocsSearchIndexesRepository implements DocsSearchTaskStore {
       .where(
         and(
           eq(sites.id, resource.siteId),
-          eq(sites.searchIndexKey, resource.indexKey),
+          or(eq(sites.searchIndexKey, resource.indexKey), eq(sites.chatIndexKey, resource.indexKey)),
         ),
       )
       .limit(1);
@@ -635,7 +651,10 @@ async function closeOutdatedTasks(
         // Only a real key can be "the index that the site serves".
         or(
           isNull(tasks.indexKey),
-          sql`${sites.searchIndexKey} is distinct from ${tasks.indexKey}`,
+          and(
+            sql`${sites.searchIndexKey} is distinct from ${tasks.indexKey}`,
+            sql`${sites.chatIndexKey} is distinct from ${tasks.indexKey}`,
+          ),
         ),
         or(
           inArray(tasks.status, ["pending", "ready", "failed"]),

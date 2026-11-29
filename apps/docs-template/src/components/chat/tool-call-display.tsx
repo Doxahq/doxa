@@ -11,6 +11,11 @@ export interface ToolCallStep {
   status: "calling" | "executing" | "completed" | "error";
 }
 
+/** True while the tool call has not ended: its card shows the spinner. */
+export function isToolRunning(step: ToolCallStep): boolean {
+  return step.status === "calling" || step.status === "executing";
+}
+
 interface ToolCallDisplayProps {
   step: ToolCallStep;
 }
@@ -41,7 +46,7 @@ export function ToolCallDisplay({ step }: ToolCallDisplayProps) {
   const [expanded, setExpanded] = useState(false);
   const toggle = useCallback(() => setExpanded((v) => !v), []);
 
-  const isActive = step.status === "calling" || step.status === "executing";
+  const isActive = isToolRunning(step);
   const isDone = step.status === "completed";
   const isError = step.status === "error";
 

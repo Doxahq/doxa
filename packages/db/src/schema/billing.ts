@@ -406,9 +406,11 @@ export const creditReservations = pgTable(
       "credit_reservations_cost_positive",
       sql`${table.consumedCostUsd} >= 0`,
     ),
+    // A metered action needs a markup for its usage part. A flat price (the
+    // docs chat answer) has no usage part: markup 0, and its cap is its base.
     check(
-      "credit_reservations_markup_positive",
-      sql`${table.markupHundredths} > 0`,
+      "credit_reservations_markup_valid",
+      sql`${table.markupHundredths} > 0 OR (${table.markupHundredths} = 0 AND ${table.capCredits} = ${table.baseCredits})`,
     ),
     check(
       "credit_reservations_unit_price_positive",

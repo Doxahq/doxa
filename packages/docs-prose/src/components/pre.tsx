@@ -10,6 +10,8 @@ export interface PreIcons {
 export type PreProps = ComponentProps<"pre"> & {
   raw?: string;
   "data-language"?: string;
+  /** Classes of the outer block, for a host with its own spacing (the docs chat). */
+  containerClassName?: string;
 };
 
 /**
@@ -74,10 +76,11 @@ export function createPre(icons: PreIcons): ComponentType<PreProps> {
     children,
     raw,
     "data-language": language,
+    containerClassName,
     ...rest
   }: PreProps) {
     return (
-      <div className="relative my-5">
+      <div className={cn("relative my-5", containerClassName)}>
         {language || raw !== undefined ? (
           <div className="absolute top-2 right-2 z-10 flex items-center gap-2 sm:top-3 sm:right-2.5">
             {language ? (

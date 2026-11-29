@@ -17,6 +17,12 @@ export const runtimeSearchDocumentSchema = z.object({
   keywords: z.array(z.string()),
   content: z.string(),
   lines: z.array(searchLineSchema),
+  /**
+   * The text of the page's code blocks. `search/index.json` never holds it:
+   * the index worker adds it before it writes a remote index, and only the
+   * docs chat searches it.
+   */
+  code: z.string().optional(),
 });
 
 export const runtimeSearchArtifactSchema = z.object({

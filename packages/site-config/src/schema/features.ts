@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { docsChatAssistantSchema, docsChatInstructionsSchema, docsChatRulesSchema } from "./docs-chat";
 
 const ROOT_RELATIVE_PATH = /^\/(?!\/)/;
 
@@ -37,6 +38,25 @@ export const apiPlaygroundTransportSchema = z.enum(["proxy", "browser"]);
  */
 export const searchProviderChoiceSchema = z.enum(["typesense", "minisearch"]);
 
+/**
+ * The docs chat settings. `instructions` and `rules` are owner-only
+ * (`OWNER_ONLY_AI_FIELDS`): the API reads them, and no page receives them.
+ */
+export const aiFeaturesSchema = z
+  .object({
+    chat: z.boolean().default(false),
+    chatWithPage: z.boolean().default(false),
+    floatingInput: z.boolean().default(false),
+    // No defaults below: a site without them keeps its stored shape.
+    assistant: docsChatAssistantSchema.optional(),
+    instructions: docsChatInstructionsSchema.optional(),
+    rules: docsChatRulesSchema.optional(),
+  })
+  .strict();
+
+/** The chat settings that only the API reads. `toClientSiteConfig` and `clientSiteConfigSchema` leave them out. */
+export const OWNER_ONLY_AI_FIELDS = { instructions: true, rules: true } as const;
+
 export const featuresSchema = z
   .object({
     branding: z.boolean().default(true),
@@ -45,14 +65,7 @@ export const featuresSchema = z
     tableOfContents: z.boolean().default(true),
     scrollToTop: z.boolean().default(true),
     AgressiveNavPrefetch: z.boolean().default(true),
-    ai: z
-      .object({
-        chat: z.boolean().default(false),
-        chatWithPage: z.boolean().default(false),
-        floatingInput: z.boolean().default(false),
-      })
-      .strict()
-      .prefault({}),
+    ai: aiFeaturesSchema.prefault({}),
     copyPage: z
       .object({
         markdown: z.boolean().default(true),

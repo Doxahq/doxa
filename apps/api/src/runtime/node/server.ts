@@ -5,6 +5,8 @@ import { createApiRequestHandler } from "../../app";
 import { BackgroundTasks } from "./background-tasks";
 import { readServerConfig, type NodeServerConfig } from "./config";
 import { createCronHandler } from "./cron";
+import { createDocsChatHandler } from "./docs-chat-handler";
+import { openLocalPlatformProxy } from "./local-platform-proxy";
 import { createNodeEnv } from "./node-env";
 import { createOriginHandler } from "./origin-handler";
 import { createRpcHandler } from "./rpc-handler";
@@ -35,6 +37,7 @@ export async function startServer(source: Record<string, string | undefined> = p
     api: createApiRequestHandler(),
     rpc: createRpcHandler({ env: nodeEnv.env, originKey: config.originKey, createExecutionContext }),
     cron: createCronHandler({ env: nodeEnv.env, originKey: config.originKey, tasks, withLock: nodeEnv.cronLock }),
+    docsChat: createDocsChatHandler({ env: nodeEnv.env, createExecutionContext }),
     createExecutionContext,
     releaseId: config.releaseId,
   });
@@ -69,8 +72,7 @@ export async function startServer(source: Record<string, string | undefined> = p
  */
 async function readVars(config: NodeServerConfig, source: Record<string, string | undefined>): Promise<Record<string, unknown>> {
   if (config.docsBucket.kind !== "local") return source;
-  const { getPlatformProxy } = await import("wrangler");
-  const proxy = await getPlatformProxy({ configPath: config.docsBucket.wranglerConfigPath, persist: false });
+  const proxy = await openLocalPlatformProxy({ configPath: config.docsBucket.wranglerConfigPath, persist: false });
   const vars = { ...proxy.env, ...source };
   await proxy.dispose();
   return vars;

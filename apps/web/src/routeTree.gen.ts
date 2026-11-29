@@ -46,6 +46,7 @@ import { Route as DashboardTeamsTeamIdRouteImport } from './routes/dashboard/tea
 import { Route as DashboardBillingAccountIdIndexRouteImport } from './routes/dashboard/billing/$accountId/index'
 import { Route as DashboardBillingAccountIdCreditsRouteImport } from './routes/dashboard/billing/$accountId/credits'
 import { Route as DashboardProjectsProjectIdIndexRouteImport } from './routes/dashboard/projects/$projectId/index'
+import { Route as DashboardProjectsProjectIdChatRouteImport } from './routes/dashboard/projects/$projectId/chat'
 import { Route as DashboardProjectsProjectIdContentRouteImport } from './routes/dashboard/projects/$projectId/content'
 import { Route as DashboardProjectsProjectIdDomainsRouteImport } from './routes/dashboard/projects/$projectId/domains'
 import { Route as DashboardProjectsProjectIdProjectRouteImport } from './routes/dashboard/projects/$projectId/project'
@@ -61,6 +62,7 @@ import { Route as DashboardProjectsProjectIdSettingsIndexRouteImport } from './r
 import { Route as DashboardProjectsProjectIdSettingsApprovalsRouteImport } from './routes/dashboard/projects/$projectId/settings/approvals'
 import { Route as DashboardProjectsProjectIdSiteIndexRouteImport } from './routes/dashboard/projects/$projectId/site/index'
 import { Route as DashboardProjectsProjectIdSiteAdvancedRouteImport } from './routes/dashboard/projects/$projectId/site/advanced'
+import { Route as DashboardProjectsProjectIdSiteAiAssistantRouteImport } from './routes/dashboard/projects/$projectId/site/ai-assistant'
 import { Route as DashboardProjectsProjectIdSiteAppearanceRouteImport } from './routes/dashboard/projects/$projectId/site/appearance'
 import { Route as DashboardProjectsProjectIdSiteDomainsRouteImport } from './routes/dashboard/projects/$projectId/site/domains'
 import { Route as DashboardProjectsProjectIdSiteFeaturesRouteImport } from './routes/dashboard/projects/$projectId/site/features'
@@ -258,6 +260,12 @@ const DashboardProjectsProjectIdIndexRoute =
     path: '/',
     getParentRoute: () => DashboardProjectsProjectIdRouteRoute,
   } as any)
+const DashboardProjectsProjectIdChatRoute =
+  DashboardProjectsProjectIdChatRouteImport.update({
+    id: '/chat',
+    path: '/chat',
+    getParentRoute: () => DashboardProjectsProjectIdRouteRoute,
+  } as any)
 const DashboardProjectsProjectIdContentRoute =
   DashboardProjectsProjectIdContentRouteImport.update({
     id: '/content',
@@ -348,6 +356,12 @@ const DashboardProjectsProjectIdSiteAdvancedRoute =
     path: '/advanced',
     getParentRoute: () => DashboardProjectsProjectIdSiteRouteRoute,
   } as any)
+const DashboardProjectsProjectIdSiteAiAssistantRoute =
+  DashboardProjectsProjectIdSiteAiAssistantRouteImport.update({
+    id: '/ai-assistant',
+    path: '/ai-assistant',
+    getParentRoute: () => DashboardProjectsProjectIdSiteRouteRoute,
+  } as any)
 const DashboardProjectsProjectIdSiteAppearanceRoute =
   DashboardProjectsProjectIdSiteAppearanceRouteImport.update({
     id: '/appearance',
@@ -421,6 +435,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/teams/': typeof DashboardTeamsIndexRoute
   '/dashboard/projects/$projectId/site': typeof DashboardProjectsProjectIdSiteRouteRouteWithChildren
   '/dashboard/billing/$accountId/credits': typeof DashboardBillingAccountIdCreditsRoute
+  '/dashboard/projects/$projectId/chat': typeof DashboardProjectsProjectIdChatRoute
   '/dashboard/projects/$projectId/content': typeof DashboardProjectsProjectIdContentRoute
   '/dashboard/projects/$projectId/domains': typeof DashboardProjectsProjectIdDomainsRoute
   '/dashboard/projects/$projectId/project': typeof DashboardProjectsProjectIdProjectRoute
@@ -432,6 +447,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/projects/$projectId/requests/$requestId': typeof DashboardProjectsProjectIdRequestsRequestIdRoute
   '/dashboard/projects/$projectId/settings/approvals': typeof DashboardProjectsProjectIdSettingsApprovalsRoute
   '/dashboard/projects/$projectId/site/advanced': typeof DashboardProjectsProjectIdSiteAdvancedRoute
+  '/dashboard/projects/$projectId/site/ai-assistant': typeof DashboardProjectsProjectIdSiteAiAssistantRoute
   '/dashboard/projects/$projectId/site/appearance': typeof DashboardProjectsProjectIdSiteAppearanceRoute
   '/dashboard/projects/$projectId/site/domains': typeof DashboardProjectsProjectIdSiteDomainsRoute
   '/dashboard/projects/$projectId/site/features': typeof DashboardProjectsProjectIdSiteFeaturesRoute
@@ -477,6 +493,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings': typeof DashboardSettingsIndexRoute
   '/dashboard/teams': typeof DashboardTeamsIndexRoute
   '/dashboard/billing/$accountId/credits': typeof DashboardBillingAccountIdCreditsRoute
+  '/dashboard/projects/$projectId/chat': typeof DashboardProjectsProjectIdChatRoute
   '/dashboard/projects/$projectId/content': typeof DashboardProjectsProjectIdContentRoute
   '/dashboard/projects/$projectId/domains': typeof DashboardProjectsProjectIdDomainsRoute
   '/dashboard/projects/$projectId/project': typeof DashboardProjectsProjectIdProjectRoute
@@ -488,6 +505,7 @@ export interface FileRoutesByTo {
   '/dashboard/projects/$projectId/requests/$requestId': typeof DashboardProjectsProjectIdRequestsRequestIdRoute
   '/dashboard/projects/$projectId/settings/approvals': typeof DashboardProjectsProjectIdSettingsApprovalsRoute
   '/dashboard/projects/$projectId/site/advanced': typeof DashboardProjectsProjectIdSiteAdvancedRoute
+  '/dashboard/projects/$projectId/site/ai-assistant': typeof DashboardProjectsProjectIdSiteAiAssistantRoute
   '/dashboard/projects/$projectId/site/appearance': typeof DashboardProjectsProjectIdSiteAppearanceRoute
   '/dashboard/projects/$projectId/site/domains': typeof DashboardProjectsProjectIdSiteDomainsRoute
   '/dashboard/projects/$projectId/site/features': typeof DashboardProjectsProjectIdSiteFeaturesRoute
@@ -538,6 +556,7 @@ export interface FileRoutesById {
   '/dashboard/teams/': typeof DashboardTeamsIndexRoute
   '/dashboard/projects/$projectId/site': typeof DashboardProjectsProjectIdSiteRouteRouteWithChildren
   '/dashboard/billing/$accountId/credits': typeof DashboardBillingAccountIdCreditsRoute
+  '/dashboard/projects/$projectId/chat': typeof DashboardProjectsProjectIdChatRoute
   '/dashboard/projects/$projectId/content': typeof DashboardProjectsProjectIdContentRoute
   '/dashboard/projects/$projectId/domains': typeof DashboardProjectsProjectIdDomainsRoute
   '/dashboard/projects/$projectId/project': typeof DashboardProjectsProjectIdProjectRoute
@@ -549,6 +568,7 @@ export interface FileRoutesById {
   '/dashboard/projects/$projectId/requests/$requestId': typeof DashboardProjectsProjectIdRequestsRequestIdRoute
   '/dashboard/projects/$projectId/settings/approvals': typeof DashboardProjectsProjectIdSettingsApprovalsRoute
   '/dashboard/projects/$projectId/site/advanced': typeof DashboardProjectsProjectIdSiteAdvancedRoute
+  '/dashboard/projects/$projectId/site/ai-assistant': typeof DashboardProjectsProjectIdSiteAiAssistantRoute
   '/dashboard/projects/$projectId/site/appearance': typeof DashboardProjectsProjectIdSiteAppearanceRoute
   '/dashboard/projects/$projectId/site/domains': typeof DashboardProjectsProjectIdSiteDomainsRoute
   '/dashboard/projects/$projectId/site/features': typeof DashboardProjectsProjectIdSiteFeaturesRoute
@@ -599,6 +619,7 @@ export interface FileRouteTypes {
     | '/dashboard/teams/'
     | '/dashboard/projects/$projectId/site'
     | '/dashboard/billing/$accountId/credits'
+    | '/dashboard/projects/$projectId/chat'
     | '/dashboard/projects/$projectId/content'
     | '/dashboard/projects/$projectId/domains'
     | '/dashboard/projects/$projectId/project'
@@ -610,6 +631,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/requests/$requestId'
     | '/dashboard/projects/$projectId/settings/approvals'
     | '/dashboard/projects/$projectId/site/advanced'
+    | '/dashboard/projects/$projectId/site/ai-assistant'
     | '/dashboard/projects/$projectId/site/appearance'
     | '/dashboard/projects/$projectId/site/domains'
     | '/dashboard/projects/$projectId/site/features'
@@ -655,6 +677,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings'
     | '/dashboard/teams'
     | '/dashboard/billing/$accountId/credits'
+    | '/dashboard/projects/$projectId/chat'
     | '/dashboard/projects/$projectId/content'
     | '/dashboard/projects/$projectId/domains'
     | '/dashboard/projects/$projectId/project'
@@ -666,6 +689,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/requests/$requestId'
     | '/dashboard/projects/$projectId/settings/approvals'
     | '/dashboard/projects/$projectId/site/advanced'
+    | '/dashboard/projects/$projectId/site/ai-assistant'
     | '/dashboard/projects/$projectId/site/appearance'
     | '/dashboard/projects/$projectId/site/domains'
     | '/dashboard/projects/$projectId/site/features'
@@ -715,6 +739,7 @@ export interface FileRouteTypes {
     | '/dashboard/teams/'
     | '/dashboard/projects/$projectId/site'
     | '/dashboard/billing/$accountId/credits'
+    | '/dashboard/projects/$projectId/chat'
     | '/dashboard/projects/$projectId/content'
     | '/dashboard/projects/$projectId/domains'
     | '/dashboard/projects/$projectId/project'
@@ -726,6 +751,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/requests/$requestId'
     | '/dashboard/projects/$projectId/settings/approvals'
     | '/dashboard/projects/$projectId/site/advanced'
+    | '/dashboard/projects/$projectId/site/ai-assistant'
     | '/dashboard/projects/$projectId/site/appearance'
     | '/dashboard/projects/$projectId/site/domains'
     | '/dashboard/projects/$projectId/site/features'
@@ -1016,6 +1042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardProjectsProjectIdIndexRouteImport
       parentRoute: typeof DashboardProjectsProjectIdRouteRoute
     }
+    '/dashboard/projects/$projectId/chat': {
+      id: '/dashboard/projects/$projectId/chat'
+      path: '/chat'
+      fullPath: '/dashboard/projects/$projectId/chat'
+      preLoaderRoute: typeof DashboardProjectsProjectIdChatRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdRouteRoute
+    }
     '/dashboard/projects/$projectId/content': {
       id: '/dashboard/projects/$projectId/content'
       path: '/content'
@@ -1121,6 +1154,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardProjectsProjectIdSiteAdvancedRouteImport
       parentRoute: typeof DashboardProjectsProjectIdSiteRouteRoute
     }
+    '/dashboard/projects/$projectId/site/ai-assistant': {
+      id: '/dashboard/projects/$projectId/site/ai-assistant'
+      path: '/ai-assistant'
+      fullPath: '/dashboard/projects/$projectId/site/ai-assistant'
+      preLoaderRoute: typeof DashboardProjectsProjectIdSiteAiAssistantRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdSiteRouteRoute
+    }
     '/dashboard/projects/$projectId/site/appearance': {
       id: '/dashboard/projects/$projectId/site/appearance'
       path: '/appearance'
@@ -1198,6 +1238,7 @@ const MarketingRouteRouteWithChildren = MarketingRouteRoute._addFileChildren(
 
 interface DashboardProjectsProjectIdSiteRouteRouteChildren {
   DashboardProjectsProjectIdSiteAdvancedRoute: typeof DashboardProjectsProjectIdSiteAdvancedRoute
+  DashboardProjectsProjectIdSiteAiAssistantRoute: typeof DashboardProjectsProjectIdSiteAiAssistantRoute
   DashboardProjectsProjectIdSiteAppearanceRoute: typeof DashboardProjectsProjectIdSiteAppearanceRoute
   DashboardProjectsProjectIdSiteDomainsRoute: typeof DashboardProjectsProjectIdSiteDomainsRoute
   DashboardProjectsProjectIdSiteFeaturesRoute: typeof DashboardProjectsProjectIdSiteFeaturesRoute
@@ -1210,6 +1251,8 @@ const DashboardProjectsProjectIdSiteRouteRouteChildren: DashboardProjectsProject
   {
     DashboardProjectsProjectIdSiteAdvancedRoute:
       DashboardProjectsProjectIdSiteAdvancedRoute,
+    DashboardProjectsProjectIdSiteAiAssistantRoute:
+      DashboardProjectsProjectIdSiteAiAssistantRoute,
     DashboardProjectsProjectIdSiteAppearanceRoute:
       DashboardProjectsProjectIdSiteAppearanceRoute,
     DashboardProjectsProjectIdSiteDomainsRoute:
@@ -1231,6 +1274,7 @@ const DashboardProjectsProjectIdSiteRouteRouteWithChildren =
 
 interface DashboardProjectsProjectIdRouteRouteChildren {
   DashboardProjectsProjectIdSiteRouteRoute: typeof DashboardProjectsProjectIdSiteRouteRouteWithChildren
+  DashboardProjectsProjectIdChatRoute: typeof DashboardProjectsProjectIdChatRoute
   DashboardProjectsProjectIdContentRoute: typeof DashboardProjectsProjectIdContentRoute
   DashboardProjectsProjectIdDomainsRoute: typeof DashboardProjectsProjectIdDomainsRoute
   DashboardProjectsProjectIdProjectRoute: typeof DashboardProjectsProjectIdProjectRoute
@@ -1251,6 +1295,7 @@ const DashboardProjectsProjectIdRouteRouteChildren: DashboardProjectsProjectIdRo
   {
     DashboardProjectsProjectIdSiteRouteRoute:
       DashboardProjectsProjectIdSiteRouteRouteWithChildren,
+    DashboardProjectsProjectIdChatRoute: DashboardProjectsProjectIdChatRoute,
     DashboardProjectsProjectIdContentRoute:
       DashboardProjectsProjectIdContentRoute,
     DashboardProjectsProjectIdDomainsRoute:

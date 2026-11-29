@@ -1,7 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
 import {
@@ -30,6 +30,10 @@ export default defineConfig(({ mode }) => {
   // content source, minifies the server code, and imports the chunks of
   // every page render at startup (see `eagerServerChunksPlugin`).
   const isPlatformRendererBuild = process.env.DOXA_RENDERER_BUILD === "platform";
+  // `pnpm dev` serves published sites from the platform too, so its chat
+  // asks the platform (through the local chat gateway), as production does.
+  const usesPlatformChat =
+    isPlatformRendererBuild || process.env.DOXA_DOCS_LOCAL_PLATFORM_DEV === "1";
   const buildConfig =
     deploymentTarget === "cloudflare"
       ? {
@@ -56,23 +60,21 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       allowedHosts: getDevAllowedHosts(),
-      // Production sends these through the dispatcher, which `pnpm dev` does not
-      // run. If the gateway is not running, the panel uses browser mode.
+      // If the Try gateway is not running, the API panel uses browser mode.
       proxy: {
-        "/__doxa/try": {
-          target: "http://127.0.0.1:8792",
-          configure: (proxy) => {
-            proxy.on("proxyReq", (request, incoming) => {
-              request.setHeader("x-doxa-dev-host", incoming.headers.host ?? "");
-            });
-          },
-        },
+        "/__doxa/try": devGatewayProxy("http://127.0.0.1:8792"),
+        "/__doxa/chat": devGatewayProxy("http://127.0.0.1:8793"),
       },
     },
     build: buildConfig,
-    define: isPlatformRendererBuild
-      ? { "import.meta.env.DOXA_OMIT_LOCAL_CONTENT_SOURCE": "true" }
-      : {},
+    define: {
+      ...(isPlatformRendererBuild
+        ? { "import.meta.env.DOXA_OMIT_LOCAL_CONTENT_SOURCE": "true" }
+        : {}),
+      ...(usesPlatformChat
+        ? { "import.meta.env.DOXA_PLATFORM_CHAT": "true" }
+        : {}),
+    },
     plugins: [
       tsConfigPaths({
         projects: ["./tsconfig.json"],
@@ -88,3 +90,19 @@ export default defineConfig(({ mode }) => {
     ],
   };
 });
+
+/**
+ * Production sends these paths through the dispatcher, which `pnpm dev` does
+ * not run. A local gateway stands in for it and reads the docs host from
+ * `x-doxa-dev-host`.
+ */
+function devGatewayProxy(target: string): ProxyOptions {
+  return {
+    target,
+    configure: (proxy) => {
+      proxy.on("proxyReq", (request, incoming) => {
+        request.setHeader("x-doxa-dev-host", incoming.headers.host ?? "");
+      });
+    },
+  };
+}

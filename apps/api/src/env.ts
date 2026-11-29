@@ -39,6 +39,21 @@ export interface Env extends AuthEnv, AnalyticsEnv {
   SEARCH_TYPESENSE_HOST?: string;
   /** Scoped to `s_*` collections. It never leaves the API. */
   SEARCH_TYPESENSE_WRITE_KEY?: string;
+  /**
+   * A search-only key, scoped to `s_*` collections, for the docs chat. Without
+   * it, chat answers with a fallback (no AI answer).
+   */
+  SEARCH_TYPESENSE_SEARCH_KEY?: string;
+  /** `true` turns the docs chat on (Node origin only). Anything else: every question gets `chat_off`. */
+  DOCS_CHAT_ENABLED?: string;
+  /** The chat model. Default `claude-haiku-5-5`. */
+  DOCS_CHAT_MODEL?: string;
+  /** `true` stores readers' questions and answers for the AI assistant page. Off until the Privacy Policy covers it. */
+  DOCS_CHAT_LOG_QUESTIONS?: string;
+  /** The key of the visitor hash on logged questions (32+ characters). */
+  DOCS_CHAT_VISITOR_KEY?: string;
+  /** Local development only: the chat's model key when no token broker is set up. */
+  ANTHROPIC_API_KEY?: string;
   /** Project IDs on a paid search plan, until billing stores the plan. */
   DOXA_PROD_SEARCH_PAID_PROJECT_IDS?: string;
   /** Rolls gateway usage into `docs_search_usage_daily`. */

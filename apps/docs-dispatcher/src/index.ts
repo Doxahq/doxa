@@ -117,6 +117,7 @@ import {
 import { handleSiteAssetRequest } from "./site-assets";
 import { handleDocsSearchRequest, isDocsSearchRequest } from "./search-route";
 import { handleDocsTryRequest, isDocsTryRequest } from "./try-route";
+import { handleDocsChatRequest, isDocsChatRequest, type DocsChatRouteEnv } from "./chat-route";
 import {
   DocsTextCacheEntrypoint,
   fetchDocsTextFromCache,
@@ -175,6 +176,7 @@ interface DispatcherEnv
     PreviousFallbackEnv,
     DocsRequestLimitEnv,
     DocsCspEnv,
+    DocsChatRouteEnv,
     WarmEnv {
   DEBUG?: string;
   DOCS_RESOLVER: DocsResolverBinding;
@@ -518,6 +520,11 @@ const docsGateway = {
         withDocsSecurityHeaders(answer),
         resolvedHost,
       );
+    }
+
+    if (isDocsChatRequest(request)) {
+      const answer = await handleDocsChatRequest(request, { resolveHost, runtime: env.DOCS_RUNTIME, env });
+      return withDocsPreviewSearchPolicy(withDocsSecurityHeaders(withoutResponseCaching(answer)), resolvedHost);
     }
 
     if (isDocsTryRequest(request)) {

@@ -5,11 +5,19 @@ import type { RuntimeSearchDocument, RuntimeSearchResult } from "../contracts";
  * this interface, so a new provider needs one adapter and no pipeline change.
  * These modules run on the server and hold no browser code.
  */
+/**
+ * Who searches. `site` is the search box: page text only. `chat` is the docs
+ * chat: page text and the code of code blocks.
+ */
+export type SearchProfile = "site" | "chat";
+
 export interface SearchQuery {
   /** Comes only from the resolved site and version. Never from a visitor. */
   indexKey: string;
   query: string;
   limit: number;
+  /** Defaults to `site`. */
+  profile?: SearchProfile;
   signal?: AbortSignal;
 }
 

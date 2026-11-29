@@ -73,7 +73,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
   async function build(versionId: string, provider: "typesense" | "minisearch") {
     const task = await claim(versionId);
     if (provider === "typesense") {
-      expect(await repository.beginWrite(task, provider)).toBeTruthy();
+      expect(await repository.beginWrite(task, provider, false)).toBeTruthy();
     }
     await repository.complete(task, {
       provider,
@@ -165,7 +165,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const versionId = await newVersion();
       await publish(versionId);
       const task = await claim(versionId);
-      const indexKey = await repository.beginWrite(task, "typesense");
+      const indexKey = await repository.beginWrite(task, "typesense", false);
       expect(await site()).toMatchObject({ provider: "minisearch", indexKey: null });
 
       await repository.complete(task, { provider: "typesense", facts: FACTS });
@@ -213,7 +213,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const versionId = await newVersion();
       await publish(versionId);
       const first = await claim(versionId);
-      const key = await repository.beginWrite(first, "typesense");
+      const key = await repository.beginWrite(first, "typesense", false);
       await repository.fail(first, "TimeoutError");
       await db
         .update(tasks)
@@ -221,7 +221,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
         .where(eq(tasks.versionId, versionId));
 
       const second = await claim(versionId);
-      expect(await repository.beginWrite(second, "typesense")).toBe(key);
+      expect(await repository.beginWrite(second, "typesense", false)).toBe(key);
     });
   });
 
@@ -362,7 +362,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       await endTimeLimit();
 
       const task = await claim(live);
-      await repository.beginWrite(task, "typesense");
+      await repository.beginWrite(task, "typesense", false);
       await repository.complete(task, { provider: "typesense", facts: FACTS });
       expect(await staleSince()).toBeNull();
 
@@ -411,7 +411,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
         await repository.sweep();
         await endTimeLimit();
         const task = await claim(newer);
-        const indexKey = await repository.beginWrite(task, "typesense");
+        const indexKey = await repository.beginWrite(task, "typesense", false);
 
         await Promise.all([
           repository.complete(task, { provider: "typesense", facts: FACTS }),
@@ -486,7 +486,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       });
 
       const task = await claim(older);
-      const newKey = await repository.beginWrite(task, "typesense");
+      const newKey = await repository.beginWrite(task, "typesense", false);
       expect(newKey).not.toBe(oldKey);
       await repository.complete(task, { provider: "typesense", facts: FACTS });
 
@@ -522,7 +522,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const older = await newVersion();
       await publish(older);
       const task = await claim(older);
-      const key = await repository.beginWrite(task, "typesense");
+      const key = await repository.beginWrite(task, "typesense", false);
       await repository.fail(task, "TimeoutError");
       await publish(await newVersion());
 
@@ -536,7 +536,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const older = await newVersion();
       await publish(older);
       const lateTask = await claim(older);
-      const lateKey = await repository.beginWrite(lateTask, "typesense");
+      const lateKey = await repository.beginWrite(lateTask, "typesense", false);
 
       const live = await finish("typesense");
       const liveKey = (await row(live))?.indexKey;
@@ -554,7 +554,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       await publish(older);
       const task = await claim(older);
       await publish(await newVersion());
-      expect(await repository.beginWrite(task, "typesense")).toBeNull();
+      expect(await repository.beginWrite(task, "typesense", false)).toBeNull();
       expect((await row(older))?.indexKey).toBeNull();
     });
 
@@ -563,7 +563,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       await publish(versionId);
       const task = await claim(versionId);
       expect(
-        await repository.beginWrite({ ...task, claimToken: "other" }, "typesense"),
+        await repository.beginWrite({ ...task, claimToken: "other" }, "typesense", false),
       ).toBeNull();
     });
   });
@@ -574,7 +574,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const older = await newVersion();
       await publish(older);
       const task = await claim(older);
-      await repository.beginWrite(task, "typesense");
+      await repository.beginWrite(task, "typesense", false);
       const newer = await newVersion();
 
       let completion: Promise<void> | undefined;
@@ -602,7 +602,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const older = await newVersion();
       await publish(older);
       const lateTask = await claim(older);
-      await repository.beginWrite(lateTask, "typesense");
+      await repository.beginWrite(lateTask, "typesense", false);
 
       await finish("minisearch");
       await repository.complete(lateTask, { provider: "typesense", facts: FACTS });
@@ -626,7 +626,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const versionId = await newVersion();
       await publish(versionId);
       const task = await claim(versionId);
-      const indexKey = await repository.beginWrite(task, "typesense");
+      const indexKey = await repository.beginWrite(task, "typesense", false);
 
       await deleteProject();
       expect(await row(versionId)).toBeUndefined();
@@ -659,7 +659,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
 
       await publish(first);
       const task = await claim(first);
-      const newKey = await repository.beginWrite(task, "typesense");
+      const newKey = await repository.beginWrite(task, "typesense", false);
       await deleteProject();
 
       const entry = await gcEntry(newKey);
@@ -674,7 +674,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       await publish(versionId);
       const task = await claim(versionId);
       await deleteProject();
-      expect(await repository.beginWrite(task, "typesense")).toBeNull();
+      expect(await repository.beginWrite(task, "typesense", false)).toBeNull();
     });
 
     // Forces the order: the deletion holds the site row, and a completion waits.
@@ -682,7 +682,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const versionId = await newVersion();
       await publish(versionId);
       const task = await claim(versionId);
-      const indexKey = await repository.beginWrite(task, "typesense");
+      const indexKey = await repository.beginWrite(task, "typesense", false);
 
       let completion: Promise<void> | undefined;
       await db.transaction(async (tx) => {
@@ -718,7 +718,7 @@ describe.skipIf(!databaseUrl)("docs search index tasks", () => {
       const versionId = await newVersion();
       await publish(versionId);
       const task = await claim(versionId);
-      await repository.beginWrite(task, "typesense");
+      await repository.beginWrite(task, "typesense", false);
       await Promise.all([
         repository.complete(task, { provider: "typesense", facts: FACTS }),
         deleteProject(),

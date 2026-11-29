@@ -13,6 +13,7 @@ import {
   type SearchIndexFacts,
   type SearchIndexInput,
   type SearchIndexWriter,
+  type SearchProfile,
   type SearchQuery,
   type SearchReader,
 } from "./types";
@@ -40,12 +41,29 @@ const SEARCH_SETTINGS = {
   drop_tokens_threshold: 3,
 } as const;
 
+/**
+ * The chat also searches code, with the lowest weight, so a question about an
+ * identifier that appears only in a code sample still finds its page. Code is
+ * matched exactly: no typo tolerance turns `retries` into `entries`.
+ */
+const SEARCH_SETTINGS_BY_PROFILE: Record<SearchProfile, Record<string, string | number | boolean>> = {
+  site: SEARCH_SETTINGS,
+  chat: {
+    ...SEARCH_SETTINGS,
+    query_by: "title,headings,keywords,content,code",
+    query_by_weights: "5,3,2,1,1",
+    num_typos: "2,2,2,2,0",
+  },
+};
+
 /** Only indexed fields use RAM. Stored fields stay on disk. */
 const COLLECTION_FIELDS = [
   { name: "title", type: "string" },
   { name: "headings", type: "string[]" },
   { name: "keywords", type: "string[]" },
   { name: "content", type: "string" },
+  // Optional: a page without code blocks has no code.
+  { name: "code", type: "string", optional: true },
 ] as const;
 
 export interface TypesenseConnection {
@@ -100,7 +118,7 @@ export function createTypesenseReader(
         body: JSON.stringify({
           searches: [
             {
-              ...SEARCH_SETTINGS,
+              ...SEARCH_SETTINGS_BY_PROFILE[input.profile ?? "site"],
               collection: input.indexKey,
               q: input.query,
               per_page: input.limit,
@@ -284,6 +302,7 @@ function toRecord(document: RuntimeSearchDocument) {
     keywords: document.keywords,
     content: document.content,
     lines: document.lines,
+    ...(document.code ? { code: document.code } : {}),
   };
 }
 
@@ -293,6 +312,7 @@ function indexedBytes(document: RuntimeSearchDocument): number {
   return (
     size(document.title) +
     size(document.content) +
+    size(document.code ?? "") +
     document.headings.reduce((total, text) => total + size(text), 0) +
     document.keywords.reduce((total, text) => total + size(text), 0)
   );

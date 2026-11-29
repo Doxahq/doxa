@@ -1,4 +1,13 @@
-import { CRON_PATH, ORIGIN_KEY_HEADER, RELEASE_HEADER, callRemote, rpcPath } from "@doxahq/api-bridge";
+import {
+  CRON_PATH,
+  DOCS_CHAT_CONTEXT_HEADER,
+  DOCS_CHAT_PATH,
+  ORIGIN_KEY_HEADER,
+  RELEASE_HEADER,
+  callRemote,
+  rpcPath,
+} from "@doxahq/api-bridge";
+import { DOCS_CHAT_CONTENT_TYPE, type DocsChatContext } from "@doxahq/contracts/docs-chat";
 import type { EdgeEnv } from "./env";
 
 /** Where the edge sends a request for the origin, and how. */
@@ -128,4 +137,31 @@ export async function sendCronTick(env: EdgeEnv, scheduledTime: number): Promise
   if (response.status !== 202) {
     throw new Error(`The origin refused the cron tick with HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
   }
+}
+
+/**
+ * Sends one docs chat question to the origin and returns its event stream as
+ * it arrives. The bridge's `callRemote` reads a whole answer, so the chat has
+ * its own path: the body and the response stream through.
+ */
+export function forwardDocsChat(
+  env: EdgeEnv,
+  body: ReadableStream<Uint8Array> | null,
+  context: DocsChatContext,
+): Promise<Response> {
+  const origin = resolveOrigin(env);
+  return origin.fetch(
+    new Request(origin.url(DOCS_CHAT_PATH), {
+      method: "POST",
+      headers: {
+        "content-type": DOCS_CHAT_CONTENT_TYPE,
+        [ORIGIN_KEY_HEADER]: env.ORIGIN_SHARED_SECRET,
+        [DOCS_CHAT_CONTEXT_HEADER]: JSON.stringify(context),
+      },
+      body,
+      // Never follow a redirect with the origin key.
+      redirect: "manual",
+      ...(body ? { duplex: "half" } : {}),
+    } as RequestInit),
+  );
 }

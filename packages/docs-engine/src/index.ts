@@ -110,6 +110,9 @@ export {
   runtimeSearchArtifactSchema,
   runtimeSearchDocumentSchema,
   updateRuntimeSearchDocument,
+  extractSearchCode,
+  slugifyHeading,
+  SEARCH_CODE_MAX_CHARS,
   type RuntimeSearchArtifact,
   type RuntimeSearchDocument,
 } from "./search";

@@ -32,7 +32,7 @@ const SUBPROCESSORS: { name: string; purpose: string; location: string }[] = [
   },
   {
     name: "Anthropic, PBC",
-    purpose: "AI models that read repository content and write or edit documentation",
+    purpose: "AI models that read repository content and write or edit documentation, and answer questions on docs sites",
     location: "United States",
   },
   {
@@ -314,6 +314,13 @@ const SECTIONS: LegalSection[] = [
             request or the key. To find abuse, we record the site, the target host, the method, the result and the
             duration.
           </li>
+          <li>
+            When a visitor asks the site's AI assistant a question, the question, the earlier questions of the same
+            chat and the page it was asked from go to our AI provider, Anthropic, which writes the answer. If the site
+            owner keeps a record of questions, we store each question and its answer for 180 days, with a keyed hash
+            in place of the visitor's IP address. We use them only to show the site owner what readers ask, so the
+            owner can improve the docs and fill the gaps. We use the IP address to limit request rates.
+          </li>
           <li>The site can load fonts from Google Fonts, so Google receives the visitor's IP address.</li>
           <li>
             A page can embed videos from YouTube (in its privacy-enhanced mode), Vimeo or Loom. When a video loads,
@@ -444,6 +451,7 @@ const SECTIONS: LegalSection[] = [
           <li>Agent access tokens: 1 hour. Agent refresh tokens: 30 days, or 14 days without use.</li>
           <li>Agent API tokens: 90 days, or 30 days without use.</li>
           <li>Request and server logs: up to 90 days.</li>
+          <li>Questions that visitors ask the AI assistant on a docs site, with their answers: 180 days.</li>
           <li>Usage records: as long as we need them for billing, accounting and tax.</li>
           <li>
             Billing records, such as invoices, payments and AI credit history: as long as tax and accounting laws

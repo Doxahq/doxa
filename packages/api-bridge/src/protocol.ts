@@ -20,6 +20,8 @@ export const INTERNAL_PATH_PREFIX = "/__";
 
 export const RPC_PATH_PREFIX = "/__rpc/";
 export const CRON_PATH = "/__cron";
+/** The docs chat answer stream (`DocsChatApi.answer` at the edge). */
+export const DOCS_CHAT_PATH = "/__docs-chat";
 export const BRIDGE_CALL_PATH_PREFIX = "/__bridge/call/";
 export const BRIDGE_FETCH_PATH_PREFIX = "/__bridge/fetch/";
 
@@ -46,6 +48,12 @@ export const PUBLIC_URL_HEADER = "x-doxa-public-url";
  * shows in the logs. The smoke checks read it on api.doxa.so.
  */
 export const RELEASE_HEADER = "x-doxa-release";
+/**
+ * The docs chat context (`DocsChatContext` as JSON): the site and version that
+ * the dispatcher resolved from the docs host. Only the edge sets it, on the
+ * docs chat path, from the dispatcher's RPC arguments.
+ */
+export const DOCS_CHAT_CONTEXT_HEADER = "x-doxa-docs-chat-context";
 
 /** Headers that only the edge may set. The edge drops them from public requests. */
 export const EDGE_ONLY_HEADERS = [
@@ -57,6 +65,7 @@ export const EDGE_ONLY_HEADERS = [
   FORWARD_URL_HEADER,
   PUBLIC_URL_HEADER,
   RELEASE_HEADER,
+  DOCS_CHAT_CONTEXT_HEADER,
 ] as const;
 
 export const CODEC_CONTENT_TYPE = "application/x-doxa-devalue";

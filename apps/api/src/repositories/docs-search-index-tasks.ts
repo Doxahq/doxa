@@ -77,6 +77,8 @@ async function applyFinishedResult(
       status: tasks.status,
       provider: tasks.provider,
       indexKey: tasks.indexKey,
+      searchBoxProvider: tasks.searchBoxProvider,
+      servesChat: tasks.servesChat,
     })
     .from(tasks)
     .where(
@@ -86,11 +88,14 @@ async function applyFinishedResult(
   if (!existing?.provider) return;
   if (existing.status !== "ready" && existing.status !== "skipped") return;
 
+  const remoteKey = existing.status === "ready" ? existing.indexKey : null;
+  const searchBoxProvider = existing.searchBoxProvider ?? existing.provider;
   await tx
     .update(sites)
     .set({
-      searchProvider: existing.provider,
-      searchIndexKey: existing.status === "ready" ? existing.indexKey : null,
+      searchProvider: searchBoxProvider,
+      searchIndexKey: searchBoxProvider === existing.provider ? remoteKey : null,
+      chatIndexKey: existing.servesChat ? remoteKey : null,
       searchIndexStaleSince: null,
       updatedAt: sql`now()`,
     })

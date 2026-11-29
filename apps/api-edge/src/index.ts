@@ -5,7 +5,7 @@ import { sendCronTick } from "./origin";
 import { proxyToOrigin } from "./proxy";
 import { limitPublicRequest } from "./rate-limit";
 
-export { AgentActionsApi, EmailDeliveryApi, InternalApi, OAuthTokenValidator, PrerenderTaskApi } from "./entrypoints";
+export { AgentActionsApi, DocsChatApi, EmailDeliveryApi, InternalApi, OAuthTokenValidator, PrerenderTaskApi } from "./entrypoints";
 
 /**
  * The thin doxa-api Worker. All API logic runs on the Node origin; this

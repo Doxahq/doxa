@@ -112,7 +112,6 @@ export {
   DOCS_CHAT_SUBJECT_KIND,
   createDocsChatBilling,
   type DocsChatBilling,
-  type DocsChatOutcome,
   type DocsChatSession,
 } from "./credits/docs-chat";
 

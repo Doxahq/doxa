@@ -25,6 +25,17 @@ Billing does not store a plan yet. `DOXA_PROD_SEARCH_PAID_PROJECT_IDS` lists the
 
 A site with browser search adds no field to its resolution. The resolution is part of every public page cache key, and the warm job starts when it changes, so `withoutSearchTarget` removes these fields from both. A search change never makes pages cold and never starts a warm job.
 
+## The Docs Chat Index
+
+The docs chat searches only Typesense. MiniSearch serves only the search box. So the index worker builds a Typesense index for a version when its search box uses Typesense, or when chat is on in its settings and the plan allows Typesense (`search-target.ts`).
+
+- `docs_sites.search_index_key` is the index of the search box. `docs_sites.chat_index_key` is the index of the chat. When both are remote, they are the same index.
+- Only the search box is part of the host resolution and the page cache keys. A change of the chat index never makes pages cold.
+- A chat index also holds the text of each page's code blocks (field `code`, weight 1, no typo tolerance), so the chat can find an identifier that appears only in a sample. `search/index.json` never holds code: the worker reads the page sources when it writes the index (`page-code.ts`). The site's search box does not search code.
+- The task row records `search_box_provider` (when it differs from `provider`) and `serves_chat`, so a restore sets both keys again.
+- The collector keeps an index while either key names it. The stale timer applies to the chat index too: after one hour behind, both keys are cleared.
+- Private docs never get a chat index.
+
 ## Publish
 
 Every production pointer change passes through `withDocsPublicationEffects`, so a dashboard publish, an MCP or agent publish, a generation, a restore and a domain change all reach this code.
@@ -196,7 +207,7 @@ Measured on a 0.5 GB Typesense node on 2026-11-05, with synthetic pages of 3.05 
 | `SEARCH_GATEWAY_ORIGIN` | Dispatcher | The gateway origin, for example `https://lexis.doxa.so` |
 | `DOXA_PROD_SEARCH_GATEWAY_MODE` | Gateway | `on` lets the gateway answer. Off by default |
 | `SEARCH_TYPESENSE_HOST` | Gateway, API | The cluster's HTTPS origin |
-| `SEARCH_TYPESENSE_SEARCH_KEY` | Gateway secret | Search-only key |
+| `SEARCH_TYPESENSE_SEARCH_KEY` | Gateway secret, API secret | Search-only key. The API uses it for the docs chat only |
 | `SEARCH_TYPESENSE_WRITE_KEY` | API secret | Index key |
 | `DOXA_PROD_SEARCH_PAID_PROJECT_IDS` | API, MCP | Paid projects until billing exists. `*` marks every project |
 | `SEARCH_USAGE_ACCOUNT_ID`, `SEARCH_USAGE_API_TOKEN` | API | Usage rollup |

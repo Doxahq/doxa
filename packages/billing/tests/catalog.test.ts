@@ -122,7 +122,12 @@ describe("defineCatalog refuses", () => {
 
   it("a live action with unset pricing", () => {
     refuses((catalog) => {
-      (catalog.actions as Record<string, { status: string }>)["docs_chat.answer"]!.status = "live";
+      (catalog.actions as Record<string, unknown>)["docs_chat.answer"] = {
+        status: "live",
+        feature: "ai.docs_chat",
+        pricing: { kind: "unset", charge: { answered: "base+usage", partial: "none", no_answer: "none", failed: "none" } },
+        perSiteDailyCapCredits: 1_000,
+      };
     }, /live action docs_chat.answer cannot have unset pricing/);
   });
 
@@ -132,10 +137,22 @@ describe("defineCatalog refuses", () => {
       actions["docs_chat.answer"] = {
         status: "live",
         feature: "ai.docs_chat",
-        pricing: { kind: "flat", credits: 5, charge: { answered: "base+usage", no_answer: "none", failed: "none" } },
+        pricing: { kind: "flat", credits: 5, charge: { answered: "base+usage", partial: "none", no_answer: "none", failed: "none" } },
         perSiteDailyCapCredits: null,
       };
     }, /needs perSiteDailyCapCredits/);
+  });
+
+  it("a docs chat price without a rule for each chat outcome", () => {
+    refuses((catalog) => {
+      const actions = catalog.actions as Record<string, unknown>;
+      actions["docs_chat.answer"] = {
+        status: "live",
+        feature: "ai.docs_chat",
+        pricing: { kind: "flat", credits: 5, charge: { answered: "base+usage", no_answer: "none", failed: "none" } },
+        perSiteDailyCapCredits: 1_000,
+      };
+    }, /docs_chat\.answer needs a charge rule for outcome partial/);
   });
 
   it("no Free team for a team owner (a new team starts on Free)", () => {

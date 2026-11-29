@@ -12,6 +12,7 @@ import { billingConfigFor } from "../../services/billing/config";
 import { createNodeBillingPayments } from "./billing";
 import { createNodeProductAnalytics } from "./product-analytics";
 import { readApiVars, type DocsBucketSource, type NodeServerConfig } from "./config";
+import { openLocalPlatformProxy } from "./local-platform-proxy";
 
 /** The API env on Node, and what must close at shutdown. */
 export interface NodeEnv {
@@ -95,9 +96,7 @@ async function openDocsBucket(source: DocsBucketSource): Promise<OpenBucket> {
   }
 
   // Development only: the same local R2 state that the dev Workers use.
-  // Wrangler is a dev dependency, left out of the production bundle.
-  const { getPlatformProxy } = await import("wrangler");
-  const proxy = await getPlatformProxy<{ DOCS_BUCKET: R2Bucket }>({
+  const proxy = await openLocalPlatformProxy<{ DOCS_BUCKET: R2Bucket }>({
     configPath: source.wranglerConfigPath,
     persist: { path: source.persistPath },
   });

@@ -51,6 +51,7 @@
   },
   "markup": 3,
   "baseFees": {
+    "docs_chat.answer": 5,
     "doxabot.run": 20,
     "generation.run": 50
   },

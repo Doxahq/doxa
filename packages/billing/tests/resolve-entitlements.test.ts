@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DAY_MS, DOXA_CATALOG, PLAN_KEYS, SUBSCRIPTION_STATUSES, UNLIMITED, resolveEntitlements, type OverrideRecord, type SubscriptionStatus } from "../src/index";
+import { DAY_MS, DOXA_CATALOG, PLAN_KEYS, defineCatalog, SUBSCRIPTION_STATUSES, UNLIMITED, resolveEntitlements, type OverrideRecord, type SubscriptionStatus } from "../src/index";
 import { TEST_NOW, subscriptionFixture } from "../src/testing";
 
 const now = TEST_NOW;
@@ -118,11 +118,37 @@ describe("resolveEntitlements", () => {
   });
 
   it("denies docs chat with coming_soon on every plan while the action is planned", () => {
+    const planned = defineCatalog({
+      ...DOXA_CATALOG,
+      actions: {
+        ...DOXA_CATALOG.actions,
+        "docs_chat.answer": {
+          status: "planned",
+          feature: "ai.docs_chat",
+          pricing: { kind: "unset", charge: { answered: "base+usage", partial: "none", no_answer: "none", failed: "none" } },
+          perSiteDailyCapCredits: null,
+        },
+      },
+    });
     for (const plan of PLAN_KEYS) {
-      const result = resolve(null, [override("plan", plan), override("ai.docs_chat", true)]);
+      const result = resolveEntitlements({
+        catalog: planned,
+        defaultPlan: "free",
+        subscription: null,
+        overrides: [override("plan", plan), override("ai.docs_chat", true)],
+        now,
+      });
       expect(result.features["ai.docs_chat"]).toBe(false);
       expect(result.featureReasons["ai.docs_chat"]).toBe("coming_soon");
     }
+  });
+
+  // Decided 2026-11-28: docs chat is live on paid plans, never on Free.
+  it("gives docs chat to Pro and denies it on Free", () => {
+    expect(resolve(null, [override("plan", "pro")]).features["ai.docs_chat"]).toBe(true);
+    const free = resolve(null, [override("plan", "free")]);
+    expect(free.features["ai.docs_chat"]).toBe(false);
+    expect(free.featureReasons["ai.docs_chat"]).toBe("not_in_plan");
   });
 
   it("uses the provider plan for a price outside the catalog (Enterprise)", () => {

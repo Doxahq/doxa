@@ -24,6 +24,7 @@ import {
   validateGlobalPageIds,
   type AgentConfig,
   type AgentSpanCallback,
+  type AgentUsageOperation,
   type AgentUsageRecord,
   type AgentProgressEvent,
   type DocumentationGenerationBrief,
@@ -937,6 +938,17 @@ export function positiveIntFromEnv(
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
+/**
+ * A generation makes only generation calls. The docs chat shares the agent
+ * package, so its operation is in the type, but a generation never reports it.
+ * The agent catches an error from a usage callback, so the throw drops only
+ * this record.
+ */
+function generationOperation(operation: AgentUsageOperation): Exclude<AgentUsageOperation, "docs_chat"> {
+  if (operation === "docs_chat") throw new Error("A generation reported a docs chat model call.");
+  return operation;
+}
+
 export function toGenerationUsageRecord(
   input: ContainerGenerationStageRequest,
   stageExecutionId: string,
@@ -949,7 +961,7 @@ export function toGenerationUsageRecord(
     jobId: input.jobId,
     stageExecutionId,
     stage: input.stage,
-    operation: context.operation,
+    operation: generationOperation(context.operation),
     modelRole: input.stage === "write" ? "writer" : "planner",
     model: record.model,
     pageId: hasPage ? context.pageId! : null,

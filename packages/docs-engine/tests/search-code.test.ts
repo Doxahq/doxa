@@ -24,10 +24,12 @@ describe("extractSearchCode", () => {
   });
 
   // SECURITY: the index worker runs this on the API for every page of a chat site.
+  // About 20 ms on a laptop and 200 ms on a busy CI runner. A quadratic scan
+  // of this input takes minutes, so 1 second still catches it.
   test("stays fast on a long whitespace preamble without a closing line", () => {
     const started = performance.now();
     extractSearchCode(`---${" \n".repeat(200_000)}x`);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 
   test("keeps at most the code limit of characters", () => {

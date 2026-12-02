@@ -66,22 +66,35 @@
   padding-inline-start: 0;
 }
 
-/* Tables stay inside the article. A long unbroken value, such as an
- * environment variable or a URL in inline code, would otherwise set the
- * column's minimum width and push the table past the page. `anywhere` lets
- * the browser break such a value, and it counts when the table sizes its
- * columns, so the table keeps the article width.
+/* Table columns share the width by their content, and no column gets so
+ * narrow that its text wraps one word per line.
+ *
+ * - `break-word`, not `anywhere`: a word breaks only when it cannot fit on a
+ *   line by itself. `anywhere` also counts every character as a break point
+ *   when the table sizes its columns, so a column of prose could shrink until
+ *   "dashboard" became "dashb / oard".
+ * - The minimum width keeps a short label column readable next to a long
+ *   description column. A table with too many columns for the article scrolls
+ *   sideways in its `ProseTable` box; it never squeezes its text.
  */
 .prose :where(th, td):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  overflow-wrap: anywhere;
+  min-width: 8rem;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
 }
 
-/* Inline code in a table cell stays on one line: a break splits its border
- * and background into two broken boxes. A table that gets wider than the
- * article scrolls sideways in its `ProseTable` box.
+/* Inline code in a table cell wraps at its spaces like the text around it,
+ * so a long command does not make its column take the whole table. A value
+ * with no spaces (a URL, an environment variable) stays on one line when it
+ * fits, and breaks only when it is longer than the column. Each line of a
+ * wrapped value keeps its own border and background.
  */
 .prose :where(th, td) :where(code):not(:where(pre code, [class~="not-prose"] *)) {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .prose-table-scroll {

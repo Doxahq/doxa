@@ -71,7 +71,7 @@ describe("GET /billing/offers", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("public, max-age=60");
     const { offers } = billingOffersSchema.parse(await response.json());
-    expect(offers).toEqual([expect.objectContaining({ offerKey: "founder_v1", open: true, slotsLeft: 50 })]);
+    expect(offers).toEqual([expect.objectContaining({ offerKey: "founder_v1", open: true, slotsLeft: 23 })]);
   });
 
   test("is a pure read: no offer lock and no insert", async () => {

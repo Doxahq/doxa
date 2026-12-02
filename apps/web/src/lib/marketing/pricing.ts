@@ -61,11 +61,20 @@ export const DEFAULT_BILLING: BillingPeriod = "yearly"
 /** A founder keeps the founder price while the subscription stays active (spec 7.5 rule 4). */
 export const FOUNDER_LOCK = "locked in forever"
 
-/** The offer line under the Pro price. With the live offer, it counts the spots left (spec 7.5). */
-export function founderOfferLine(offer: { open: boolean; slotsLeft: number; maxAccounts: number } | null): string | null {
-  if (!offer) return `Founder price for the first ${DEFAULT_PRO_OFFER.maxAccounts} paying customers, ${FOUNDER_LOCK}`
+/** "Only 12 founder spots left": the count only, never the total, so the offer reads as scarce. */
+export function founderSpotsLeft(slotsLeft: number): string {
+  return `Only ${slotsLeft} founder ${slotsLeft === 1 ? "spot" : "spots"} left`
+}
+
+/**
+ * The offer line under the Pro price, in the hero and in the CTA bands. With the
+ * live offer, it counts the spots left (spec 7.5). It never shows the total.
+ * Null once the offer is full.
+ */
+export function founderOfferLine(offer: { open: boolean; slotsLeft: number } | null): string | null {
+  if (!offer) return `Founder price, ${FOUNDER_LOCK}`
   if (!offer.open) return null
-  return `${offer.slotsLeft} of ${offer.maxAccounts} founder spots left · price ${FOUNDER_LOCK}`
+  return `${founderSpotsLeft(offer.slotsLeft)} · price ${FOUNDER_LOCK}`
 }
 
 /**
@@ -78,7 +87,7 @@ export function upgradeUrl(period: BillingPeriod, signUpUrl = "/signup"): string
   return `${signUpUrl}?redirect=${encodeURIComponent(next)}`
 }
 
-/** "Founder price for the first 50 paying customers, locked in forever": the static note of the hero and the CTA bands. */
+/** "Founder price, locked in forever": the note before the live offer loads, or when it fails. */
 export const FOUNDER_PRICE_NOTE = founderOfferLine(null) ?? ""
 
 const fmt = (value: number) => new Intl.NumberFormat("en-US").format(value)
@@ -347,7 +356,7 @@ export const FAQ: FaqItem[] = [
   {
     q: "What is the founder price?",
     a: [
-      `The Pro prices on this page are a founder price for our first ${DEFAULT_PRO_OFFER.maxAccounts} paying customers. The founder price is locked in forever: it never goes up while the subscription stays active, also after a switch between monthly and yearly. When all ${DEFAULT_PRO_OFFER.maxAccounts} spots are taken, Pro prices go up for new customers. Pay-as-you-go credits cost ${CREDIT_PRICE} each on every plan.`,
+      `The Pro prices on this page are a founder price for a limited number of early paying customers. The founder price is locked in forever: it never goes up while the subscription stays active, also after a switch between monthly and yearly. When the founder spots are gone, Pro prices go up for new customers. Pay-as-you-go credits cost ${CREDIT_PRICE} each on every plan.`,
     ],
   },
 ]

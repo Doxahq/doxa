@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router"
 import { ConnectAgentButton } from "~/components/marketing/home/connect-agent-button"
 import { ctaClickHandler } from "~/lib/analytics/capture-browser-event"
 import { GET_STARTED_URL } from "~/lib/marketing/links"
-import { FOUNDER_PRICE_NOTE } from "~/lib/marketing/pricing"
+import { useFounderNote } from "~/components/marketing/pricing/use-pro-offer"
 
 export function HomeCta() {
+  const founderNote = useFounderNote()
   return (
     <section className="col" aria-label="Get started">
       <div className="cta">
@@ -18,7 +19,7 @@ export function HomeCta() {
           </Link>
           <ConnectAgentButton location="home_cta" />
         </div>
-        <span className="label">Free · Pro · Enterprise · {FOUNDER_PRICE_NOTE}</span>
+        <span className="label">Free · Pro · Enterprise{founderNote ? ` · ${founderNote}` : ""}</span>
       </div>
     </section>
   )

@@ -96,7 +96,7 @@ describe("Plan and invoices", () => {
     const upgrade = section("Upgrade to Pro")
     expect(within(upgrade).getByText("$99")).toBeTruthy()
     expect(within(upgrade).getByText(/Billed yearly at \$1,188/)).toBeTruthy()
-    expect(within(upgrade).getByText(/37 of 50 founder spots left/)).toBeTruthy()
+    expect(within(upgrade).getByText(/Only 9 founder spots left/)).toBeTruthy()
     expect(within(upgrade).getByText("AI")).toBeTruthy()
     expect(within(upgrade).getByText("Site and team")).toBeTruthy()
     expect(within(upgrade).getByText("Docs written from your repo")).toBeTruthy()

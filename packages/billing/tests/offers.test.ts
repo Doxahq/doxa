@@ -83,14 +83,14 @@ describe("founder slots", () => {
     expect(billing.provider.checkoutRow(link.checkoutId)?.priceKey).toBe("pro_yearly_v1");
   });
 
-  it("gives the 51st account the then price: 60 parallel founder Checkouts, 50 slots", async () => {
+  it("gives the 24th account the then price: 60 parallel founder Checkouts, 23 slots", async () => {
     const billing = createTestBilling();
     const accounts = await Promise.all(Array.from({ length: 60 }, (_, index) => owner(billing, `u${index}`)));
     const results = await Promise.allSettled(
       accounts.map((account, index) => billing.payments.createCheckout({ accountId: account.id, priceKey: "pro_monthly_founder_v2", requestId: `r${index}` })),
     );
-    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(50);
-    expect(results.filter((result) => result.status === "rejected" && result.reason instanceof OfferClosedError)).toHaveLength(10);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(23);
+    expect(results.filter((result) => result.status === "rejected" && result.reason instanceof OfferClosedError)).toHaveLength(37);
   });
 
   it("releases a fresh hold when the provider fails to create the Checkout", async () => {

@@ -44,7 +44,9 @@ describe("pricing page numbers come from the catalog", () => {
     for (const old of ["100 + 5 per page", "Packs", "100 credits", "first 100"]) {
       expect(compareText + proText + JSON.stringify(FAQ)).not.toContain(old)
     }
-    expect(FOUNDER_PRICE_NOTE).toBe("Founder price for the first 50 paying customers, locked in forever")
+    expect(FOUNDER_PRICE_NOTE).toBe("Founder price, locked in forever")
+    // The founder offer never shows its total: only the spots left.
+    expect(compareText + proText + JSON.stringify(FAQ)).not.toMatch(/first 23|of 23|all 23|first 50|of 50/)
   })
 
   // Live since 2026-11-28: the Pro list and the comparison name chat and its price from the catalog.
@@ -76,10 +78,10 @@ function renderPlans(offers: unknown) {
 describe("pricing plans with GET /billing/offers", () => {
   afterEach(() => vi.restoreAllMocks())
 
-  test("shows N of 50 founder spots left while the offer is open", async () => {
+  test("shows only the founder spots left, never the total, while the offer is open", async () => {
     renderPlans([FOUNDER_OFFER])
     const card = screen.getByText("PRO").closest(".plan") as HTMLElement
-    expect(within(card).getByText("37 of 50 founder spots left · price locked in forever")).toBeTruthy()
+    expect(within(card).getByText("Only 9 founder spots left · price locked in forever")).toBeTruthy()
     expect(within(card).getByText("$99")).toBeTruthy()
     await userEvent.click(within(card).getByRole("radio", { name: "Monthly" }))
     expect(within(card).getByText("$129")).toBeTruthy()

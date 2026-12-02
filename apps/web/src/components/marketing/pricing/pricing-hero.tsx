@@ -2,9 +2,10 @@ import { Hr, Ticks } from "~/components/marketing/guides"
 import { SiteNav } from "~/components/marketing/site-nav"
 import { ctaClickHandler } from "~/lib/analytics/capture-browser-event"
 import { DEMO_URL, GET_STARTED_URL } from "~/lib/marketing/links"
-import { FOUNDER_PRICE_NOTE } from "~/lib/marketing/pricing"
+import { useFounderNote } from "./use-pro-offer"
 
 export function PricingHero() {
+  const founderNote = useFounderNote()
   return (
     <header className="hero">
       <div className="hero__glow" aria-hidden="true" />
@@ -32,10 +33,12 @@ export function PricingHero() {
               Talk to us ›
             </a>
           </div>
-          <span className="hero__note">
-            <i />
-            {FOUNDER_PRICE_NOTE}
-          </span>
+          {founderNote ? (
+            <span className="hero__note">
+              <i />
+              {founderNote}
+            </span>
+          ) : null}
         </div>
       </div>
     </header>

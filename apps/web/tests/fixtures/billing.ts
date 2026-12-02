@@ -15,8 +15,8 @@ export const FOUNDER_OFFER: BillingOffer = {
   offerKey: "founder_v1",
   label: "Founder price",
   open: true,
-  slotsLeft: 37,
-  maxAccounts: 50,
+  slotsLeft: 9,
+  maxAccounts: 23,
   prices: {
     month: { priceKey: "pro_monthly_founder_v2", interval: "month", amountCents: 12_900, monthlyEquivalentCents: 12_900 },
     year: { priceKey: "pro_yearly_founder_v2", interval: "year", amountCents: 118_800, monthlyEquivalentCents: 9_900 },

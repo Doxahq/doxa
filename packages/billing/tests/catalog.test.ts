@@ -88,7 +88,7 @@ describe("the Doxa catalog", () => {
     expect(DOXA_CATALOG.prices.pro_yearly_founder_v2.amountCents).toBe(99 * 12 * 100);
     expect(DOXA_CATALOG.prices.pro_monthly_v1.amountCents).toBe(20_900);
     expect(DOXA_CATALOG.prices.pro_yearly_v1.amountCents).toBe(169 * 12 * 100);
-    expect(DOXA_CATALOG.offers.founder_v1.maxAccounts).toBe(50);
+    expect(DOXA_CATALOG.offers.founder_v1.maxAccounts).toBe(23);
     expect(DOXA_CATALOG.offers.founder_v1.prices).toEqual({ month: "pro_monthly_founder_v2", year: "pro_yearly_founder_v2" });
   });
 
@@ -211,8 +211,8 @@ describe("price display helpers", () => {
 
   it("describes the founder offer open, and closed with the then prices", () => {
     const open = describeOffer(DOXA_CATALOG, "founder_v1", 12);
-    expect(open).toMatchObject({ open: true, slotsLeft: 38, prices: { year: { priceKey: "pro_yearly_founder_v2", monthlyEquivalentCents: 9_900 } } });
-    const closed = describeOffer(DOXA_CATALOG, "founder_v1", 50);
+    expect(open).toMatchObject({ open: true, slotsLeft: 11, prices: { year: { priceKey: "pro_yearly_founder_v2", monthlyEquivalentCents: 9_900 } } });
+    const closed = describeOffer(DOXA_CATALOG, "founder_v1", 23);
     expect(closed).toMatchObject({ open: false, slotsLeft: 0, prices: { month: { priceKey: "pro_monthly_v1" }, year: { priceKey: "pro_yearly_v1" } } });
   });
 });

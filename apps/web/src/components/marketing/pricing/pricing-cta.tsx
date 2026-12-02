@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router"
 import { ctaClickHandler } from "~/lib/analytics/capture-browser-event"
 import { GET_STARTED_URL } from "~/lib/marketing/links"
-import { FOUNDER_PRICE_NOTE } from "~/lib/marketing/pricing"
+import { useFounderNote } from "~/components/marketing/pricing/use-pro-offer"
 
 export function PricingCta() {
+  const founderNote = useFounderNote()
   return (
     <section className="col" aria-label="Get started">
       <div className="cta">
@@ -16,7 +17,7 @@ export function PricingCta() {
             Back to product ›
           </Link>
         </div>
-        <span className="label">Free · Pro · Enterprise · {FOUNDER_PRICE_NOTE}</span>
+        <span className="label">Free · Pro · Enterprise{founderNote ? ` · ${founderNote}` : ""}</span>
       </div>
     </section>
   )

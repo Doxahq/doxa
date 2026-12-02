@@ -125,7 +125,7 @@ export const DOXA_CATALOG = defineCatalog({
   offers: {
     founder_v1: {
       label: "Founder price",
-      maxAccounts: 50,
+      maxAccounts: 23,
       prices: { month: "pro_monthly_founder_v2", year: "pro_yearly_founder_v2" },
       then: { month: "pro_monthly_v1", year: "pro_yearly_v1" },
     },

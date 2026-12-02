@@ -1,11 +1,8 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
 import { ctaClickHandler } from "~/lib/analytics/capture-browser-event"
 import { DEMO_URL, GET_STARTED_URL } from "~/lib/marketing/links"
 import {
   DEFAULT_BILLING,
-  DEFAULT_PRO_OFFER,
-  FOUNDER_OFFER_KEY,
   PLANS,
   billingOptions,
   founderOfferLine,
@@ -17,8 +14,8 @@ import {
   type PlanAction,
   type PlanPricing,
 } from "~/lib/marketing/pricing"
-import { billingOffersQueryOptions, isBillingNotConfigured } from "~/lib/queries/billing"
 import { RichText } from "./rich-text"
+import { useProOffer } from "./use-pro-offer"
 
 /**
  * "Start trial" opens sign-up with the trial in the URL, then Checkout. Only when
@@ -30,14 +27,6 @@ import { RichText } from "./rich-text"
 function actionUrl(action: PlanAction, billing: BillingPeriod, paymentsOpen: boolean): string {
   if (action === "upgrade") return paymentsOpen ? upgradeUrl(billing, GET_STARTED_URL) : GET_STARTED_URL
   return action === "contact" ? DEMO_URL : GET_STARTED_URL
-}
-
-/** The live Pro offer from `GET /billing/offers` (spec 7.5). Until it answers, or if it fails, the catalog prices. */
-function useProOffer() {
-  const offersQuery = useQuery(billingOffersQueryOptions())
-  const live = offersQuery.data?.find((offer) => offer.offerKey === FOUNDER_OFFER_KEY) ?? null
-  const paymentsOpen = !(offersQuery.isError && isBillingNotConfigured(offersQuery.error))
-  return { prices: (live ?? DEFAULT_PRO_OFFER) as OfferPrices, live, paymentsOpen }
 }
 
 function Check() {

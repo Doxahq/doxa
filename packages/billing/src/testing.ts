@@ -545,11 +545,11 @@ export function describeBillingStoreContract(name: string, makeStore: () => Prom
       expect((await s.store.claimExport({ accountId: account.id, now, windowMs })).claimed).toBe(true);
     });
 
-    it("gives exactly 50 of 60 parallel founder holds a slot", async () => {
+    it("gives exactly 23 of 60 parallel founder holds a slot", async () => {
       const s = await services();
       const accounts = await Promise.all(Array.from({ length: 60 }, (_, index) => owner(s, `f${index}`)));
       const results = await Promise.all(accounts.map((account) => s.offers.hold({ offerKey: "founder_v1", accountId: account.id })));
-      expect(results.filter((result) => result.granted)).toHaveLength(50);
+      expect(results.filter((result) => result.granted)).toHaveLength(23);
     });
 
     it("sends one stop signal for 24 parallel accrual streams on an account that runs out", async () => {

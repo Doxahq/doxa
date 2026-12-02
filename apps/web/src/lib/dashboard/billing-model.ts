@@ -496,7 +496,8 @@ export function estimatePaygSentence(estimate: CreditEstimate, detail: BillingAc
 
 export function founderSpotsLine(offer: BillingOffer): string | null {
   if (!offer.open) return null
-  return `${formatCredits(offer.slotsLeft)} of ${formatCredits(offer.maxAccounts)} founder spots left · price locked in forever`
+  const spots = offer.slotsLeft === 1 ? "spot" : "spots"
+  return `Only ${formatCredits(offer.slotsLeft)} founder ${spots} left · price locked in forever`
 }
 
 export function founderOffer(offers: readonly BillingOffer[]): BillingOffer | null {

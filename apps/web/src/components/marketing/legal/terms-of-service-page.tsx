@@ -299,7 +299,7 @@ const SECTIONS: LegalSection[] = [
         </p>
         <h3>Founder price</h3>
         <p>
-          The founder price is for the first 50 paying accounts. It stays the same for as long as your subscription
+          The founder price is for the first 23 paying accounts. It stays the same for as long as your subscription
           stays active, also when you switch between monthly and yearly billing. If your subscription ends, the founder
           price ends with it, and a new subscription pays the price of that day.
         </p>

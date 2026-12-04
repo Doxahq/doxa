@@ -5,6 +5,8 @@ import {
   type RendererTimingPhase,
 } from "@/src/runtime/renderer-timing";
 import type { DocsRequestContext } from "@/src/runtime/request-context";
+import { handleWithStart } from "@/src/runtime/start-handler";
+import { readRendererSiteUrl } from "@/src/runtime/site-url";
 import type {
   DoxaDocsRuntimeSource,
   RuntimeRouteData,
@@ -32,10 +34,6 @@ import {
   parsePublicDocsRouteDataV1,
   sha256Schema,
 } from "@doxahq/contracts/docs-prerender";
-import {
-  createStartHandler,
-  defaultStreamHandler,
-} from "@tanstack/react-start/server";
 import { WorkerEntrypoint } from "cloudflare:workers";
 
 import { getAccessGateResponse } from "@/src/lib/access-gate";
@@ -44,20 +42,13 @@ import { tryRawMarkdownResponse } from "@/src/lib/raw-markdown";
 import { getRendererHealthResponse } from "@/src/lib/renderer-health";
 import { getRedirectResponse } from "@/src/lib/request-redirects";
 
-interface DocsStartRegister {
-  server: {
-    requestContext: DocsRequestContext;
-  };
-}
-
-const startHandler =
-  createStartHandler<DocsStartRegister>(defaultStreamHandler);
-
 interface RenderPreparedDocsRequestInput {
   runtimeSource: DoxaDocsRuntimeSource;
   pathname: string;
   routeData: PublicDocsRouteDataV1;
   renderId: string;
+  /** The public URL of the site, with its base path if it has one. */
+  siteUrl?: string | undefined;
 }
 
 export async function renderPreparedDocsRequest(
@@ -75,7 +66,7 @@ export async function renderPreparedDocsRequest(
     runtimeSource: input.runtimeSource,
     runtimeSourceMode: "binding",
   };
-  return startHandler(request, { context });
+  return handleWithStart(request, context, input.siteUrl);
 }
 
 interface PrepareRouteInput {
@@ -116,6 +107,10 @@ export class DocsPrerenderRenderer extends WorkerEntrypoint<RendererWorkerEnv> {
         pathname,
         routeData: parsePublicDocsRouteDataV1(input.routeData),
         renderId: input.renderId,
+        siteUrl: readRendererSiteUrl({
+          env: this.env,
+          requestScope: readRendererRequestScope(this.ctx.props),
+        }),
       }
     );
   }
@@ -280,7 +275,11 @@ async function handleDocsRequest(
       loadSiteConfig(runtimeSource, route)
     );
   }
-  const response = await startHandler(request, { context });
+  const response = await handleWithStart(
+    request,
+    context,
+    readRendererSiteUrl({ env, requestScope, headers: request.headers })
+  );
   return timing ? timing.attach(response) : response;
 }
 

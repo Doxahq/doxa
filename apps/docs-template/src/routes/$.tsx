@@ -15,7 +15,7 @@ export const Route = createFileRoute("/$")({
     const data = await loadDocsRouteDataForNavigation(
       pathname,
       abortController.signal,
-      { destinationHref: location.href, preload }
+      { destinationHref: location.publicHref, preload }
     );
 
     return requireDocsPageData(data, location.search);

@@ -1,6 +1,8 @@
 import { hashSiteConfig, toClientSiteConfig } from "@doxahq/site-config";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestUrl } from "@tanstack/react-start/server";
+import { getRequest } from "@tanstack/react-start/server";
+
+import { requestSiteUrl } from "@/src/lib/request-site-url";
 
 import type { DocsRequestContext } from "../runtime/request-context";
 import { createConfiguredRuntimeSource } from "../runtime/runtime-source-selection";
@@ -21,8 +23,7 @@ export const loadRootSiteConfig = createServerFn({ method: "GET" }).handler(
       // The hash reaches the page, so it covers only what the page receives:
       // a hash of the owner's private chat settings could be guessed offline.
       configHash: await hashSiteConfig({ ...config, features: client.features }),
-      // The host that the site resolved from, as in runtime-source-selection.ts.
-      head: siteHead(config, getRequestUrl({ xForwardedHost: false }).origin),
+      head: siteHead(config, requestSiteUrl(getRequest(), requestContext)),
       delivery: requestContext.delivery ?? null,
     };
   }

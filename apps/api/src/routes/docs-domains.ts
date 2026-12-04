@@ -134,7 +134,10 @@ function getCreateDocsDomainStatus(error: CreateCustomDocsDomainError): number {
     case "project_not_found":
       return 404;
     case "hostname_taken":
+    case "subpath_taken":
       return 409;
+    case "subpath_unavailable":
+      return 503;
   }
 }
 

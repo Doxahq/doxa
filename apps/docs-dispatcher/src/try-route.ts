@@ -68,7 +68,7 @@ export async function handleDocsTryRequest(
   const settings = await readPlaygroundSettings(dependencies.runtime, resolution);
   if (!settings) return isConfig ? configAnswer({ mode: "off" }) : tryOff();
 
-  const browserReason = readBrowserReason(settings, resolution, url.hostname);
+  const browserReason = readBrowserReason(settings, resolution);
   if (browserReason) {
     return isConfig
       ? configAnswer({ mode: "browser", reason: browserReason })
@@ -134,13 +134,15 @@ async function readPlaygroundSettings(
 function readBrowserReason(
   settings: PlaygroundSettings,
   resolution: DocsDomainResolution,
-  docsHost: string,
 ): Extract<DocsTryConfig, { mode: "browser" }>["reason"] | null {
   // Version 1 keeps private docs out of the proxy: their access gate runs in
   // the renderer, after this route.
   if (resolution.accessPolicy !== "public") return "private_site";
   if (settings.transport === "browser") return "owner_choice";
   if (settings.baseUrl.startsWith("/")) return "same_origin";
+  const docsHost = resolution.publicUrl
+    ? new URL(resolution.publicUrl).hostname
+    : resolution.hostname;
   if (URL.canParse(settings.baseUrl) && new URL(settings.baseUrl).hostname === docsHost) {
     return "same_origin";
   }

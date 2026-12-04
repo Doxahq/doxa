@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   authorizeProjectCreation: vi.fn(),
   deleteProject: vi.fn(),
   docsDomainsRepository: {
-    listPreferredCustomHostnames: vi.fn(),
+    listPreferredAddresses: vi.fn(),
   },
   jobsRepository: {
     latestForProject: vi.fn(),
@@ -199,7 +199,7 @@ describe("project routes docs URLs", () => {
     mocks.projectsRepository.createForRepository.mockResolvedValue(
       createProject(),
     );
-    mocks.docsDomainsRepository.listPreferredCustomHostnames.mockResolvedValue(
+    mocks.docsDomainsRepository.listPreferredAddresses.mockResolvedValue(
       new Map(),
     );
     mocks.jobsRepository.latestForProject.mockResolvedValue(null);
@@ -265,8 +265,8 @@ describe("project routes docs URLs", () => {
   });
 
   test("prefers the first ready custom domain for project docs URLs", async () => {
-    mocks.docsDomainsRepository.listPreferredCustomHostnames.mockResolvedValue(
-      new Map([["11111111-1111-4111-8111-111111111111", "docs.example.com"]]),
+    mocks.docsDomainsRepository.listPreferredAddresses.mockResolvedValue(
+      new Map([["11111111-1111-4111-8111-111111111111", { hostname: "docs.example.com", publicUrl: null }]]),
     );
 
     const response = await worker.fetch(
@@ -276,7 +276,7 @@ describe("project routes docs URLs", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(mocks.docsDomainsRepository.listPreferredCustomHostnames).toHaveBeenCalledWith(["11111111-1111-4111-8111-111111111111"]);
+    expect(mocks.docsDomainsRepository.listPreferredAddresses).toHaveBeenCalledWith(["11111111-1111-4111-8111-111111111111"]);
     await expect(response.json()).resolves.toEqual({
       projects: [
         createProject({
@@ -883,8 +883,8 @@ describe("project routes docs URLs", () => {
   });
 
   test("returns the preferred custom domain for project detail responses", async () => {
-    mocks.docsDomainsRepository.listPreferredCustomHostnames.mockResolvedValue(
-      new Map([["11111111-1111-4111-8111-111111111111", "docs.example.com"]]),
+    mocks.docsDomainsRepository.listPreferredAddresses.mockResolvedValue(
+      new Map([["11111111-1111-4111-8111-111111111111", { hostname: "docs.example.com", publicUrl: null }]]),
     );
 
     const response = await worker.fetch(

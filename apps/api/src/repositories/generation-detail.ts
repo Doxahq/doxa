@@ -1,3 +1,10 @@
+import {
+  isCustomerDocsDomainKind,
+  type DocsDomainKind,
+  type DocsDomainStatus,
+  type DocsDomainVerificationStatus,
+} from "@doxahq/contracts";
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url";
 import type {
   GenerationActionsDto,
   GenerationAuthorDto,
@@ -30,6 +37,7 @@ import {
 import { resolveRetentionPolicy } from "../services/retention-policy";
 import type { DocsUrlEnv } from "../utils/docs-url";
 import {
+  createDocsAddressUrl,
   createDocsHostnameUrl,
   createDocsUrl,
   createGenerationPreviewHostname,
@@ -62,9 +70,10 @@ interface ChangeProposalRow {
 
 interface ProductionDomainRow {
   hostname: string;
-  kind: "doxa_subdomain" | "custom_domain";
-  status: "active" | "disabled";
-  verificationStatus: "pending" | "verified" | "failed";
+  publicUrl: string | null;
+  kind: DocsDomainKind;
+  status: DocsDomainStatus;
+  verificationStatus: DocsDomainVerificationStatus;
 }
 
 interface PreviewChannelRow {
@@ -316,13 +325,13 @@ function resolveProductionDeployment(input: {
   const customDomains: GenerationDomainDto[] = input.productionDomains
     .filter(
       (domain) =>
-        domain.kind === "custom_domain" &&
+        isCustomerDocsDomainKind(domain.kind) &&
         domain.status === "active" &&
         domain.verificationStatus === "verified",
     )
     .map((domain) => ({
-      hostname: domain.hostname,
-      url: createDocsHostnameUrl(domain.hostname, input.env),
+      hostname: docsDomainAddress(domain),
+      url: createDocsAddressUrl(domain, input.env),
       role: "production",
     }));
   const generatedUrl = input.site && input.projectSlug

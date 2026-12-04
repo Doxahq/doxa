@@ -54,7 +54,7 @@ const fakeNonceWriter: ScriptNonceWriter = (response, nonce) => {
 
 function rewriteHtml(html: string, nonce = "n0nce"): Promise<string> {
   const response = new Response(html, { headers: { "content-type": "text/html" } });
-  return withDocsContentSecurityPolicy(response, "enforce", fakeNonceWriter, nonce).text();
+  return withDocsContentSecurityPolicy(response, "enforce", { writeNonces: fakeNonceWriter, nonce }).text();
 }
 
 function htmlResponse(): Response {
@@ -85,7 +85,7 @@ describe("docs content security policy", () => {
     const response = htmlResponse();
     response.headers.set("content-security-policy", "base-uri 'self'; object-src 'none'");
 
-    const result = withDocsContentSecurityPolicy(response, "report", fakeNonceWriter, "n0nce");
+    const result = withDocsContentSecurityPolicy(response, "report", { writeNonces: fakeNonceWriter, nonce: "n0nce" });
 
     expect(result.headers.get("content-security-policy-report-only")).toContain("'nonce-n0nce'");
     expect(result.headers.get("content-security-policy")).toBe("base-uri 'self'; object-src 'none'");
@@ -96,7 +96,7 @@ describe("docs content security policy", () => {
   });
 
   test("enforce mode replaces the baseline with the full policy", () => {
-    const result = withDocsContentSecurityPolicy(htmlResponse(), "enforce", fakeNonceWriter, "n0nce");
+    const result = withDocsContentSecurityPolicy(htmlResponse(), "enforce", { writeNonces: fakeNonceWriter, nonce: "n0nce" });
 
     expect(result.headers.get("content-security-policy")).toBe(docsContentSecurityPolicy("n0nce"));
     expect(result.headers.has("content-security-policy-report-only")).toBe(false);
@@ -107,8 +107,8 @@ describe("docs content security policy", () => {
     const json = Response.json({ ok: true });
     const html = htmlResponse();
 
-    expect(withDocsContentSecurityPolicy(json, "enforce", writer)).toBe(json);
-    expect(withDocsContentSecurityPolicy(html, "off", writer)).toBe(html);
+    expect(withDocsContentSecurityPolicy(json, "enforce", { writeNonces: writer })).toBe(json);
+    expect(withDocsContentSecurityPolicy(html, "off", { writeNonces: writer })).toBe(html);
     expect(writer).not.toHaveBeenCalled();
   });
 

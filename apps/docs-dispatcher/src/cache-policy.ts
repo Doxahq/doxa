@@ -52,7 +52,8 @@ export function isContentCacheLifetime(
  */
 // 2: resolutions carry `canonicalHostname`.
 // 3: resolutions carry the remote search target.
-export const DOCS_HOST_CACHE_FORMAT = 3;
+// 4: resolutions carry `publicUrl` and `canonicalUrl` (docs on a subpath).
+export const DOCS_HOST_CACHE_FORMAT = 4;
 
 export interface HostCacheProps {
   hostname: string;

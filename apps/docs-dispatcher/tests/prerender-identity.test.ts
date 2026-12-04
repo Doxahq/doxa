@@ -1,4 +1,5 @@
 import {
+  createPrerenderIdentity,
   createArtifactIdentity,
   createPrerenderObjectKey,
   createRenderContextId,
@@ -57,6 +58,33 @@ describe("pre-render identity", () => {
       createPrerenderObjectKey("site-a", ids[0]!, "a".repeat(64), "html"),
     ).toBe(
       `render/v1/sites/site-a/renders/${ids[0]}/objects/${"a".repeat(64)}.html`,
+    );
+  });
+
+  /** Every link in the saved HTML carries the base path. */
+  test("a public URL is another render, and a root site keeps its identity", async () => {
+    const identity = (publicUrl?: string) =>
+      createPrerenderIdentity({
+        siteId: "site-a",
+        artifactPrefix: "sites/site-a/versions/v1",
+        sourceManifestPath: "sites/site-a/versions/v1/manifest.json",
+        rendererReleaseId: "a".repeat(64),
+        trustedRequestOrigin: "https://acme--proxy.doxa.page",
+        publicUrl,
+      });
+    const [root, docs, help] = await Promise.all([
+      identity(),
+      identity("https://example.com/docs"),
+      identity("https://example.com/help"),
+    ]);
+
+    expect(new Set([root.renderId, docs.renderId, help.renderId]).size).toBe(3);
+    expect(root.renderContextId).toBe(
+      await createRenderContextId({
+        schemaVersion: 1,
+        trustedRequestOrigin: "https://acme--proxy.doxa.page",
+        effectivePublicOutputConfiguration: {},
+      }),
     );
   });
 

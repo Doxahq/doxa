@@ -17,6 +17,7 @@ describe the implemented state.
 - [Production docs content injection](production-docs-content-injection.md)
 - [Production docs caching](production-docs-caching.md)
 - [Production docs pre-rendering](production-docs-prerendering.md)
+- [Docs on a subpath](docs-subpath.md)
 - [Docs artifact compatibility](docs-artifact-compatibility.md)
 - [Docs content storage](docs-content-storage.md)
 - [Documentation branching](docs-branching.md)

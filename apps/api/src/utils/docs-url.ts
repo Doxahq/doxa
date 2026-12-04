@@ -49,6 +49,14 @@ export function createDocsHostnameUrl(
   );
 }
 
+/** The URL that readers open for a docs domain: the public URL of a subpath, else its hostname. */
+export function createDocsAddressUrl(
+  domain: { hostname: string; publicUrl: string | null },
+  env: Pick<DocsUrlEnv, "DOCS_RENDERER_BASE_URL">,
+): string {
+  return domain.publicUrl ?? createDocsHostnameUrl(domain.hostname, env);
+}
+
 function createRendererUrl(
   hostname: string,
   baseUrl: string | undefined,

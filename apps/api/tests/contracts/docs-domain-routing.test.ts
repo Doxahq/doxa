@@ -11,6 +11,7 @@ describe("docs domain routing contract", () => {
       projectId: "project-1",
       siteId: "site-1",
       hostname: "docs.example.com",
+      publicUrl: null,
       kind: "custom_domain",
       status: "active",
       verificationStatus: "verified",
@@ -37,6 +38,9 @@ describe("docs domain routing contract", () => {
     };
 
     expect(docsDomainSchema.parse(domain)).toEqual(domain);
+    // An API from before subpaths sends no public URL.
+    const { publicUrl: _publicUrl, ...older } = domain;
+    expect(docsDomainSchema.parse(older)).toEqual(domain);
   });
 });
 

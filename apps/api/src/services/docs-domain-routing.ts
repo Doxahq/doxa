@@ -1,14 +1,15 @@
 import type { DocsDomainRoutingStatus } from "@doxahq/contracts";
+import {
+  DOCS_HEALTH_HEADER,
+  DOCS_HEALTH_PATH,
+  DOCS_HEALTH_VALUE,
+  DOCS_PROXY_TARGET_HEADER,
+  docsBasePathOf,
+} from "@doxahq/contracts/docs-public-url";
 
 // The probe runs inside the create/refresh request, after the Cloudflare API call.
 // Keep the budget short so the API response stays well below the dashboard timeout.
 const DEFAULT_ROUTING_CHECK_TIMEOUT_MS = 5_000;
-
-// Keep this protocol in sync with apps/docs-template/src/lib/renderer-health.ts.
-// The renderer does not import platform packages, so this small protocol is duplicated.
-const RENDERER_HEALTH_PATH = "/.well-known/doxa-health";
-const RENDERER_HEALTH_HEADER = "x-doxa-renderer-health";
-const RENDERER_HEALTH_VALUE = "ok";
 
 export interface DocsDomainRoutingState {
   status: DocsDomainRoutingStatus;
@@ -17,8 +18,17 @@ export interface DocsDomainRoutingState {
   checkedAt: Date | null;
 }
 
+/** A subpath, and the proxy host that the customer's server must send it to. */
+export interface SubpathRoute {
+  publicUrl: string;
+  proxyHostname: string;
+}
+
 export interface DocsDomainRoutingProbe {
+  /** Whether a hostname whose DNS points here reaches the renderer. */
   check(hostname: string): Promise<DocsDomainRoutingState>;
+  /** Whether the customer's server sends a subpath to this site, with its path. */
+  checkSubpath(route: SubpathRoute): Promise<DocsDomainRoutingState>;
 }
 
 export interface DocsDomainRoutingRequestError {
@@ -49,34 +59,39 @@ export class HttpDocsDomainRoutingProbe implements DocsDomainRoutingProbe {
     this.onRequestError = options.onRequestError ?? logRoutingRequestError;
   }
 
-  async check(hostname: string): Promise<DocsDomainRoutingState> {
+  check(hostname: string): Promise<DocsDomainRoutingState> {
+    return this.probe(hostname, `https://${hostname}`, getRoutingError);
+  }
+
+  checkSubpath(route: SubpathRoute): Promise<DocsDomainRoutingState> {
+    return this.probe(
+      new URL(route.publicUrl).hostname,
+      route.publicUrl,
+      (response) => getSubpathRoutingError(response, route),
+    );
+  }
+
+  /** `describeError` answers null for a response that proves the route. */
+  private async probe(
+    hostname: string,
+    siteUrl: string,
+    describeError: (response: Response) => string | null,
+  ): Promise<DocsDomainRoutingState> {
     const checkedAt = this.now();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      const response = await this.fetcher(
-        `https://${hostname}${RENDERER_HEALTH_PATH}`,
-        {
-          method: "HEAD",
-          redirect: "manual",
-          signal: controller.signal,
-        },
-      );
-
-      if (isHealthyRendererResponse(response)) {
-        return {
-          status: "healthy",
-          httpStatus: response.status,
-          error: null,
-          checkedAt,
-        };
-      }
-
+      const response = await this.fetcher(`${siteUrl}${DOCS_HEALTH_PATH}`, {
+        method: "HEAD",
+        redirect: "manual",
+        signal: controller.signal,
+      });
+      const error = describeError(response);
       return {
-        status: "failed",
+        status: error === null ? "healthy" : "failed",
         httpStatus: response.status,
-        error: getRoutingError(response),
+        error,
         checkedAt,
       };
     } catch (error) {
@@ -111,7 +126,9 @@ export function createPendingDocsDomainRoutingState(): DocsDomainRoutingState {
   };
 }
 
-function getRoutingError(response: Response): string {
+function getRoutingError(response: Response): string | null {
+  if (isHealthyRendererResponse(response)) return null;
+
   if (response.status === 522) {
     return "Cloudflare reached the custom hostname, but the documentation origin returned HTTP 522.";
   }
@@ -123,10 +140,52 @@ function getRoutingError(response: Response): string {
   return "The hostname responded without the Doxa documentation renderer health response.";
 }
 
+/**
+ * The answer must name this site's proxy host and the base path. `ok` alone
+ * proves nothing: the customer's server can send the path to another Doxa
+ * site, and then this site must not take the address.
+ */
+function getSubpathRoutingError(
+  response: Response,
+  { publicUrl, proxyHostname }: SubpathRoute,
+): string | null {
+  const basePath = docsBasePathOf(publicUrl);
+  const { hostname } = new URL(publicUrl);
+  if (!isHealthyRendererResponse(response)) {
+    return describeUnroutedSubpath(response, hostname, basePath);
+  }
+
+  const target = response.headers.get(DOCS_PROXY_TARGET_HEADER);
+  if (target === `${proxyHostname}${basePath}`) return null;
+  if (target === proxyHostname) {
+    return `Your proxy removes ${basePath} from the path. It must send the path unchanged.`;
+  }
+  return `Your proxy sends ${basePath} to another address. It must send it to ${proxyHostname}.`;
+}
+
+function describeUnroutedSubpath(
+  response: Response,
+  hostname: string,
+  basePath: string,
+): string {
+  const location = response.headers.get("location");
+  const target =
+    location && URL.canParse(location, `https://${hostname}`)
+      ? new URL(location, `https://${hostname}`).hostname
+      : null;
+  if (target && target !== hostname) {
+    return `${hostname} redirects to ${target}. Use the address that your site redirects to.`;
+  }
+  if (response.status >= 500) {
+    return `Your site returned HTTP ${response.status} for ${basePath}.`;
+  }
+  return `Your site answered ${basePath} itself. Add the proxy rule for ${basePath} and all paths below it.`;
+}
+
 function isHealthyRendererResponse(response: Response): boolean {
   return (
     response.status === 204 &&
-    response.headers.get(RENDERER_HEALTH_HEADER) === RENDERER_HEALTH_VALUE
+    response.headers.get(DOCS_HEALTH_HEADER) === DOCS_HEALTH_VALUE
   );
 }
 

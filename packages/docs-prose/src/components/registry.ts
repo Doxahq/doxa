@@ -4,6 +4,7 @@ import {
   CardGrid,
   type IconComponent,
   type IconResolver,
+  type ImageUrlResolver,
 } from "./card";
 import { Embed } from "./embed";
 import { createFileTree, type FileTreeIcons } from "./file-tree";
@@ -14,6 +15,8 @@ import { Step, StepItem } from "./step";
 export interface CreateProseComponentsOptions {
   /** Link used inside prose. Defaults to a plain anchor. */
   link?: ProseLinkComponent;
+  /** Maps a card's `image` URL to the URL on the host's site. Defaults to no change. */
+  resolveImageUrl?: ImageUrlResolver;
   /** Resolves a card's `icon` name. Defaults to no icon. */
   resolveIcon?: IconResolver;
   /** Corner marker drawn on an external card. */
@@ -38,6 +41,7 @@ export interface CreateProseComponentsOptions {
  */
 export function createProseComponents({
   link = ProseLink,
+  resolveImageUrl,
   resolveIcon = () => null,
   externalIcon,
   fileTreeIcons,
@@ -45,7 +49,12 @@ export function createProseComponents({
 }: CreateProseComponentsOptions = {}): ProseComponentMap {
   return {
     a: link,
-    Card: createCard({ link, resolveIcon, ExternalIcon: externalIcon }),
+    Card: createCard({
+      link,
+      resolveImageUrl,
+      resolveIcon,
+      ExternalIcon: externalIcon,
+    }),
     CardGrid,
     Embed,
     Note,

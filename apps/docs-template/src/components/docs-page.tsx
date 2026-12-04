@@ -16,6 +16,7 @@ import { loadDocsRawPage } from "@/src/runtime/runtime-route-data";
 import { useSiteConfig } from "@/src/site-config/site-config-context";
 import { docsLayout } from "@doxahq/site-config";
 
+import { withBasePath } from "@/src/lib/base-path";
 import { isChatAvailable } from "@/src/lib/chat-availability";
 import type { ChatPageContext } from "@/src/lib/chat-page-context";
 import { components, elements } from "@/src/lib/components";
@@ -297,7 +298,7 @@ function MdxContent({
 /** The page's `.md` route (`src/lib/raw-markdown.ts`). The site root has none. */
 function rawMarkdownUrl(href: string): string | null {
   const path = href.replace(/\/+$/, "");
-  return path ? `${path}.md` : null;
+  return path ? withBasePath(`${path}.md`) : null;
 }
 
 function ContentLoadingState({ label }: { label: string }) {

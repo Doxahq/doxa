@@ -1,12 +1,13 @@
 /**
  * /sitemap.xml of the requesting site (https://www.sitemaps.org/protocol.html).
  *
- * Every URL uses the request origin, so each hostname of a site lists its own
- * pages, the same URLs that the pages name as canonical. The pages are the
+ * Every URL uses the public URL of the request, so each address of a site lists
+ * its own pages, the same URLs that the pages name as canonical. The pages are the
  * linked pages of the visible sections, as in /llms.txt; no page is read.
  */
 
 import { noPublishedDocsResponse } from "@/src/lib/no-published-docs";
+import { requestSiteUrl } from "@/src/lib/request-site-url";
 import { listSectionRoutes, listVisibleSections } from "@/src/lib/site-routes";
 import type { DocsRequestContext } from "@/src/runtime/request-context";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/src/runtime/runtime-source";
 import { isNoPublishedDocsError } from "@/src/runtime/runtime-source-error";
 import { createConfiguredRuntimeSource } from "@/src/runtime/runtime-source-selection";
+import { docsPublicUrl } from "@doxahq/contracts/docs-public-url";
 
 /** The protocol limit of URLs in one sitemap file. */
 export const SITEMAP_MAX_URLS = 50_000;
@@ -31,7 +33,7 @@ const SITEMAP_HEADERS = {
  */
 export async function listSitemapUrls(
   source: DoxaDocsRuntimeSource,
-  origin: string
+  siteUrl: string
 ): Promise<string[]> {
   const [sections, homeHref] = await Promise.all([
     listVisibleSections(source),
@@ -43,7 +45,7 @@ export async function listSitemapUrls(
   return routes
     .filter((route) => !(rootIsDuplicate && route.href === "/"))
     .slice(0, SITEMAP_MAX_URLS)
-    .map((route) => new URL(route.href, origin).toString());
+    .map((route) => new URL(docsPublicUrl(siteUrl, route.href)).toString());
 }
 
 export function formatSitemap(urls: readonly string[]): string {
@@ -65,7 +67,10 @@ export async function createSitemapResponse(
   try {
     const source =
       context?.runtimeSource ?? (await createConfiguredRuntimeSource());
-    const urls = await listSitemapUrls(source, new URL(request.url).origin);
+    const urls = await listSitemapUrls(
+      source,
+      requestSiteUrl(request, context)
+    );
     return new Response(formatSitemap(urls), { headers: SITEMAP_HEADERS });
   } catch (error) {
     if (isNoPublishedDocsError(error)) return noPublishedDocsResponse(request);

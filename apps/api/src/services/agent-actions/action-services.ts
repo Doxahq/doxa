@@ -110,7 +110,7 @@ function domainsPort(env: Env): DomainsPort {
   return {
     async find(input) {
       const domain = await new DocsDomainsRepository(env).getForProject(input);
-      return domain ? { id: domain.id, hostname: domain.hostname, kind: domain.kind } : null;
+      return domain ? { id: domain.id, hostname: domain.hostname, publicUrl: domain.publicUrl, kind: domain.kind } : null;
     },
     create: (input) =>
       lifecycle().createCustomDomain({ ...input, docsBaseDomain: env.DOCS_BASE_DOMAIN }),

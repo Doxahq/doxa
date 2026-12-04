@@ -4,6 +4,10 @@ import type { DocsDomainDto } from "@doxahq/contracts"
 import { hasReachedCustomDomainLimit } from "~/lib/dashboard/domain-limit"
 
 describe("hasReachedCustomDomainLimit", () => {
+  test("a subpath uses the same limit, so Free has one or the other", () => {
+    expect(hasReachedCustomDomainLimit([createDomain("docs", "subpath")], 1)).toBe(true)
+  })
+
   test("counts only custom domains", () => {
     const domains = [
       createDomain("managed", "doxa_subdomain"),
@@ -25,6 +29,7 @@ function createDomain(id: string, kind: DocsDomainDto["kind"]): DocsDomainDto {
     projectId: "project-1",
     siteId: "site-1",
     hostname: `${id}.example.com`,
+    publicUrl: null,
     kind,
     status: "active",
     verificationStatus: "verified",

@@ -21,6 +21,7 @@ import {
   searchDocs,
   type SearchResult,
 } from "@/src/lib/search";
+import { withBasePath } from "@/src/lib/base-path";
 import { isChatAvailable } from "@/src/lib/chat-availability";
 import { highlightTerms } from "@/src/lib/search/highlight";
 import { loadRecent, saveRecent } from "@/src/lib/search/recent";
@@ -363,7 +364,7 @@ function SearchResultRow({ result, selected, onHover, onClick }: RowProps) {
 
   return (
     <a
-      href={href}
+      href={withBasePath(href)}
       onClick={handleClick}
       onMouseEnter={onHover}
       data-search-selected={selected}

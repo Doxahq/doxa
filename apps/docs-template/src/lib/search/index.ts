@@ -4,6 +4,7 @@ import {
 } from "@doxahq/docs-search/contracts";
 import type { DocsSearchClientConfig } from "@doxahq/contracts/docs-search";
 
+import { withBasePath } from "@/src/lib/base-path";
 import { prefersLessData } from "@/src/lib/save-data";
 
 import {
@@ -101,7 +102,7 @@ async function requestServerSearch(
 ): Promise<SearchResult[]> {
   try {
     const response = await fetch(
-      `${SERVER_SEARCH_PATH}?${searchParams(query, limit)}`,
+      `${withBasePath(SERVER_SEARCH_PATH)}?${searchParams(query, limit)}`,
       {
         headers: { accept: "application/json" },
         signal,

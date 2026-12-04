@@ -9,9 +9,13 @@
  */
 import { clientIpRateLimitKey } from "@doxahq/contracts/client-ip";
 
+import { proxyVisitorKey } from "./proxy-host";
+
 export interface DocsRequestLimitEnv {
   /** Workers Rate Limiting binding. Without it, nothing is limited. */
   DOCS_REQUEST_LIMITER?: RateLimit;
+  /** Requests per proxy host (docs on a subpath). See `limitProxyHostRequest`. */
+  DOCS_PROXY_SITE_LIMITER?: RateLimit;
 }
 
 export async function limitDocsRequest(
@@ -23,8 +27,28 @@ export async function limitDocsRequest(
   if (!limiter || !clientIp) return null;
 
   const { success } = await limiter.limit({ key: clientIpRateLimitKey(clientIp) });
-  if (success) return null;
+  return success ? null : tooManyRequests();
+}
 
+/**
+ * The limit on a proxy host. One address can carry all visitors of the
+ * customer's site, so the key is the forwarded visitor address. A client that
+ * calls the proxy host itself can forge that address, so the site as a whole
+ * has a higher limit too.
+ */
+export async function limitProxyHostRequest(
+  request: Request,
+  env: DocsRequestLimitEnv,
+): Promise<Response | null> {
+  const [visitor, site] = await Promise.all([
+    env.DOCS_REQUEST_LIMITER?.limit({ key: proxyVisitorKey(request) }),
+    env.DOCS_PROXY_SITE_LIMITER?.limit({ key: new URL(request.url).hostname }),
+  ]);
+  const limited = visitor?.success === false || site?.success === false;
+  return limited ? tooManyRequests() : null;
+}
+
+function tooManyRequests(): Response {
   return new Response("Too many requests.", {
     status: 429,
     headers: {

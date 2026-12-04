@@ -5,6 +5,8 @@ import {
   type PublicRouteDataResponse,
 } from "@doxahq/contracts/docs-prerender";
 
+import { withBasePath } from "@/src/lib/base-path";
+
 import type { DocsDeliveryCapability } from "./request-context";
 
 const VERSION_RECOVERY_STORAGE_KEY = "doxa.docs.version-recovery";
@@ -31,7 +33,7 @@ export async function loadProductionRouteData(
       path: input.pathname,
       render: input.capability.renderId,
     });
-    response = await fetcher(`/_doxa/route-data/v1?${query}`, {
+    response = await fetcher(withBasePath(`/_doxa/route-data/v1?${query}`), {
       method: "GET",
       credentials: "omit",
       headers: { accept: "application/json" },

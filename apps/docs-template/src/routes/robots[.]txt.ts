@@ -5,7 +5,7 @@ import { createRobotsResponse } from "@/src/lib/robots";
 export const Route = createFileRoute("/robots.txt")({
   server: {
     handlers: {
-      GET: ({ request }) => createRobotsResponse(request),
+      GET: ({ request, context }) => createRobotsResponse(request, context),
     },
   },
 });

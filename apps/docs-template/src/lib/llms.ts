@@ -13,10 +13,12 @@ import {
 import { isNoPublishedDocsError } from "@/src/runtime/runtime-source-error";
 import { createConfiguredRuntimeSource } from "@/src/runtime/runtime-source-selection";
 import { loadSiteConfig } from "@/src/site-config/load-site-config";
+import { docsPublicUrl } from "@doxahq/contracts/docs-public-url";
 import { readFrontmatter } from "@doxahq/mdx-runtime";
 import type { ResolvedSiteConfig } from "@doxahq/site-config";
 
 import { noPublishedDocsResponse } from "@/src/lib/no-published-docs";
+import { requestSiteUrl } from "@/src/lib/request-site-url";
 import {
   listSectionRoutes,
   listVisibleSections,
@@ -99,16 +101,16 @@ const LLMS_FULL_TRUNCATION_NOTE =
  */
 export async function loadLlmsSections(
   source: DoxaDocsRuntimeSource,
-  origin: string,
+  siteUrl: string,
   options: LlmsLoadOptions = {}
 ): Promise<LlmsSection[]> {
-  return (await loadLlmsCorpus(source, origin, options)).sections;
+  return (await loadLlmsCorpus(source, siteUrl, options)).sections;
 }
 
 /** Like `loadLlmsSections`, and says whether the byte budget cut pages. */
 export async function loadLlmsCorpus(
   source: DoxaDocsRuntimeSource,
-  origin: string,
+  siteUrl: string,
   {
     includeContent = true,
     contentByteBudget,
@@ -124,11 +126,11 @@ export async function loadLlmsCorpus(
     PAGE_READ_CONCURRENCY,
     async (route) => {
       if (budget.exhausted()) {
-        if (pastBudget === "nav-title") return navTitleDocument(route, origin);
+        if (pastBudget === "nav-title") return navTitleDocument(route, siteUrl);
         budget.markSkipped();
         return null;
       }
-      const document = await loadLlmsDocument(source, route.href, origin);
+      const document = await loadLlmsDocument(source, route.href, siteUrl);
       if (!document) return null;
       budget.spend(utf8ByteLength(document.content));
       return includeContent ? document : { ...document, content: "" };
@@ -150,10 +152,10 @@ export async function loadLlmsCorpus(
   };
 }
 
-function navTitleDocument(route: SiteRoute, origin: string): LlmsDocument {
+function navTitleDocument(route: SiteRoute, siteUrl: string): LlmsDocument {
   return {
     title: route.title || route.href,
-    url: `${origin}${route.href}`,
+    url: docsPublicUrl(siteUrl, route.href),
     description: "",
     content: "",
   };
@@ -181,13 +183,13 @@ function createByteBudget(limit: number | undefined) {
 async function loadLlmsDocument(
   source: DoxaDocsRuntimeSource,
   href: string,
-  origin: string
+  siteUrl: string
 ): Promise<LlmsDocument | null> {
   const page = await source.getRawPage(href);
   if (!page) return null;
   return {
     title: page.title || page.href,
-    url: `${origin}${normalizeRuntimeHref(page.href)}`,
+    url: docsPublicUrl(siteUrl, normalizeRuntimeHref(page.href)),
     description: page.description,
     content: readFrontmatter(page.body).content.trim(),
   };
@@ -321,10 +323,10 @@ export async function createLlmsResponse(
   try {
     const source =
       context?.runtimeSource ?? (await createConfiguredRuntimeSource());
-    const origin = new URL(request.url).origin;
+    const siteUrl = requestSiteUrl(request, context);
     const [config, corpus] = await Promise.all([
       context?.siteConfig ?? loadSiteConfig(source),
-      loadLlmsCorpus(source, origin, options),
+      loadLlmsCorpus(source, siteUrl, options),
     ]);
     return new Response(format(toLlmsSite(config, corpus)), {
       headers: LLMS_HEADERS,

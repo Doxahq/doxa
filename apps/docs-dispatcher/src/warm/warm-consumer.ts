@@ -157,9 +157,10 @@ async function readLiveTargets(
     if (
       resolution.siteId !== message.siteId ||
       !isStorableHostnameResolution(hostname, resolution) ||
-      // A `doxa.page` hostname that redirects to the custom domain serves no
+      // A hostname that redirects to the site's public address serves no
       // pages, so warming it would fill entries that nobody reads.
-      resolution.canonicalHostname !== undefined
+      resolution.canonicalHostname !== undefined ||
+      resolution.canonicalUrl !== undefined
     ) {
       return [];
     }

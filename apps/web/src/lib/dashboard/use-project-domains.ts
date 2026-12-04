@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { DocsDomainCollectionDto } from "@doxahq/contracts"
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 import { toast } from "sonner"
 
 import {
@@ -11,7 +12,7 @@ import {
 } from "~/lib/dashboard/cache"
 import { showPlanLimit } from "~/lib/dashboard/billing-denials"
 import { planLimitDetails } from "~/lib/dashboard/billing-model"
-import { hasReachedCustomDomainLimit } from "~/lib/dashboard/domain-limit"
+import { countCustomDomains, hasReachedCustomDomainLimit } from "~/lib/dashboard/domain-limit"
 import { getPendingMutationId } from "~/lib/dashboard/mutation-state"
 import { getErrorMessage } from "~/lib/errors"
 import { dashboardQueryKeys, docsDomainsQueryOptions } from "~/lib/queries/dashboard"
@@ -50,7 +51,7 @@ export function useProjectDomains(projectId: string) {
           ? { ...collection, domains: replaceDomain(collection.domains, domain) }
           : collection,
       )
-      toast.success(`Status updated for ${domain.hostname}`)
+      toast.success(`Status updated for ${docsDomainAddress(domain)}`)
     },
     onSettled: () => {
       void invalidateProjectDomainQueries(queryClient, projectId)
@@ -79,7 +80,7 @@ export function useProjectDomains(projectId: string) {
     event.preventDefault()
     const normalizedHostname = hostname.trim()
     if (!normalizedHostname) {
-      setValidationError("Enter a hostname.")
+      setValidationError("Enter an address.")
       return
     }
     if (createMutation.isPending || !canAddDomain) return
@@ -122,10 +123,9 @@ export function useProjectDomains(projectId: string) {
   const isDomainLimitReached = domainsQuery.isSuccess
     && hasReachedCustomDomainLimit(domains, customDomainLimit)
   const canAddDomain = domainsQuery.isSuccess && !isDomainLimitReached
-  const customDomainCount = domains.filter((domain) => domain.kind === "custom_domain").length
 
   function showDomainLimit() {
-    showPlanLimit("site.custom_domains", customDomainLimit, customDomainCount)
+    showPlanLimit("site.custom_domains", customDomainLimit, countCustomDomains(domains))
   }
 
   return {

@@ -26,6 +26,8 @@ export interface BindingRuntimeResolution {
   artifactPrefix: string;
   manifestPath: string;
   accessPolicy: "public" | "authenticated";
+  /** The public URL of the site, with its base path if it has one. */
+  siteUrl?: string;
 }
 
 type BindingRuntimeOperation =

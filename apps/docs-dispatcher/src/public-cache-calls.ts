@@ -42,6 +42,14 @@ import type { DispatcherExports } from "./worker-exports";
 /** Set by the dispatcher only; the HTML embeds it, so the key carries it too. */
 export const INTERNAL_RENDER_ID_HEADER = "x-doxa-internal-render-id";
 
+/**
+ * A page redirect goes to the visitor. Followed inside the Worker, it calls
+ * the same entrypoint with the same props: saved output answers the same
+ * redirect again until the call fails, and a site on a subpath redirects to
+ * the customer's host, which the entrypoint rejects.
+ */
+const VISITOR_REDIRECT_MODE: RequestRedirect = "manual";
+
 export type HtmlCacheCall = {
   entrypoint: "DocsHtmlCache";
   props: HtmlCacheProps;
@@ -188,7 +196,11 @@ export function createHtmlCacheCall(input: {
   if (input.deliveryRenderId) {
     headers.set(INTERNAL_RENDER_ID_HEADER, input.deliveryRenderId);
   }
-  const request = new Request(input.url, { method: input.method, headers });
+  const request = new Request(input.url, {
+    method: input.method,
+    headers,
+    redirect: VISITOR_REDIRECT_MODE,
+  });
   return {
     entrypoint: "DocsHtmlCache",
     props: createHtmlCacheProps(request, input.resolution, {
@@ -228,6 +240,7 @@ export function createSavedOutputCall(input: {
       ? new Request(input.requestUrl ?? `${input.origin}${input.pathname}`, {
           method: "GET",
           headers: { accept: "text/html" },
+          redirect: VISITOR_REDIRECT_MODE,
         })
       : createRouteDataRequest(input.origin, input.pathname);
   return { entrypoint: "DocsPrerenderCache", props, request };
@@ -296,6 +309,7 @@ export async function createBuildIdentity(
     manifestPath: resolution.manifestPath,
     rendererReleaseId: releaseId,
     trustedRequestOrigin: origin,
+    publicUrl: resolution.publicUrl,
   });
 }
 

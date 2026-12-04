@@ -1,6 +1,12 @@
-import type { ResolvedSiteConfig } from "@doxahq/site-config";
-
-import { assetUrl } from "./asset-url";
+import {
+  docsBasePathOf,
+  docsPublicUrl,
+  withDocsBasePath,
+} from "@doxahq/contracts/docs-public-url";
+import {
+  assetUrl as assetPath,
+  type ResolvedSiteConfig,
+} from "@doxahq/site-config";
 
 /** The `@name` form of an X handle, which a site owner may enter with or without the `@`. */
 export function formatTwitterHandle(handle: string): string | null {
@@ -10,13 +16,16 @@ export function formatTwitterHandle(handle: string): string | null {
 
 /**
  * The site-wide `head` of a docs site. Each page adds its own title, description
- * and canonical URL. `origin` is the origin of the request: share cards need an
- * absolute image URL, and the asset path alone is relative.
+ * and canonical URL. `siteUrl` is the public URL of the request: share cards
+ * need an absolute image URL, and the asset path alone is relative.
  */
-export function siteHead(config: ResolvedSiteConfig, origin: string) {
+export function siteHead(config: ResolvedSiteConfig, siteUrl: string) {
   const image = config.branding.ogImage
-    ? new URL(assetUrl(config.branding.ogImage), origin).toString()
+    ? docsPublicUrl(siteUrl, assetPath(config.branding.ogImage))
     : null;
+  const favicon = config.branding.favicon
+    ? assetPath(config.branding.favicon)
+    : "/favicon.svg";
   const twitterHandle = formatTwitterHandle(config.seo.twitterHandle);
   const keywords = config.seo.keywords.join(", ");
 
@@ -48,9 +57,7 @@ export function siteHead(config: ResolvedSiteConfig, origin: string) {
     links: [
       {
         rel: "icon",
-        href: config.branding.favicon
-          ? assetUrl(config.branding.favicon)
-          : "/favicon.svg",
+        href: withDocsBasePath(docsBasePathOf(siteUrl), favicon),
       },
     ],
   };

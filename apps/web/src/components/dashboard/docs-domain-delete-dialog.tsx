@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { AlertCircle, Loader2, Trash2 } from "lucide-react"
+import type { DocsDomainKind } from "@doxahq/contracts"
 
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
@@ -16,14 +17,17 @@ import {
 } from "~/components/ui/dialog"
 
 interface DocsDomainDeleteDialogProps {
-  hostname: string
+  /** `docs.example.com` or `example.com/docs`. */
+  address: string
+  kind: DocsDomainKind
   disabled: boolean
   isDeleting: boolean
   onDelete: () => Promise<string | null>
 }
 
 export function DocsDomainDeleteDialog({
-  hostname,
+  address,
+  kind,
   disabled,
   isDeleting,
   onDelete,
@@ -69,7 +73,8 @@ export function DocsDomainDeleteDialog({
         }}
       >
         <DocsDomainDeleteContent
-          hostname={hostname}
+          address={address}
+          kind={kind}
           error={error}
           isDeleting={isDeleting}
           onDelete={() => void confirmDelete()}
@@ -86,32 +91,48 @@ export function getDeleteDialogState(error: string | null): {
   return { open: error !== null, error }
 }
 
+/** What a delete does, and what stays for the customer to remove. */
+const DELETE_EFFECTS: Record<"hostname" | "subpath", { effect: string; leftover: string }> = {
+  hostname: {
+    effect: "This permanently removes the custom hostname from Doxa and Cloudflare. Your documentation remains available on its Doxa domain. You can connect this hostname to another project.",
+    leftover: "Doxa does not remove the CNAME from your DNS provider.",
+  },
+  subpath: {
+    effect: "Doxa stops serving your documentation at this address. Your documentation remains available on its Doxa domain.",
+    leftover: "Doxa cannot remove the proxy rule from your site.",
+  },
+}
+
 export function DocsDomainDeleteContent({
-  hostname,
+  address,
+  kind,
   error,
   isDeleting,
   onDelete,
 }: {
-  hostname: string
+  address: string
+  kind: DocsDomainKind
   error: string | null
   isDeleting: boolean
   onDelete: () => void
 }) {
+  const { effect, leftover } = DELETE_EFFECTS[kind === "subpath" ? "subpath" : "hostname"]
+
   return (
     <>
       <DialogHeader>
         <DialogTitle className="text-balance">Delete domain?</DialogTitle>
         <DialogDescription className="break-all text-pretty">
-          {hostname}
+          {address}
         </DialogDescription>
       </DialogHeader>
 
       <DialogBody className="space-y-4">
         <p className="text-sm leading-6 text-muted-foreground">
-          This permanently removes the custom hostname from Doxa and Cloudflare. Your documentation remains available on its Doxa domain. You can connect this hostname to another project.
+          {effect}
         </p>
         <p className="text-sm leading-6 text-foreground">
-          Doxa does not remove the CNAME from your DNS provider.
+          Links to this address stop working, because Doxa cannot redirect them. {leftover}
         </p>
 
         {error ? (

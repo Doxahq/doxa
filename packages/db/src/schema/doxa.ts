@@ -38,6 +38,7 @@ export const docsVersionStatus = pgEnum("docs_version_status", [
 export const docsDomainKind = pgEnum("docs_domain_kind", [
   "doxa_subdomain",
   "custom_domain",
+  "subpath",
 ]);
 
 export const docsDomainStatus = pgEnum("docs_domain_status", [
@@ -1098,7 +1099,14 @@ export const docsDomains = pgTable(
     siteId: uuid("site_id")
       .notNull()
       .references(() => docsSites.id, { onDelete: "cascade" }),
+    /** The host that reaches Doxa. For a `subpath`, the site's proxy host. */
     hostname: text("hostname").notNull(),
+    /**
+     * Only for a `subpath`: the address on the customer's site, such as
+     * `https://example.com/docs`. It is not unique: the route check, not the
+     * row, proves which site the customer's proxy reaches.
+     */
+    publicUrl: text("public_url"),
     kind: docsDomainKind("kind").notNull(),
     status: docsDomainStatus("status").notNull().default("active"),
     verificationStatus: docsDomainVerificationStatus("verification_status")
@@ -1373,6 +1381,8 @@ export const docsPrerenderTasks = pgTable(
       .references(() => docsVersions.id, { onDelete: "cascade" }),
     hostname: text("hostname").notNull(),
     trustedRequestOrigin: text("trusted_request_origin").notNull(),
+    /** The public URL in the rendered links, for a site on a subpath. */
+    publicUrl: text("public_url"),
     artifactPrefix: text("artifact_prefix").notNull(),
     sourceManifestPath: text("source_manifest_path").notNull(),
     sourceArtifactVersion: text("source_artifact_version").notNull(),

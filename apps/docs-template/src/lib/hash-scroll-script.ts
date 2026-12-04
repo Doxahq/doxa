@@ -96,7 +96,10 @@ export const HASH_SCROLL_SCRIPT = `(function () {
   } else if (!hash) {
     try {
       var saved = JSON.parse(sessionStorage.getItem(${JSON.stringify(ROUTER_SCROLL_STORAGE_KEY)}) || "{}");
-      var key = (history.state && history.state.__TSR_key) || location.pathname + location.search;
+      // The router's own path has no base path (src/lib/base-path.ts).
+      var basePath = document.documentElement.getAttribute("data-base-path") || "";
+      var path = location.pathname.slice(basePath.length) || "/";
+      var key = (history.state && history.state.__TSR_key) || path + location.search;
       var entry = saved[key] && saved[key]['[data-scroll-restoration-id="${DOCS_SCROLL_RESTORATION_ID}"]'];
       if (entry && typeof entry.scrollY === "number") root.scrollTop = entry.scrollY;
     } catch (error) {}

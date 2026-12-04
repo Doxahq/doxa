@@ -1,6 +1,13 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import type { DocsDomainDto, DoxabotSettingsDto, GenerationJobDto, PendingMerges } from "@doxahq/contracts"
+import {
+  isCustomerDocsDomainKind,
+  type DocsDomainDto,
+  type DoxabotSettingsDto,
+  type GenerationJobDto,
+  type PendingMerges,
+} from "@doxahq/contracts"
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 import type { ApprovalRequestSummary } from "@doxahq/contracts/approval-requests"
 import type { GenerationReview } from "@doxahq/contracts/generation-reviews"
 import { Bot, Check, CircleX, ClipboardCheck, FileWarning, GitMerge, Globe, type LucideIcon } from "lucide-react"
@@ -170,7 +177,7 @@ function stoppedGenerationItem({ projectId, latestJob }: AttentionQueueInput): A
 
 function domainItem({ projectId, domains }: AttentionQueueInput): AttentionItem | null {
   const unhealthy = domains.filter((domain) => {
-    if (domain.kind !== "custom_domain") return false
+    if (!isCustomerDocsDomainKind(domain.kind)) return false
     const { label } = getDocsDomainStatus(domain).overall
     return label === "Needs attention" || label === "Setting up"
   })
@@ -181,7 +188,7 @@ function domainItem({ projectId, domains }: AttentionQueueInput): AttentionItem 
     id: "domain",
     tone: status.overall.tone === "danger" ? "danger" : "warning",
     icon: Globe,
-    title: `${first.hostname} is not ready`,
+    title: `${docsDomainAddress(first)} is not ready`,
     detail: status.summary,
     action: actionLink(
       <Link to="/dashboard/projects/$projectId/site/domains" params={{ projectId }}>

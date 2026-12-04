@@ -4,7 +4,7 @@ export type DocsDomainStageState = "ready" | "checking" | "failed"
 export type DocsDomainStatusTone = "muted" | "success" | "warning" | "danger"
 
 export interface DocsDomainStage {
-  label: "Hostname" | "TLS" | "Delivery"
+  label: "Hostname" | "TLS" | "Delivery" | "Proxy rule"
   state: DocsDomainStageState
   detail: string
 }
@@ -26,6 +26,45 @@ const FAILED_PROVIDER_STATUSES = new Set([
 ])
 
 export function getDocsDomainStatus(domain: DocsDomainDto): DocsDomainStatusView {
+  return domain.kind === "subpath" ? getSubpathStatus(domain) : getHostnameStatus(domain)
+}
+
+/**
+ * The address that readers open, among the domains that work. A subpath wins,
+ * because the other addresses redirect to it.
+ */
+export function findLiveDomain(domains: readonly DocsDomainDto[]): DocsDomainDto | undefined {
+  const ready = domains.filter((domain) => getDocsDomainStatus(domain).overall.label === "Ready")
+  return ready.find((domain) => domain.kind === "subpath") ?? ready[0]
+}
+
+/** A subpath has no DNS record or certificate at Doxa: only the customer's proxy rule can fail. */
+function getSubpathStatus(domain: DocsDomainDto): DocsDomainStatusView {
+  const stage = (state: DocsDomainStageState, detail: string): DocsDomainStage[] =>
+    [{ label: "Proxy rule", state, detail }]
+
+  if (domain.routingStatus === "healthy") {
+    return {
+      overall: { label: "Ready", tone: "success" },
+      stages: stage("ready", "Reaches your docs"),
+      summary: "Your site shows the docs at this address. The other addresses of the docs redirect here.",
+    }
+  }
+  if (domain.verificationStatus === "verified") {
+    return {
+      overall: { label: "Needs attention", tone: "danger" },
+      stages: stage("failed", "No longer reaches your docs"),
+      summary: "The proxy rule worked before, and the last check failed. Until a check passes, the other addresses of the docs do not redirect here.",
+    }
+  }
+  return {
+    overall: { label: "Setting up", tone: "warning" },
+    stages: stage("checking", domain.routingCheckedAt ? "The last check failed" : "Waiting for check"),
+    summary: "Add the proxy rule to your own site, then check again.",
+  }
+}
+
+function getHostnameStatus(domain: DocsDomainDto): DocsDomainStatusView {
   const stages = [
     getHostnameStage(domain),
     getTlsStage(domain),

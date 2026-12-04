@@ -41,8 +41,11 @@ import { isDocsPreviewGateEnabled, type Env } from "../env";
 import { resolveProductionDocsAccessPolicy } from "../services/docs-access";
 import { createGeneratedDocsHostname } from "../utils/docs-url";
 import {
-  isCanonicalCustomDomain,
-  siteRedirectsToCustomDomain,
+  isCanonicalDomain,
+  isCustomerDomainRow,
+  isRoutableDomainRow,
+  servingDomainCondition,
+  siteRedirectsToCustomerDomain,
 } from "./docs-canonical-domain";
 import type { DocsMutationTransaction } from "./docs-cache-invalidations";
 import { oldestOpenRowAgeSeconds } from "./health-sql";
@@ -88,7 +91,12 @@ interface PrerenderTaskContext {
   artifactPrefix: string;
   manifestPath: string;
   hostname: string;
+  /** The public URL in the rendered links, for a site on a subpath. */
+  publicUrl: string | null;
 }
+
+/** One production host of a site that serves pages. */
+type ServingHost = Pick<PrerenderTaskContext, "hostname" | "publicUrl">;
 
 interface ClaimedTaskContext extends TaskRow {
   projectId: string;
@@ -166,7 +174,9 @@ export function createObsoletePrerenderTaskCondition(
   // A succeeded task is included. Its stored render stops serving production
   // as soon as the publication, the hostname, or the release changes, and the
   // garbage collector needs that transition to find the objects. A `doxa.page`
-  // hostname that redirects to a custom domain serves nothing either.
+  // hostname that redirects to a customer domain serves nothing either. A
+  // subpath keeps its proxy host when its public URL changes, so the URL of the
+  // task must match too.
   return and(
     inArray(schema.docsPrerenderTasks.status, [
       "pending",
@@ -186,15 +196,14 @@ export function createObsoletePrerenderTaskCondition(
           and (
             (
               ${schema.docsPrerenderTasks.hostname} = (${schema.docsSites.slug} || '.' || ${config.docsBaseDomain})
-              and not ${siteRedirectsToCustomDomain(schema.docsSites.id)}
+              and not ${siteRedirectsToCustomerDomain(schema.docsSites.id)}
             )
             or exists (
               select 1 from ${schema.docsDomains}
               where ${schema.docsDomains.siteId} = ${schema.docsSites.id}
                 and ${schema.docsDomains.hostname} = ${schema.docsPrerenderTasks.hostname}
-                and ${schema.docsDomains.kind} = 'custom_domain'
-                and ${schema.docsDomains.status} = 'active'
-                and ${schema.docsDomains.verificationStatus} = 'verified'
+                and ${schema.docsDomains.publicUrl} is not distinct from ${schema.docsPrerenderTasks.publicUrl}
+                and ${servingDomainCondition(schema.docsSites.id)}
             )
           )
       )`,
@@ -234,18 +243,15 @@ export async function enqueuePublicationPrerenderTasks(
     .limit(1);
   if (!published) return [];
 
-  const hostnames = input.hostname
-    ? [input.hostname]
-    : await listActiveProductionHostnames(
-        tx,
-        published,
-        config.docsBaseDomain,
-      );
+  const serving = await listServingHosts(tx, published, config.docsBaseDomain);
+  const hosts = input.hostname
+    ? serving.filter(({ hostname }) => hostname === input.hostname)
+    : serving;
   const taskIds: string[] = [];
-  for (const hostname of hostnames) {
+  for (const host of hosts) {
     const taskId = await insertTask(
       tx,
-      { ...published, hostname },
+      { ...published, ...host },
       config.rendererReleaseId,
       input.reason,
     );
@@ -845,23 +851,22 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
       published.projectSlug,
       this.config.docsBaseDomain,
     );
-    if (hostname !== generated) {
-      const [domain] = await this.db
-        .select({ id: schema.docsDomains.id })
-        .from(schema.docsDomains)
-        .where(
-          and(
-            eq(schema.docsDomains.siteId, siteId),
-            eq(schema.docsDomains.hostname, hostname),
-            eq(schema.docsDomains.kind, "custom_domain"),
-            eq(schema.docsDomains.status, "active"),
-            eq(schema.docsDomains.verificationStatus, "verified"),
-          ),
-        )
-        .limit(1);
-      if (!domain) return null;
+    if (hostname === generated) {
+      return { ...published, hostname, publicUrl: null };
     }
-    return { ...published, hostname };
+    const [domain] = await this.db
+      .select({ publicUrl: schema.docsDomains.publicUrl })
+      .from(schema.docsDomains)
+      .where(
+        and(
+          eq(schema.docsDomains.siteId, siteId),
+          eq(schema.docsDomains.hostname, hostname),
+          isCustomerDomainRow(),
+          isRoutableDomainRow(),
+        ),
+      )
+      .limit(1);
+    return domain ? { ...published, hostname, ...domain } : null;
   }
 
   private async markObsolete(
@@ -961,14 +966,14 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
       .limit(1);
     if (!published) return false;
 
-    const hostnames = await listActiveProductionHostnames(
+    const hosts = await listServingHosts(
       this.db,
       published,
       config.docsBaseDomain,
     );
-    for (const hostname of hostnames) {
+    for (const host of hosts) {
       const identity = await createTaskIdentity(
-        { ...published, hostname },
+        { ...published, ...host },
         config.rendererReleaseId,
       );
       if (identity.renderId === input.renderId) return true;
@@ -1005,7 +1010,7 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
               and ${schema.docsPrerenderTasks.status} <> 'obsolete'
               and ${schema.docsPrerenderTasks.hostname} = (${schema.docsSites.slug} || '.' || ${this.config.docsBaseDomain})
           )`,
-          sql`not ${siteRedirectsToCustomDomain(schema.docsSites.id)}`,
+          sql`not ${siteRedirectsToCustomerDomain(schema.docsSites.id)}`,
         ),
       )
       .orderBy(asc(schema.docsSites.id))
@@ -1015,11 +1020,11 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
         row.projectSlug,
         this.config?.docsBaseDomain,
       );
-      return hostname ? [{ ...row, hostname }] : [];
+      return hostname ? [{ ...row, hostname, publicUrl: null }] : [];
     });
     const remaining = Math.max(0, RECONCILE_LIMIT - generatedContexts.length);
     if (remaining === 0) return generatedContexts;
-    const customRows = await this.db
+    const customerRows = await this.db
       .select({
         siteId: schema.docsSites.id,
         projectId: schema.docsSites.projectId,
@@ -1028,6 +1033,7 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
         artifactPrefix: schema.docsVersions.artifactPrefix,
         manifestPath: schema.docsVersions.manifestPath,
         hostname: schema.docsDomains.hostname,
+        publicUrl: schema.docsDomains.publicUrl,
       })
       .from(schema.docsDomains)
       .innerJoin(
@@ -1043,9 +1049,7 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
       )
       .where(
         and(
-          eq(schema.docsDomains.kind, "custom_domain"),
-          eq(schema.docsDomains.status, "active"),
-          eq(schema.docsDomains.verificationStatus, "verified"),
+          servingDomainCondition(schema.docsSites.id),
           sql`not exists (
             select 1 from ${schema.docsPrerenderTasks}
             where ${schema.docsPrerenderTasks.siteId} = ${schema.docsSites.id}
@@ -1053,23 +1057,26 @@ export class DocsPrerenderTasksRepository implements PrerenderTaskApiRpc {
               and ${schema.docsPrerenderTasks.rendererReleaseId} = ${this.config.rendererReleaseId}
               and ${schema.docsPrerenderTasks.status} <> 'obsolete'
               and ${schema.docsPrerenderTasks.hostname} = ${schema.docsDomains.hostname}
+              and ${schema.docsPrerenderTasks.publicUrl} is not distinct from ${schema.docsDomains.publicUrl}
           )`,
         ),
       )
       .orderBy(asc(schema.docsDomains.id))
       .limit(remaining);
-    return [...generatedContexts, ...customRows];
+    return [...generatedContexts, ...customerRows];
   }
 }
 
-async function listActiveProductionHostnames(
+/** The production hosts of a site that serve pages, not the ones that redirect. */
+async function listServingHosts(
   reader: Pick<DoxaDb, "select"> | DocsMutationTransaction,
   published: Pick<PrerenderTaskContext, "siteId" | "projectSlug">,
   docsBaseDomain: string,
-): Promise<string[]> {
-  const custom = await reader
+): Promise<ServingHost[]> {
+  const domains = await reader
     .select({
       hostname: schema.docsDomains.hostname,
+      publicUrl: schema.docsDomains.publicUrl,
       kind: schema.docsDomains.kind,
       status: schema.docsDomains.status,
       verificationStatus: schema.docsDomains.verificationStatus,
@@ -1079,20 +1086,18 @@ async function listActiveProductionHostnames(
     .where(
       and(
         eq(schema.docsDomains.siteId, published.siteId),
-        eq(schema.docsDomains.kind, "custom_domain"),
-        eq(schema.docsDomains.status, "active"),
-        eq(schema.docsDomains.verificationStatus, "verified"),
+        servingDomainCondition(published.siteId),
       ),
     )
     .orderBy(asc(schema.docsDomains.createdAt), asc(schema.docsDomains.id));
-  // The `doxa.page` hostname of a site with a canonical custom domain only
-  // redirects there, so it gets no pre-render.
-  const generated = custom.some(isCanonicalCustomDomain)
+  // With a canonical customer domain, the `doxa.page` hostname only redirects.
+  const generated = domains.some(isCanonicalDomain)
     ? null
     : createGeneratedDocsHostname(published.projectSlug, docsBaseDomain);
-  return [generated, ...custom.map(({ hostname }) => hostname)].filter(
-    (hostname): hostname is string => Boolean(hostname),
-  );
+  return [
+    ...(generated ? [{ hostname: generated, publicUrl: null }] : []),
+    ...domains.map(({ hostname, publicUrl }) => ({ hostname, publicUrl })),
+  ];
 }
 
 async function insertTask(
@@ -1109,6 +1114,7 @@ async function insertTask(
       publishedVersionId: context.publishedVersionId,
       hostname: context.hostname,
       trustedRequestOrigin: identity.trustedRequestOrigin,
+      publicUrl: context.publicUrl,
       artifactPrefix: identity.artifactPrefix,
       sourceManifestPath: identity.sourceManifestPath,
       sourceArtifactVersion: identity.sourceArtifactVersion,
@@ -1160,6 +1166,7 @@ function createTaskIdentity(
     sourceManifestPath: context.manifestPath,
     rendererReleaseId,
     trustedRequestOrigin: `https://${context.hostname}`,
+    ...(context.publicUrl ? { publicUrl: context.publicUrl } : {}),
   });
 }
 
@@ -1177,6 +1184,7 @@ function toTaskPayload(
     artifactPrefix: task.artifactPrefix,
     manifestPath: task.sourceManifestPath,
     accessPolicy,
+    ...(task.publicUrl ? { siteUrl: task.publicUrl } : {}),
   };
   return {
     taskId: task.id,

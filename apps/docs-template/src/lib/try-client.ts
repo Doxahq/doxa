@@ -11,6 +11,8 @@ import {
   type DocsTryRequest,
 } from "@doxahq/contracts/docs-try";
 
+import { withBasePath } from "@/src/lib/base-path";
+
 /** The panel shows this much of a text body. The whole body can be saved. */
 const DISPLAY_TEXT_BYTES = 256 * 1024;
 const PROGRESS_INTERVAL_MS = 150;
@@ -74,7 +76,7 @@ export async function loadTryConfig(
   signal?: AbortSignal
 ): Promise<DocsTryConfig> {
   try {
-    const response = await fetch(DOCS_TRY_CONFIG_PATH, {
+    const response = await fetch(withBasePath(DOCS_TRY_CONFIG_PATH), {
       cache: "no-store",
       credentials: "omit",
       ...(signal ? { signal } : {}),
@@ -96,7 +98,7 @@ export async function sendThroughDoxa(
   const startedAt = Date.now();
   let response: Response;
   try {
-    response = await fetch(DOCS_TRY_PATH, {
+    response = await fetch(withBasePath(DOCS_TRY_PATH), {
       method: "POST",
       headers: { "content-type": DOCS_TRY_CONTENT_TYPE },
       body: JSON.stringify(request),

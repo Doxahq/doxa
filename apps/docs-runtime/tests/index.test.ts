@@ -559,11 +559,18 @@ describe("docs runtime fetch", () => {
       ok: true,
       data: { url: "https://preview.doxa.so" },
     });
-    // A site URL with a path is not an origin: the request is refused.
-    expect(await siteUrl("https://docs.acme.com/evil")).toMatchObject({
-      ok: false,
-      error: { code: "invalid_request" },
+    // A site on a subpath has its base path in the site URL.
+    expect(await siteUrl("https://acme.com/docs")).toMatchObject({
+      ok: true,
+      data: { url: "https://acme.com/docs" },
     });
+    // Anything else is not a site URL: the request is refused.
+    for (const value of ["https://acme.com/docs/", "https://acme.com/docs?x=1", "https://acme.com/../evil/"]) {
+      expect(await siteUrl(value)).toMatchObject({
+        ok: false,
+        error: { code: "invalid_request" },
+      });
+    }
   });
 
   test("serves a promoted version that reuses an immutable artifact", async () => {

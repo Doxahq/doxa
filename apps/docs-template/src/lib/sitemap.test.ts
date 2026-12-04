@@ -97,6 +97,23 @@ describe("listSitemapUrls", () => {
   });
 });
 
+describe("the sitemap of a site on a subpath", () => {
+  test("lists the public URLs, and the home page without a last slash", async () => {
+    const response = await createSitemapResponse(
+      new Request("https://example.com/docs/sitemap.xml"),
+      { basePath: "/docs", runtimeSource: createSource(ACME) }
+    );
+    const urls = [...(await response.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(
+      ([, url]) => url
+    );
+
+    expect(urls.slice(0, 2)).toEqual([
+      "https://example.com/docs",
+      "https://example.com/docs/install",
+    ]);
+  });
+});
+
 describe("formatSitemap", () => {
   test("writes a sitemaps.org urlset and escapes XML", () => {
     expect(

@@ -8,7 +8,7 @@ export const listDomainsTool = defineMcpTool({
   name: "list_domains",
   title: "List domains",
   description:
-    "Lists the domains of a project's docs site: the Doxa subdomain and any custom domains, with verification and routing status and the DNS record a custom domain needs.",
+    "Lists the domains of a project's docs site: the Doxa subdomain and any custom domains, with verification and routing status and the DNS record a custom domain needs. A domain with a publicUrl is a path on the user's own site, and hostname is the host that their proxy rule must send it to.",
   scope: "projects:read",
   cost: "read",
   annotations: READ_ONLY_ANNOTATIONS,

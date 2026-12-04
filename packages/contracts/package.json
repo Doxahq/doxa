@@ -35,6 +35,7 @@
     "./docs-prerender-tasks": "./src/docs-prerender-tasks.ts",
     "./docs-resolver": "./src/docs-resolver.ts",
     "./docs-hostname-map": "./src/docs-hostname-map.ts",
+    "./docs-public-url": "./src/docs-public-url.ts",
     "./docs-runtime-trace": "./src/docs-runtime-trace.ts",
     "./docs-warm-state": "./src/docs-warm-state.ts",
     "./docs-warm-region": "./src/docs-warm-region.ts",

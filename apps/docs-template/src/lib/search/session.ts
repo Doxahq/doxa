@@ -5,6 +5,7 @@ import {
 } from "@doxahq/contracts/docs-search";
 import type { BrowserSearchEngine } from "@doxahq/docs-search/browser";
 
+import { withBasePath } from "@/src/lib/base-path";
 import { prefersLessData } from "@/src/lib/save-data";
 
 /** The site can change its version or provider while a tab stays open. */
@@ -38,7 +39,7 @@ export function readSearchConfig(
 
 async function fetchSearchConfig(): Promise<DocsSearchClientConfig> {
   try {
-    const response = await fetch(DOCS_SEARCH_CONFIG_PATH, {
+    const response = await fetch(withBasePath(DOCS_SEARCH_CONFIG_PATH), {
       headers: { accept: "application/json" },
       ...(configIsStale ? { cache: "reload" as const } : {}),
     });
@@ -86,7 +87,7 @@ async function downloadEngine(
   config: BrowserConfig,
 ): Promise<BrowserSearchEngine | null> {
   try {
-    const response = await fetch(config.indexUrl);
+    const response = await fetch(withBasePath(config.indexUrl));
     if (response.status === VERSION_CHANGED_STATUS) {
       forgetConfig(config);
     }
@@ -123,7 +124,7 @@ async function loadSnippets(
   parse: (text: string) => ReturnType<typeof import("@doxahq/docs-search/browser").parseSnippets>,
 ): Promise<void> {
   try {
-    const response = await fetch(config.snippetsUrl);
+    const response = await fetch(withBasePath(config.snippetsUrl));
     if (response.status === VERSION_CHANGED_STATUS) {
       configCache = null;
       configIsStale = true;

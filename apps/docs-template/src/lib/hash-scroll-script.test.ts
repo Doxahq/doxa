@@ -15,6 +15,8 @@ interface Page {
   /** The router's saved positions, and the history entry key. */
   saved?: Record<string, Record<string, { scrollX: number; scrollY: number }>>;
   historyKey?: string;
+  /** The base path of a site on a subpath. */
+  basePath?: string;
 }
 
 const CONTAINER_ENTRY = '[data-scroll-restoration-id="docs-content"]';
@@ -43,6 +45,9 @@ function runScript(page: Page): { scrollTop: number; active: number[] } {
   });
   const extra = page.extra ? element(page.extra.id, page.extra.top) : null;
   const document = {
+    documentElement: {
+      getAttribute: (name: string) => (name === "data-base-path" ? (page.basePath ?? null) : null),
+    },
     getElementById: (id: string) =>
       id === "app-scroll-container"
         ? root
@@ -53,7 +58,7 @@ function runScript(page: Page): { scrollTop: number; active: number[] } {
   };
   new Function("document", "location", "getComputedStyle", "sessionStorage", "history", HASH_SCROLL_SCRIPT)(
     document,
-    { hash: page.hash ?? "", pathname: "/databases", search: "" },
+    { hash: page.hash ?? "", pathname: `${page.basePath ?? ""}/databases`, search: "" },
     () => ({ scrollMarginTop: `${page.readingOffset}px` }),
     sessionStorage,
     { state: page.historyKey ? { __TSR_key: page.historyKey } : null }
@@ -127,6 +132,8 @@ describe("scroll position and TOC item before the first paint", () => {
     expect(runScript({ ...tall, historyKey: "k1", saved })).toEqual({ scrollTop: 1800, active: [2] });
     // An entry without a router key is saved under its path.
     expect(runScript({ ...tall, saved: { "/databases": saved.k1 } }).scrollTop).toBe(1800);
+    // The router saves the path without the base path.
+    expect(runScript({ ...tall, basePath: "/docs", saved: { "/databases": saved.k1 } }).scrollTop).toBe(1800);
     // Another history entry, or nothing saved: the top, with the first item marked.
     expect(runScript({ ...tall, historyKey: "k2", saved })).toEqual({ scrollTop: 0, active: [0] });
     expect(runScript(tall)).toEqual({ scrollTop: 0, active: [0] });

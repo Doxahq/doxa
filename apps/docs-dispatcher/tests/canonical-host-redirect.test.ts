@@ -76,3 +76,44 @@ describe("createCanonicalHostRedirect", () => {
     },
   );
 });
+
+describe("a site on a subpath", () => {
+  const canonicalUrl = "https://example.com/docs";
+  const locationOf = (url: string, resolution: DocsDomainResolution) =>
+    createCanonicalHostRedirect(new Request(url), resolution, { random: never })?.headers.get("location") ?? null;
+
+  test("the subpath wins over the custom domain, for both other addresses", () => {
+    expect(locationOf("https://demo.doxa.page/guide?tab=npm", { ...generated, canonicalUrl })).toBe(
+      "https://example.com/docs/guide?tab=npm",
+    );
+    expect(
+      locationOf("https://docs.example.com/", {
+        ...generated,
+        hostname: "docs.example.com",
+        domainKind: "custom_domain",
+        canonicalHostname: undefined,
+        canonicalUrl,
+      }),
+    ).toBe("https://example.com/docs");
+  });
+
+  /** A redirect here would loop: the customer's proxy calls this host. */
+  test("the proxy host never redirects to the subpath", () => {
+    expect(
+      locationOf("https://demo--proxy.doxa.page/guide", {
+        ...generated,
+        hostname: "demo--proxy.doxa.page",
+        domainKind: "subpath",
+        publicUrl: canonicalUrl,
+        canonicalUrl,
+      }),
+    ).toBeNull();
+  });
+
+  test.each(["https://example.com/docs/?x=1", "javascript:alert(1)", "example.com/docs"])(
+    "refuses the target %j, which is not a site URL",
+    (target) => {
+      expect(locationOf("https://demo.doxa.page/guide", { ...generated, canonicalUrl: target })).toBeNull();
+    },
+  );
+});

@@ -350,6 +350,7 @@ export function domainCollection(projectId: string): DocsDomainCollectionDto {
         projectId,
         siteId: SITE_ID,
         hostname: "project-1111.doxa.page",
+        publicUrl: null,
         kind: "doxa_subdomain",
         status: "active",
         verificationStatus: "verified",

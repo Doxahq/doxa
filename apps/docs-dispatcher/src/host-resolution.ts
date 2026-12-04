@@ -15,8 +15,8 @@ export function toHostResolution(
     artifactPrefix: resolution.artifactPrefix,
     manifestPath: resolution.manifestPath,
     accessPolicy: resolution.accessPolicy,
-    // Canonical links of each hostname point to that hostname. Docs hosts
-    // serve HTTPS only (M23).
-    siteUrl: `https://${resolution.hostname}`,
+    // Canonical links of each address point to that address. Docs hosts
+    // serve HTTPS only (M23). A proxy host serves the customer's address.
+    siteUrl: resolution.publicUrl ?? `https://${resolution.hostname}`,
   };
 }

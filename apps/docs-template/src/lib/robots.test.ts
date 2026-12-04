@@ -14,4 +14,15 @@ describe("createRobotsResponse", () => {
       );
     }
   );
+
+  test("names the sitemap below the base path of a site on a subpath", async () => {
+    const response = createRobotsResponse(
+      new Request("https://example.com/docs/robots.txt"),
+      { basePath: "/docs" }
+    );
+
+    expect(await response.text()).toContain(
+      "Sitemap: https://example.com/docs/sitemap.xml\n"
+    );
+  });
 });

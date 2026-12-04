@@ -1,3 +1,4 @@
+import { docsPublicUrl } from "@doxahq/contracts/docs-public-url";
 import {
   docsAssetNameFromUrlPath,
   docsAssetVersionedUrlPath,
@@ -815,8 +816,8 @@ function stripFrontmatter(source: unknown): string {
 function getCanonicalUrl(siteUrl: string, href: string): string {
   const base = siteUrl.replace(/\/+$/, "");
   const normalizedHref = normalizeRuntimeHref(href);
-  // The root keeps its slash, as in the sitemap: `https://host/`.
-  return `${base}${normalizedHref}`;
+  // The same URL as in the sitemap. A source without a site URL has no host.
+  return base ? docsPublicUrl(base, normalizedHref) : normalizedHref;
 }
 
 function isDefaultPrefixedSlug(slug: string): boolean {

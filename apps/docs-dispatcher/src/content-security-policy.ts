@@ -1,3 +1,4 @@
+import { withDocsBasePath } from "@doxahq/contracts/docs-public-url";
 import { DOCS_SCRIPT_MARK_ATTRIBUTE } from "@doxahq/contracts/docs-script-mark";
 
 /**
@@ -45,14 +46,17 @@ export function parseDocsCspMode(value: string | undefined): DocsCspMode {
   return value === "report" || value === "enforce" ? value : "off";
 }
 
-export function docsContentSecurityPolicy(nonce: string): string {
+export function docsContentSecurityPolicy(
+  nonce: string,
+  reportPath: string = DOCS_CSP_REPORT_PATH,
+): string {
   return [
     ...BASELINE_DIRECTIVES,
     // `https:` and `'unsafe-inline'` only matter to browsers without nonce
     // support; a browser that knows `'strict-dynamic'` ignores both.
     `script-src 'nonce-${nonce}' 'strict-dynamic' https: 'unsafe-inline'`,
     `frame-src ${EMBED_FRAME_ORIGINS.join(" ")}`,
-    `report-uri ${DOCS_CSP_REPORT_PATH}`,
+    `report-uri ${reportPath}`,
   ].join("; ");
 }
 
@@ -130,6 +134,13 @@ export const htmlRewriterNonceWriter: ScriptNonceWriter = (response, nonce) => {
     .transform(response);
 };
 
+export interface ContentSecurityPolicyOptions {
+  writeNonces?: ScriptNonceWriter;
+  nonce?: string;
+  /** The base path of a site on a subpath: its pages report below it. */
+  basePath?: string;
+}
+
 /**
  * The HTML response with script nonces and the policy for `mode`. Any other
  * response, and every response in `off` mode, is returned unchanged.
@@ -137,8 +148,11 @@ export const htmlRewriterNonceWriter: ScriptNonceWriter = (response, nonce) => {
 export function withDocsContentSecurityPolicy(
   response: Response,
   mode: DocsCspMode,
-  writeNonces: ScriptNonceWriter = htmlRewriterNonceWriter,
-  nonce: string = createCspNonce(),
+  {
+    writeNonces = htmlRewriterNonceWriter,
+    nonce = createCspNonce(),
+    basePath = "",
+  }: ContentSecurityPolicyOptions = {},
 ): Response {
   if (mode === "off" || !isHtml(response)) return response;
 
@@ -146,7 +160,10 @@ export function withDocsContentSecurityPolicy(
   const result = new Response(rewritten.body, rewritten);
   // The nonces change the body length.
   result.headers.delete("content-length");
-  const policy = docsContentSecurityPolicy(nonce);
+  const policy = docsContentSecurityPolicy(
+    nonce,
+    withDocsBasePath(basePath, DOCS_CSP_REPORT_PATH),
+  );
   if (mode === "enforce") {
     result.headers.set("content-security-policy", policy);
   } else {

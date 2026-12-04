@@ -211,6 +211,7 @@ export function openRendererIsolate(input: {
           siteId: resolution.siteId,
           publishedVersionId: resolution.publishedVersionId,
           rendererBuildId,
+          siteUrl: resolution.siteUrl,
         });
   const siteContent: RendererRequestProps = { content, resolution };
 

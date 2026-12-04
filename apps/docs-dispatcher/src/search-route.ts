@@ -86,7 +86,10 @@ export function createSearchConfig(
   ) {
     return { mode: "server" };
   }
+  // The gateway finds the site by the page's origin. On a subpath that is the
+  // customer's own site, which no resolution names: the browser searches.
   if (
+    !resolution.publicUrl &&
     resolution.searchProvider &&
     resolution.searchIndexKey &&
     isPublicProduction(resolution) &&

@@ -2,12 +2,14 @@ import type { OwnerKind, ProjectOwnershipPort } from "@doxahq/billing";
 import { createDb, schema, type DbEnv, type DoxaDb } from "@doxahq/db";
 import { and, asc, count, desc, eq, isNull, ne } from "drizzle-orm";
 
+import { isCustomerDomainRow } from "./docs-canonical-domain";
+
 const { projects, docsDomains, user, generationJobs, teamMembers } = schema;
 
 /** Counts that billing limits need across all projects of one billing account. */
 export interface BillingAccountUsage {
   /**
-   * Custom domains on the account's projects other than `exceptProjectId`
+   * Custom domains, subpaths included, on the account's projects other than `exceptProjectId`
    * (decision D9: the domain limit is for each account). A team account
    * holds the team's projects; a personal account holds the user's
    * projects that have no team (billing spec 8.1).
@@ -70,7 +72,7 @@ export class BillingOwnershipRepository implements ProjectOwnershipPort, Billing
       .select({ value: count() })
       .from(docsDomains)
       .innerJoin(projects, eq(projects.id, docsDomains.projectId))
-      .where(and(owner, eq(docsDomains.kind, "custom_domain"), ne(docsDomains.projectId, input.exceptProjectId)));
+      .where(and(owner, isCustomerDomainRow(), ne(docsDomains.projectId, input.exceptProjectId)));
     return row?.value ?? 0;
   }
 

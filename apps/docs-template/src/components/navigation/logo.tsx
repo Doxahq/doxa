@@ -3,6 +3,8 @@ import { assetUrl } from "@/src/site-config/asset-url";
 import { ConfigLink } from "@/src/site-config/config-link";
 import { useSiteConfig } from "@/src/site-config/site-config-context";
 
+import { withBasePath } from "@/src/lib/base-path";
+
 type LogoVariant = "full" | "icon";
 
 interface LogoProps {
@@ -38,7 +40,7 @@ export function LogoMark({
       aria-hidden="true"
     >
       <img
-        src={light ? assetUrl(light) : "/doxa-logo-new-dark.svg"}
+        src={light ? assetUrl(light) : withBasePath("/doxa-logo-new-dark.svg")}
         alt=""
         width={size}
         height={height}
@@ -46,7 +48,7 @@ export function LogoMark({
         draggable={false}
       />
       <img
-        src={dark ? assetUrl(dark) : "/doxa-logo-new-light.svg"}
+        src={dark ? assetUrl(dark) : withBasePath("/doxa-logo-new-light.svg")}
         alt=""
         width={size}
         height={height}

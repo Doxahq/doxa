@@ -52,6 +52,21 @@ describe("siteHead", () => {
   });
 });
 
+describe("siteHead of a site on a subpath", () => {
+  it("puts the base path on the share image and the favicon", () => {
+    const config = resolveSiteConfig({
+      name: "Acme",
+      branding: { ogImage: OG_IMAGE },
+    });
+    const { meta, links } = siteHead(config, "https://example.com/docs");
+
+    expect(metaContent(meta, "og:image")).toBe(
+      `https://example.com/docs/_doxa/assets/${"b".repeat(64)}`
+    );
+    expect(links).toEqual([{ rel: "icon", href: "/docs/favicon.svg" }]);
+  });
+});
+
 describe("formatTwitterHandle", () => {
   it.each([
     ["acme", "@acme"],

@@ -183,3 +183,45 @@ describe("HttpDocsDomainRoutingProbe", () => {
     });
   });
 });
+
+describe("the route check of a subpath", () => {
+  const route = { publicUrl: "https://example.com/docs", proxyHostname: "acme--proxy.doxa.page" };
+  const check = async (response: Response) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response);
+    const result = await new HttpDocsDomainRoutingProbe({ fetcher }).checkSubpath(route);
+    return { fetcher, result };
+  };
+  const health = (target?: string) =>
+    new Response(null, {
+      status: 204,
+      headers: { "x-doxa-renderer-health": "ok", ...(target ? { "x-doxa-proxy-target": target } : {}) },
+    });
+
+  test("passes when the customer's address reaches this site with its path", async () => {
+    const { fetcher, result } = await check(health("acme--proxy.doxa.page/docs"));
+
+    expect(result).toMatchObject({ status: "healthy", error: null });
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://example.com/docs/.well-known/doxa-health",
+      expect.objectContaining({ method: "HEAD", redirect: "manual" }),
+    );
+  });
+
+  /** SECURITY: the check is the proof of ownership, so `ok` alone is not enough. */
+  test.each([
+    ["another Doxa site", health("evil--proxy.doxa.page/docs"), "It must send it to acme--proxy.doxa.page."],
+    ["a Doxa answer that names no site", health(), "It must send it to acme--proxy.doxa.page."],
+    ["a proxy that removes the path", health("acme--proxy.doxa.page"), "Your proxy removes /docs from the path."],
+    ["the customer's own page", new Response("<h1>Acme</h1>"), "Add the proxy rule for /docs"],
+    ["an error of the customer's site", new Response(null, { status: 502 }), "Your site returned HTTP 502 for /docs."],
+    [
+      "a redirect to another hostname",
+      new Response(null, { status: 308, headers: { location: "https://www.example.com/docs" } }),
+      "example.com redirects to www.example.com.",
+    ],
+  ])("fails for %s, and says what to fix", async (_name, response, message) => {
+    const { result } = await check(response);
+    expect(result.status).toBe("failed");
+    expect(result.error).toContain(message);
+  });
+});

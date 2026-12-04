@@ -132,6 +132,7 @@ export async function createDeliveryIdentity(
     manifestPath: resolution.manifestPath,
     rendererReleaseId,
     trustedRequestOrigin: url.origin,
+    publicUrl: resolution.publicUrl,
   });
 }
 

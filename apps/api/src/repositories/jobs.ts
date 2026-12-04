@@ -863,6 +863,7 @@ export class JobsRepository
         ? await this.db
             .select({
               hostname: schema.docsDomains.hostname,
+              publicUrl: schema.docsDomains.publicUrl,
               kind: schema.docsDomains.kind,
               status: schema.docsDomains.status,
               verificationStatus: schema.docsDomains.verificationStatus,

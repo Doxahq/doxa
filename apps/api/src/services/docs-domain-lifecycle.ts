@@ -1,4 +1,9 @@
-import type { DocsDomainCollectionDto, DocsDomainDto } from "@doxahq/contracts";
+import {
+  isCustomerDocsDomainKind,
+  type DocsDomainCollectionDto,
+  type DocsDomainDto,
+} from "@doxahq/contracts";
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url";
 import type { Env } from "../env";
 import {
   CreateCustomDocsDomainError,
@@ -22,6 +27,7 @@ import {
 import { toSafeErrorLog } from "../http/error-log";
 import type { ProductAnalytics } from "@doxahq/analytics";
 import { productAnalyticsOf } from "./analytics/product-analytics";
+import { parseDocsAddress } from "../utils/docs-address";
 
 export class DocsDomainProvisioningError extends Error {
   constructor(message: string, readonly status = 502) {
@@ -75,13 +81,31 @@ export class DocsDomainLifecycleService {
     };
   }
 
+  /**
+   * Connects an address that the customer typed: a hostname, or a path on one
+   * (`example.com/docs`). Both use one custom domain of the plan.
+   */
   async createCustomDomain(input: {
     userId: string;
     projectId: string;
     hostname: string;
     docsBaseDomain?: string;
   }): Promise<DocsDomainDto> {
+    const address = parseDocsAddress(input.hostname);
+    if (!address) throw new CreateCustomDocsDomainError("invalid_hostname");
+
     const customDomainLimit = await this.domainLimitPolicy.getLimit(input);
+    if (address.basePath !== null) {
+      // A subpath has no DNS record and no certificate here. The customer adds
+      // the proxy rule next, and then the route check connects it.
+      return this.domains.createSubpath({
+        ...input,
+        hostname: address.hostname,
+        basePath: address.basePath,
+        customDomainLimit,
+      });
+    }
+
     const domain = await this.domains.createCustomDomain({
       ...input,
       officialDocsProjectId: this.officialDocsProjectId,
@@ -125,6 +149,11 @@ export class DocsDomainLifecycleService {
   }): Promise<DocsDomainDto | null> {
     const domain = await this.domains.getForProject(input);
     if (!domain) return null;
+    if (domain.publicUrl !== null) {
+      const refreshed = await this.refreshSubpath(input, domain, domain.publicUrl);
+      await this.reportCheck(input, domain, refreshed);
+      return refreshed;
+    }
     if (!domain.provider || !domain.providerHostnameId) return this.withDnsRecord(domain);
 
     if (this.customHostnamesConfigurationError) throw this.customHostnamesConfigurationError;
@@ -139,9 +168,31 @@ export class DocsDomainLifecycleService {
       provisioning,
       routing,
     });
-    await this.notifyVerificationChange(input.projectId, domain, refreshed);
-    this.reportVerified(input, domain, refreshed);
+    await this.reportCheck(input, domain, refreshed);
     return refreshed;
+  }
+
+  private async refreshSubpath(
+    input: { userId: string; projectId: string; domainId: string },
+    domain: DocsDomainDto,
+    publicUrl: string,
+  ): Promise<DocsDomainDto> {
+    const routing = await this.routingProbe.checkSubpath({
+      publicUrl,
+      proxyHostname: domain.hostname,
+    });
+    return requireUpdatedDomain(
+      await this.domains.applySubpathCheck({ ...input, routing }),
+    );
+  }
+
+  private async reportCheck(
+    input: { userId: string; projectId: string },
+    before: DocsDomainDto,
+    after: DocsDomainDto,
+  ): Promise<void> {
+    await this.notifyVerificationChange(input.projectId, before, after);
+    this.reportVerified(input, before, after);
   }
 
   /**
@@ -149,7 +200,7 @@ export class DocsDomainLifecycleService {
    * The DNS host is a public DNS lookup, so it is not sent here.
    */
   private reportVerified(input: { userId: string; projectId: string }, before: DocsDomainDto, after: DocsDomainDto): void {
-    if (after.kind !== "custom_domain" || before.verificationStatus === "verified" || after.verificationStatus !== "verified") return;
+    if (!isCustomerDocsDomainKind(after.kind) || before.verificationStatus === "verified" || after.verificationStatus !== "verified") return;
     this.analytics.capture({ name: "custom_domain_verified", distinctId: input.userId, properties: {}, groups: { project: input.projectId } });
   }
 
@@ -160,7 +211,7 @@ export class DocsDomainLifecycleService {
     await this.domainNotifier.statusChanged({
       projectId,
       domainId: after.id,
-      hostname: after.hostname,
+      hostname: docsDomainAddress(after),
       status: after.verificationStatus === "verified" ? "active" : "failed",
       failureReason: after.verificationError,
       changedAt: new Date(),
@@ -170,7 +221,7 @@ export class DocsDomainLifecycleService {
   async deleteForProject(input: { userId: string; projectId: string; domainId: string }): Promise<boolean> {
     const domain = await this.domains.getForProject(input);
     if (!domain) return false;
-    if (domain.kind !== "custom_domain") {
+    if (!isCustomerDocsDomainKind(domain.kind)) {
       throw new DocsDomainProvisioningError("Doxa-managed domains cannot be deleted.", 400);
     }
 
@@ -218,15 +269,11 @@ export class DocsDomainLifecycleService {
     provisioning: DocsDomainProvisioningState;
     routing: DocsDomainRoutingState;
   }): Promise<DocsDomainDto> {
-    const updatedDomain = await this.domains.applyProvisioning({
-      ...input,
-      status: "active",
-    });
-    if (!updatedDomain) {
-      throw new DocsDomainProvisioningError("Docs domain was not found after custom hostname provisioning.", 404);
-    }
-
-    return this.withDnsRecord(updatedDomain);
+    return this.withDnsRecord(
+      requireUpdatedDomain(
+        await this.domains.applyProvisioning({ ...input, status: "active" }),
+      ),
+    );
   }
 
   private checkRoutingIfReady(
@@ -258,6 +305,12 @@ export class DocsDomainLifecycleService {
       },
     };
   }
+}
+
+/** The row can be deleted while a check runs. */
+function requireUpdatedDomain(domain: DocsDomainDto | null): DocsDomainDto {
+  if (domain) return domain;
+  throw new DocsDomainProvisioningError("The docs domain was deleted during the check.", 404);
 }
 
 export function getDocsDomainProvisioningStatus(err: DocsDomainProvisioningError): number {

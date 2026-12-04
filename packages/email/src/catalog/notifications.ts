@@ -50,7 +50,8 @@ export const domainStatusChangedEmail = defineEmailKind({
   props: z.object({
     ...notificationFields,
     projectName: displayName,
-    hostname: z.string().trim().min(1).max(253),
+    /** The address of the docs: `docs.example.com`, or `example.com/docs`. */
+    hostname: z.string().trim().min(1).max(400),
     status: z.enum(["active", "failed"]),
     domainsUrl: emailLink,
     failureReason: z.string().trim().min(1).max(300).optional(),

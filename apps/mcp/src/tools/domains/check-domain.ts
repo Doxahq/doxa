@@ -7,7 +7,7 @@ export const checkDomainTool = defineActionTool({
   name: "check_domain",
   title: "Check a custom domain",
   description:
-    "Asks Cloudflare again for the DNS and certificate state of a custom domain, and returns the updated domain.",
+    "Checks a custom domain again and returns the updated domain: the DNS and certificate state of a hostname, or the proxy rule of a path such as example.com/docs. routingError says what to fix.",
   action: "domain.check",
   scope: "domains:write",
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },

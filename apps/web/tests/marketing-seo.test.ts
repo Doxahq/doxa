@@ -5,7 +5,7 @@ import type { BlogPostMeta } from "~/lib/marketing/blog"
 import { blogPostHead } from "~/lib/marketing/blog-seo"
 import { DEFAULT_SOCIAL_IMAGE, marketingHead } from "~/lib/marketing/seo"
 import { formatSitemap, listSitemapEntries, SITEMAP_PAGE_PATHS } from "~/lib/marketing/sitemap"
-import { jsonLdScript, organizationJsonLd } from "~/lib/marketing/structured-data"
+import { jsonLdScript, organizationJsonLd, softwareApplicationJsonLd, webSiteJsonLd } from "~/lib/marketing/structured-data"
 
 type Head = ReturnType<typeof marketingHead>
 
@@ -70,6 +70,21 @@ describe("blogPostHead", () => {
       datePublished: "2026-10-27",
       url: "https://doxa.so/blog/a-post",
     })
+  })
+})
+
+describe("sameAs", () => {
+  it("links the organization to its profiles and the product to its repository", () => {
+    expect(organizationJsonLd().sameAs).toContain("https://github.com/Doxahq")
+    expect(softwareApplicationJsonLd("Docs.").sameAs).toEqual(["https://github.com/Doxahq/doxa"])
+  })
+})
+
+describe("alternateName", () => {
+  it("gives the site and the organization the same names", () => {
+    expect(webSiteJsonLd()).toMatchObject({ "@type": "WebSite", name: "Doxa", url: "https://doxa.so/" })
+    expect(webSiteJsonLd().alternateName).toContain("Doxa Docs")
+    expect(organizationJsonLd().alternateName).toEqual(webSiteJsonLd().alternateName)
   })
 })
 

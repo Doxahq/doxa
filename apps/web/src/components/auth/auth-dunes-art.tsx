@@ -103,14 +103,23 @@ const DUNES_PHOTOS = {
 /** The photo on show: "dusk", "night", "meadow", "meadowBlue" or "hero". */
 const DUNES_PHOTO: keyof typeof DUNES_PHOTOS = "hero"
 
+/**
+ * True when the photo on show has no daylight copy. The panel then keeps the dark
+ * theme in the light theme too (`data-theme-scope="dark"`): a fade from a night
+ * photo to the light page turns gray.
+ */
+export const DUNES_PANEL_STAYS_DARK: boolean = DUNES_PHOTOS[DUNES_PHOTO].files.light === DUNES_PHOTOS[DUNES_PHOTO].files.dark
+
 /** The panel is a third of the window and hidden below `md`. */
 const PANEL_SIZES = "33vw"
 
 /**
  * A landscape photo, set into the auth panel: a night photo, or its daylight copy
- * in the light theme. Three gradients fade the photo into the page: the sky at the
- * top, the edge next to the form, and the foot. The fill under the photo is its own
- * color, so the panel never flashes before the image loads.
+ * in the light theme. Three gradients fade the photo into the page color: the sky at
+ * the top, the edge next to the form, and the foot. A night photo with no daylight
+ * copy fades into the dark page color in both themes (`DUNES_PANEL_STAYS_DARK`).
+ * The fill under the photo is its own color, so the panel never flashes before the
+ * image loads.
  *
  * `ThemedPicture` loads lazily, which keeps phones from downloading the photo: the
  * panel is hidden there.

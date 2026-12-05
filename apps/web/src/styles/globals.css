@@ -16,7 +16,11 @@
    opposite: it follows the docs site theme inside the site canvas. */
 @custom-variant theme-light (&:where([data-theme="light"] *));
 
-:root {
+/* The dark theme. `data-theme-scope="dark"` keeps these values on one element
+   and its children in the light theme too, for example the night photo panel
+   of the auth pages (`auth-brand-panel.tsx`). */
+:root,
+[data-theme-scope="dark"] {
   /* Near-black canvas with a faint cool cast. Pure black and pure white are
      avoided: both cause halation on long reading and writing sessions. */
   --background: #0b0b0c;

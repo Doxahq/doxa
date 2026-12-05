@@ -16,27 +16,46 @@ interface LogoGlyphProps {
   width: number
   height: number
   className?: string
+  /**
+   * Draws a ring in the page color (`--background`) around the mark, so that the
+   * mark stays visible where it sits on two backgrounds.
+   */
+  outlined?: boolean
 }
+
+/** The ring width in the logo's units: about 2px at a 26px mark. Half of it is under the fill. */
+const OUTLINE_STROKE_WIDTH = 24
 
 /**
  * The Doxa logo as an inline SVG (`public/doxa-logo-new-light.svg`). Its two
  * colors are the `--logo-mark` and `--logo-eye` tokens, so it follows the theme.
  */
-export function LogoGlyph({ width, height, className }: LogoGlyphProps) {
+export function LogoGlyph({ width, height, className, outlined = false }: LogoGlyphProps) {
   return (
-    <svg className={className} width={width} height={height} viewBox="0 0 160 193" aria-hidden="true">
-      <path d={MARK_PATH} fill="var(--logo-mark)" />
+    <svg
+      className={className}
+      width={width}
+      height={height}
+      viewBox="0 0 160 193"
+      overflow={outlined ? "visible" : undefined}
+      aria-hidden="true"
+    >
+      <path
+        d={MARK_PATH}
+        fill="var(--logo-mark)"
+        {...(outlined ? { stroke: "var(--background)", strokeWidth: OUTLINE_STROKE_WIDTH, paintOrder: "stroke" } : {})}
+      />
       <path d={EYE_PATH} fill="var(--logo-eye)" />
     </svg>
   )
 }
 
-export function LogoMark({ size = 28 }: { size?: number }) {
+export function LogoMark({ size = 28, outlined = false }: { size?: number; outlined?: boolean }) {
   const height = size * LOGO_ASPECT
 
   return (
     <span className="inline-block shrink-0" style={{ width: size, height }} aria-hidden="true">
-      <LogoGlyph width={size} height={height} className="block size-full" />
+      <LogoGlyph width={size} height={height} className="block size-full" outlined={outlined} />
     </span>
   )
 }

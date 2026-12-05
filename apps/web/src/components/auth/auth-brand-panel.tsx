@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 
 import { PixelDishArt } from "~/components/auth/auth-dish-art"
-import { AuthDunesArt } from "~/components/auth/auth-dunes-art"
+import { AuthDunesArt, DUNES_PANEL_STAYS_DARK } from "~/components/auth/auth-dunes-art"
 import { PixelDocsArt } from "~/components/auth/auth-pixel-art"
 import { LogoMark } from "~/components/navigation/logo"
 import { SAMPLE_DIFF } from "~/lib/marketing/home"
@@ -12,26 +12,40 @@ const MARK_SIZE = 26
 
 /**
  * The art the panel shows on wide screens. Change this value to switch:
+ * - "none": no art, only the line and the logo, in the page color of each theme.
  * - "dunes": a figure on night dunes, faded into the page (`auth-dunes-art.tsx`).
  * - "dish": the MCP page's antenna dish in pixels under twinkling stars (`auth-dish-art.tsx`).
  * - "pixels": a dithered docs page that breaks into pixels (`auth-pixel-art.tsx`).
  * - "sync": a code diff above the logo and the docs page it changes below.
  */
-type PanelArt = "dunes" | "dish" | "pixels" | "sync"
-const PANEL_ART = "dunes" as PanelArt
+type PanelArt = "none" | "dunes" | "dish" | "pixels" | "sync"
+const PANEL_ART = "none" as PanelArt
 
 /**
  * The right-hand panel of the login page, after planetscale.com: the Doxa logo
  * sits on the panel's left line, and the line stops above and below it. On wide
  * screens the panel also shows art (`PANEL_ART`). The logo and the word are one
  * link to the home page. Hidden on small screens, where the card's own mark is enough.
+ *
+ * A night photo with no daylight copy keeps the whole panel in the dark theme, also
+ * in the light theme: the art, the line and the logo. The mark then sits half on the
+ * light page, so it gets a ring in the panel color.
  */
 export function AuthBrandPanel() {
   const sync = PANEL_ART === "sync"
+  const staysDark = PANEL_ART === "dunes" && DUNES_PANEL_STAYS_DARK
   return (
-    <aside className="relative hidden w-1/3 shrink-0 flex-col md:flex">
-      {/* Starts 1px in, so the line stays visible. */}
-      {PANEL_ART === "dunes" ? <AuthDunesArt className="absolute inset-y-0 right-0 left-px overflow-hidden" /> : null}
+    <aside
+      className="relative hidden w-1/3 shrink-0 flex-col md:flex"
+      data-theme-scope={staysDark ? "dark" : undefined}
+    >
+      {/* Starts 1px in, so the line stays visible. In the light theme a panel that stays
+          dark covers the line: its own edge is the line there, with no step at the logo. */}
+      {PANEL_ART === "dunes" ? (
+        <AuthDunesArt
+          className={cn("absolute inset-y-0 right-0 left-px overflow-hidden", staysDark && "theme-light:left-0")}
+        />
+      ) : null}
       {PANEL_ART === "dish" ? (
         <div aria-hidden="true">
           <PixelDishArt className="absolute inset-y-0 right-0 left-px hidden overflow-hidden xl:block" />
@@ -52,10 +66,10 @@ export function AuthBrandPanel() {
         <Link
           to="/"
           aria-label="Doxa home"
-          className="flex items-center gap-3 text-foreground transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="flex items-center gap-3 text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >
           <span className={cn("flex", sync && "doxa-sync-mark")}>
-            <LogoMark size={MARK_SIZE} />
+            <LogoMark size={MARK_SIZE} outlined={staysDark} />
           </span>
           <span className="font-mono text-2xl font-bold tracking-[0.22em] uppercase">doxa</span>
         </Link>

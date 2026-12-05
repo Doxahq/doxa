@@ -32,7 +32,7 @@ export function createRendererAdapter(
   service: PrerenderRendererService,
   taskResolution: DocsHostResolution,
   /** The trusted origin of the render identity: the task's own hostname. */
-  siteUrl: string,
+  trustedOrigin: string,
 ): {
   getPlan(): Promise<unknown>;
   prepare(pathname: string): Promise<unknown>;
@@ -43,7 +43,12 @@ export function createRendererAdapter(
     routeData: PublicDocsRouteDataV1;
   }): Promise<Response>;
 } {
-  const resolution: DocsHostResolution = { ...taskResolution, siteUrl };
+  // A task for a subpath names its public URL. Every other site is served on
+  // the hostname of the task.
+  const resolution: DocsHostResolution = {
+    ...taskResolution,
+    siteUrl: taskResolution.siteUrl ?? trustedOrigin,
+  };
   return {
     getPlan: () => service.getPlan({ resolution }),
     prepare: (pathname) => service.prepare({ resolution, pathname }),

@@ -705,7 +705,8 @@ the viewer's own pool as live (`done`), still warming, or "not pre-warmed"
 
 Production runs `all` since 30 Oct 2026: every public site is warmed in every
 region after each publish and renderer deploy. A `doxa.page` hostname that
-redirects to its custom domain is skipped.
+redirects to its custom domain is skipped, and so is a custom domain that
+redirects to a subpath.
 
 Deploy `docs-rendering` before the API that sends `warm` hints: an older
 dispatcher's strict sync schema rejects the field. If the order is wrong, the
@@ -874,7 +875,8 @@ About one redirect in 100 writes a `docs_https_redirect` log line with the
 hostname, method and status. The line has no path.
 
 Static files that Workers Assets serves never run the Worker. They get no
-redirect and no HSTS from the dispatcher. A `_headers` file in
+redirect and no HSTS from the dispatcher. A proxy host never gets HSTS, see
+[Docs on a subpath](docs-subpath.md). A `_headers` file in
 `apps/docs-template/dist/client` gives them HSTS; it is part of the
 docs-template build.
 
@@ -962,15 +964,21 @@ HTML response, and a new HTML prop would change every HTML key.
   render (`canonical-host-redirect.ts`). The resolver sets
   `canonicalHostname` on the production `doxa.page` resolution to the oldest
   custom domain that is active, verified and routing `healthy`
-  (`DocsDomainsRepository.findCanonicalHostname`). A change of that state,
+  (`DocsDomainsRepository.findCanonicalAddress`). A working subpath, such as
+  `example.com/docs`, wins over the custom domains: then `canonicalUrl` is set
+  on the `doxa.page` hostname and on every custom domain, see
+  [Docs on a subpath](docs-subpath.md). A change of that state,
   or a deleted domain, resyncs every hostname of the site. Certificate paths
   and the route-data endpoint never redirect. The warm job skips a
   redirecting hostname, and so does pre-rendering: publications and the
   reconcile create no task for it, and its existing tasks become obsolete,
   so the storage collector removes their output. When the redirect stops,
   the next reconcile renders the `doxa.page` hostname again. The rule lives
-  once in `repositories/docs-canonical-domain.ts`. Host cache and hostname map formats are 2 since this
-  field, so no older entry skips the redirect.
+  once in `repositories/docs-canonical-domain.ts`. Both formats increase with
+  each new field, so no older entry skips the redirect.
+- A redirect of a page goes to the visitor. The cache calls use
+  `redirect: "manual"`: followed inside the Worker, a saved redirect calls the
+  same entrypoint with the same props until the call fails.
 - Canonical links use the requesting hostname: `toHostResolution` sets
   `siteUrl` (`https://{hostname}`) on the pinned resolution, the pre-renderer
   sets it from the task's `trustedRequestOrigin`, and docs-runtime makes it

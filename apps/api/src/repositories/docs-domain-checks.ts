@@ -3,7 +3,7 @@ import { createDb, schema, type DbEnv, type DoxaDb } from "@doxahq/db";
 
 const { docsDomains, projects } = schema;
 
-/** A custom domain that the cron checks now, with the owner that the domain service needs. */
+/** A customer domain that the cron checks now, with the owner that the domain service needs. */
 export interface DueDomainCheck {
   readonly domainId: string;
   readonly projectId: string;
@@ -60,9 +60,12 @@ export class DocsDomainChecksRepository implements DocsDomainCheckStore {
 export function dueDomainCondition(windows: DueDomainWindows): SQL | undefined {
   const neverChecked = isNull(docsDomains.lastCheckedAt);
   return and(
-    eq(docsDomains.kind, "custom_domain"),
     eq(docsDomains.status, "active"),
-    isNotNull(docsDomains.providerHostnameId),
+    // A custom domain without its Cloudflare hostname has nothing to check.
+    or(
+      and(eq(docsDomains.kind, "custom_domain"), isNotNull(docsDomains.providerHostnameId)),
+      eq(docsDomains.kind, "subpath"),
+    ),
     or(
       and(
         eq(docsDomains.verificationStatus, "pending"),

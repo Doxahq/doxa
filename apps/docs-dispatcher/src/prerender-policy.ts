@@ -34,6 +34,8 @@ interface ExpectedPrerenderIdentityInput {
   manifestPath: string;
   rendererReleaseId: string;
   trustedRequestOrigin: string;
+  /** The public URL of a site on a subpath, from its resolution. */
+  publicUrl?: string | undefined;
 }
 
 export async function createExpectedPrerenderIdentity(
@@ -45,6 +47,6 @@ export async function createExpectedPrerenderIdentity(
     sourceManifestPath: input.manifestPath,
     rendererReleaseId: input.rendererReleaseId,
     trustedRequestOrigin: input.trustedRequestOrigin,
-    effectivePublicOutputConfiguration: {},
+    publicUrl: input.publicUrl,
   });
 }

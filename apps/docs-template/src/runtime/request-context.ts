@@ -16,6 +16,8 @@ export interface DocsDeliveryCapability {
 }
 
 export interface DocsRequestContext {
+  /** Set only for a site on a subpath. Read it with `readBasePath`. */
+  basePath?: string;
   siteConfig?: ResolvedSiteConfig;
   delivery?: DocsDeliveryCapability;
   preparedRoute?: DocsPreparedRoute;

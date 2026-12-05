@@ -65,6 +65,7 @@ export interface DocsRestorePort {
 export interface DomainSummary {
   readonly id: string;
   readonly hostname: string;
+  readonly publicUrl: string | null;
   readonly kind: DocsDomainDto["kind"];
 }
 

@@ -7,11 +7,13 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react"
-import type { DocsDomainDto } from "@doxahq/contracts"
+import { isCustomerDocsDomainKind, type DocsDomainDto, type DocsDomainKind } from "@doxahq/contracts"
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 
 import { DomainPill } from "~/components/dashboard/dashboard-status"
 import { DocsDomainDeleteDialog } from "~/components/dashboard/docs-domain-delete-dialog"
 import { DnsSetupGuide } from "~/components/dashboard/dns-setup-guide"
+import { SubpathSetupGuidePanel, SubpathSitemapHint } from "~/components/dashboard/subpath-setup-guide"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import {
@@ -24,6 +26,12 @@ const ROUTING_CHECK_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 })
+
+const KIND_LABELS: Record<DocsDomainKind, string> = {
+  doxa_subdomain: "doxa",
+  custom_domain: "custom",
+  subpath: "subpath",
+}
 
 interface DocsDomainCardProps {
   domain: DocsDomainDto
@@ -44,8 +52,9 @@ export function DocsDomainCard({
   readOnly = false,
 }: DocsDomainCardProps) {
   const status = getDocsDomainStatus(domain)
-  const canCheck = domain.kind === "custom_domain" && domain.status !== "disabled"
-  const canDelete = domain.kind === "custom_domain"
+  const address = docsDomainAddress(domain)
+  const canDelete = isCustomerDocsDomainKind(domain.kind)
+  const canCheck = canDelete && domain.status !== "disabled"
 
   return (
     <article className="surface-card">
@@ -53,15 +62,15 @@ export function DocsDomainCard({
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <a
-              href={`https://${domain.hostname}`}
+              href={`https://${address}`}
               target="_blank"
               rel="noreferrer"
               className="group inline-flex min-w-0 items-center gap-1.5 font-mono text-sm text-foreground underline-offset-4 hover:underline"
             >
-              <span className="break-all">{domain.hostname}</span>
+              <span className="break-all">{address}</span>
               <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
             </a>
-            <DomainPill label={domain.kind === "custom_domain" ? "custom" : "doxa"} />
+            <DomainPill label={KIND_LABELS[domain.kind]} />
             <DomainPill label={status.overall.label} tone={status.overall.tone} />
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
@@ -86,7 +95,8 @@ export function DocsDomainCard({
             {isChecking ? "Checking…" : "Check again"}
           </Button>
           <DocsDomainDeleteDialog
-            hostname={domain.hostname}
+            address={address}
+            kind={domain.kind}
             disabled={!canDelete || isChecking || isDeleting}
             isDeleting={isDeleting}
             onDelete={onDelete}
@@ -95,13 +105,17 @@ export function DocsDomainCard({
         )}
       </header>
 
-      <div className="grid border-b border-divider sm:grid-cols-3">
+      <div className="grid border-b border-divider sm:auto-cols-fr sm:grid-flow-col">
         {status.stages.map((stage, index) => (
           <DomainStage key={stage.label} stage={stage} hasDivider={index > 0} />
         ))}
       </div>
 
-      <DomainDetails domain={domain} />
+      {domain.publicUrl ? (
+        <SubpathDetails domain={domain} publicUrl={domain.publicUrl} />
+      ) : (
+        <DomainDetails domain={domain} />
+      )}
     </article>
   )
 }
@@ -134,6 +148,22 @@ function DomainStage({ stage, hasDivider }: { stage: DocsDomainStage; hasDivider
   )
 }
 
+function SubpathDetails({ domain, publicUrl }: { domain: DocsDomainDto; publicUrl: string }) {
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      {domain.routingError ? (
+        <DomainError title="Proxy check failed" message={domain.routingError} />
+      ) : null}
+      {domain.routingStatus === "healthy" ? (
+        <SubpathSitemapHint publicUrl={publicUrl} />
+      ) : (
+        <SubpathSetupGuidePanel publicUrl={publicUrl} proxyHostname={domain.hostname} />
+      )}
+      <LastCheck label="Last proxy check" checkedAt={domain.routingCheckedAt} />
+    </div>
+  )
+}
+
 function DomainDetails({ domain }: { domain: DocsDomainDto }) {
   const needsDnsSetup = domain.kind === "custom_domain"
     && domain.verificationStatus !== "verified"
@@ -156,15 +186,19 @@ function DomainDetails({ domain }: { domain: DocsDomainDto }) {
         <DomainError title="Delivery check failed" message={domain.routingError} />
       ) : null}
 
-      {domain.routingCheckedAt ? (
-        <p className="font-mono text-[11px] tracking-[0.16em] text-label uppercase">
-          Last delivery check{" "}
-          <time dateTime={domain.routingCheckedAt}>
-            {ROUTING_CHECK_DATE_FORMAT.format(new Date(domain.routingCheckedAt))}
-          </time>
-        </p>
-      ) : null}
+      <LastCheck label="Last delivery check" checkedAt={domain.routingCheckedAt} />
     </div>
+  )
+}
+
+function LastCheck({ label, checkedAt }: { label: string; checkedAt: string | null }) {
+  if (!checkedAt) return null
+
+  return (
+    <p className="font-mono text-[11px] tracking-[0.16em] text-label uppercase">
+      {label}{" "}
+      <time dateTime={checkedAt}>{ROUTING_CHECK_DATE_FORMAT.format(new Date(checkedAt))}</time>
+    </p>
   )
 }
 

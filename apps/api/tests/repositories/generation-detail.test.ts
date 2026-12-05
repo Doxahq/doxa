@@ -249,12 +249,14 @@ describe("generation detail assembly", () => {
         productionDomains: [
           {
             hostname: "docs.example.com",
+            publicUrl: null,
             kind: "custom_domain",
             status: "active",
             verificationStatus: "verified",
           },
           {
             hostname: "pending.example.com",
+            publicUrl: null,
             kind: "custom_domain",
             status: "disabled",
             verificationStatus: "pending",

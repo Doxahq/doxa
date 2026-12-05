@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => ({
   },
   docsDomainsRepository: {
     resolveByHostname: vi.fn(),
-    findCanonicalHostname: vi.fn(async (): Promise<string | null> => null),
+    findCanonicalAddress: vi.fn(
+      async (): Promise<{ hostname: string; publicUrl: string | null } | null> => null,
+    ),
   },
   previewChannelsRepository: {
     resolveByHostname: vi.fn(),
@@ -145,9 +147,10 @@ describe("internal docs host routes", () => {
     mocks.docsRepository.resolveBySlug.mockResolvedValue(
       createSiteResolution(),
     );
-    mocks.docsDomainsRepository.findCanonicalHostname.mockResolvedValueOnce(
-      "docs.example.com",
-    );
+    mocks.docsDomainsRepository.findCanonicalAddress.mockResolvedValueOnce({
+      hostname: "docs.example.com",
+      publicUrl: null,
+    });
 
     const response = await worker.fetch(
       new Request("http://localhost:8787/internal/docs-hosts/doxa-demo.doxa.page"),
@@ -162,9 +165,51 @@ describe("internal docs host routes", () => {
         canonicalHostname: "docs.example.com",
       }),
     });
-    expect(mocks.docsDomainsRepository.findCanonicalHostname).toHaveBeenCalledWith(
+    expect(mocks.docsDomainsRepository.findCanonicalAddress).toHaveBeenCalledWith(
       createSiteResolution().siteId,
     );
+  });
+
+  test.each([
+    { name: "the doxa.page hostname", domainKind: "doxa_subdomain" as const, hostname: "doxa-demo.doxa.page" },
+    { name: "a custom domain", domainKind: "custom_domain" as const, hostname: "docs.example.com" },
+  ])("marks $name of a site with a working subpath for a redirect there", async ({ domainKind, hostname }) => {
+    const isCustom = domainKind === "custom_domain";
+    mocks.docsDomainsRepository.resolveByHostname.mockResolvedValue(
+      isCustom ? createResolution({ hostname, domainKind }) : null,
+    );
+    mocks.docsRepository.resolveBySlug.mockResolvedValue(createSiteResolution());
+    mocks.docsDomainsRepository.findCanonicalAddress.mockResolvedValueOnce({
+      hostname: "doxa-demo--proxy.doxa.page",
+      publicUrl: "https://example.com/docs",
+    });
+
+    const response = await worker.fetch(
+      new Request(`http://localhost:8787/internal/docs-hosts/${hostname}`),
+      createEnv({ DOCS_BASE_DOMAIN: "doxa.page" }),
+      createExecutionContext(),
+    );
+
+    await expect(response.json()).resolves.toEqual({
+      site: createResolution({ hostname, domainKind, canonicalUrl: "https://example.com/docs" }),
+    });
+  });
+
+  test("a custom domain of a site without a subpath serves the site itself", async () => {
+    const resolution = createResolution({ hostname: "docs.example.com", domainKind: "custom_domain" });
+    mocks.docsDomainsRepository.resolveByHostname.mockResolvedValue(resolution);
+    mocks.docsDomainsRepository.findCanonicalAddress.mockResolvedValueOnce({
+      hostname: "docs.example.com",
+      publicUrl: null,
+    });
+
+    const response = await worker.fetch(
+      new Request("http://localhost:8787/internal/docs-hosts/docs.example.com"),
+      createEnv({ DOCS_BASE_DOMAIN: "doxa.page" }),
+      createExecutionContext(),
+    );
+
+    await expect(response.json()).resolves.toEqual({ site: resolution });
   });
 
   test("resolves an active pull-request preview before the production slug", async () => {

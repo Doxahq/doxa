@@ -48,7 +48,7 @@ describe("ProjectDomainsPage", () => {
       createElement(ProjectDomainsPage, { projectId: "project-1" }),
     )
 
-    expect(markup).toContain('aria-label="Custom domain hostname"')
+    expect(markup).toContain('aria-label="Custom domain address"')
     expect(markup).toContain('disabled=""')
     expect(markup).toContain("Custom domain limit reached")
   })
@@ -67,7 +67,7 @@ describe("ProjectDomainsPage", () => {
       createElement(ProjectDomainsPage, { projectId: "project-1" }),
     )
     const input = markup.match(
-      /<input[^>]+aria-label="Custom domain hostname"[^>]*>/,
+      /<input[^>]+aria-label="Custom domain address"[^>]*>/,
     )?.[0]
 
     expect(input).toBeDefined()
@@ -102,7 +102,7 @@ describe("ProjectDomainsPage roles", () => {
       createElement(ProjectDomainsPage, { projectId: "project-1" }),
     )
 
-    expect(markup).not.toContain('aria-label="Custom domain hostname"')
+    expect(markup).not.toContain('aria-label="Custom domain address"')
     expect(markup).not.toContain("Add domain")
     expect(markup).toContain("Only a project owner or admin can add, check or remove custom domains.")
   })
@@ -115,7 +115,7 @@ describe("ProjectDomainsPage roles", () => {
       createElement(ProjectDomainsPage, { projectId: "project-1" }),
     )
 
-    expect(markup).toContain('aria-label="Custom domain hostname"')
+    expect(markup).toContain('aria-label="Custom domain address"')
     expect(markup).toContain("Add domain")
   })
 })

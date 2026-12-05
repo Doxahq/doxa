@@ -4,7 +4,15 @@ import {
   type DocsDomainResolution,
   type DocsHostResolution,
 } from "@doxahq/contracts";
-import { limitDocsRequest, type DocsRequestLimitEnv } from "./request-limit";
+import {
+  DOCS_INTERNAL_SITE_URL_HEADER,
+  docsBasePathOf,
+} from "@doxahq/contracts/docs-public-url";
+import {
+  limitDocsRequest,
+  limitProxyHostRequest,
+  type DocsRequestLimitEnv,
+} from "./request-limit";
 import {
   parseDocsCspMode,
   withDocsContentSecurityPolicy,
@@ -12,6 +20,17 @@ import {
 } from "./content-security-policy";
 import { handleCspReport, isCspReportRequest } from "./csp-report";
 import { withPreviewBanner } from "./preview-banner";
+import {
+  createProxyHealthResponse,
+  createProxyNotFoundResponse,
+  createProxyUnavailableResponse,
+  isProxyHostRequest,
+  isSubpathResolution,
+  toInnerRequest,
+  withPublicLocation,
+  type ProxyHostEnv,
+} from "./proxy-host";
+import { serveProxyStaticFile } from "./proxy-static-files";
 import {
   parsePublicDocsRouteDataV1,
   type PublicDocsRouteDataV1,
@@ -51,7 +70,7 @@ import {
   lookupHost,
   readHostCache,
   setHostDiagnostics,
-  type HostLookupFacts,
+  type HostLookup,
 } from "./host-lookup";
 import { parseHostnameMapMode } from "./hostname-map";
 import { requireEnvValue } from "./env-values";
@@ -177,8 +196,11 @@ interface DispatcherEnv
     DocsRequestLimitEnv,
     DocsCspEnv,
     DocsChatRouteEnv,
+    ProxyHostEnv,
     WarmEnv {
   DEBUG?: string;
+  /** The client files. Only a proxy host needs them here: see `proxy-static-files.ts`. */
+  ASSETS?: Fetcher;
   DOCS_RESOLVER: DocsResolverBinding;
   DOCS_RUNTIME: DocsRuntimeRpc;
   SHARED_RENDERER: Fetcher;
@@ -416,11 +438,10 @@ export default {
     env: DispatcherEnv,
     ctx: ExecutionContext,
   ): Promise<Response> =>
-    runEdgeGateway(request, env, async (trusted) =>
-      withDocsContentSecurityPolicy(
-        await docsGateway.fetch(trusted, env, ctx),
-        parseDocsCspMode(env.DOXA_PROD_DOCS_CSP_MODE),
-      ),
+    runEdgeGateway(request, env, (trusted) =>
+      isProxyHostRequest(trusted, env)
+        ? handleProxyHostRequest(trusted, env, ctx)
+        : handleDocsHostRequest(trusted, env, ctx),
     ),
   // The regional warm job (M28): both warm queues and the 5-minute sweep.
   queue: (batch: MessageBatch, env: DispatcherEnv): Promise<void> =>
@@ -429,60 +450,135 @@ export default {
     handleWarmSchedule(env),
 } satisfies ExportedHandler<DispatcherEnv>;
 
-/** Routing of one request; `runEdgeGateway` has stripped its internal headers. */
+/** A request to a hostname whose DNS points here. */
+async function handleDocsHostRequest(
+  request: Request,
+  env: DispatcherEnv,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  // Old hashed client files that the static ASSETS binding no longer has.
+  const clientAsset = await serveOldClientAsset(request, env, ctx);
+  if (clientAsset) return clientAsset;
+
+  const limited = await limitDocsRequest(request, env);
+  if (limited) return limited;
+  if (isCspReportRequest(request)) return handleCspReport(request);
+
+  return withDocsContentSecurityPolicy(
+    await docsGateway.fetch(request, env, ctx),
+    parseDocsCspMode(env.DOXA_PROD_DOCS_CSP_MODE),
+  );
+}
+
+/**
+ * A request that a customer's server proxies from a subpath of its own site.
+ * `proxy-host.ts` translates it, so the gateway sees a normal docs request.
+ */
+async function handleProxyHostRequest(
+  request: Request,
+  env: DispatcherEnv,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  const health = createProxyHealthResponse(request);
+  if (health) return health;
+  const limited = await limitProxyHostRequest(request, env);
+  if (limited) return limited;
+
+  const { hostname } = new URL(request.url);
+  let hostLookup: HostLookup;
+  try {
+    hostLookup = await lookupRequestHost(hostname, env, ctx);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "docs_proxy_host_lookup_failed",
+        hostname,
+        error: describeError(error),
+      }),
+    );
+    return createProxyUnavailableResponse();
+  }
+  const { resolution } = hostLookup;
+  if (!isSubpathResolution(resolution)) return createProxyNotFoundResponse();
+  const innerRequest = toInnerRequest(request, resolution);
+  if (!innerRequest) return createProxyNotFoundResponse();
+
+  const file =
+    (await serveProxyStaticFile(innerRequest, env.ASSETS)) ??
+    (await serveOldClientAsset(innerRequest, env, ctx));
+  if (file) return file;
+  if (isCspReportRequest(innerRequest)) return handleCspReport(innerRequest);
+
+  return withDocsContentSecurityPolicy(
+    withPublicLocation(
+      await docsGateway.fetch(innerRequest, env, ctx, hostLookup),
+      innerRequest,
+      resolution,
+    ),
+    parseDocsCspMode(env.DOXA_PROD_DOCS_CSP_MODE),
+    { basePath: docsBasePathOf(resolution.publicUrl) },
+  );
+}
+
+function serveOldClientAsset(
+  request: Request,
+  env: DispatcherEnv,
+  ctx: ExecutionContext,
+): Promise<Response | null> {
+  return handleClientAssetFallback(request, {
+    mode: parseClientAssetFallbackMode(env.DOXA_PROD_CLIENT_ASSET_FALLBACK_MODE),
+    cache: () => getWorkerExports(ctx).DocsClientAssetCache,
+  });
+}
+
+function lookupRequestHost(
+  hostname: string,
+  env: DispatcherEnv,
+  ctx: ExecutionContext,
+): Promise<HostLookup> {
+  return lookupHost({
+    hostname,
+    mode: parseHostnameMapMode(env.DOXA_PROD_KV_HOSTNAME_MODE),
+    store: env.DOCS_HOSTNAME_MAP,
+    now: Date.now(),
+    readHostCache: () => readHostCache(ctx, hostname),
+  });
+}
+
+/** Routing of one request. `runEdgeGateway` has stripped its internal headers. */
 const docsGateway = {
   async fetch(
     request: Request,
     env: DispatcherEnv,
     ctx: ExecutionContext,
+    /** The lookup of the request's host, when the caller already made it. */
+    knownHost?: HostLookup,
   ): Promise<Response> {
-    // Old hashed client files that the static ASSETS binding no longer has.
-    const clientAsset = await handleClientAssetFallback(request, {
-      mode: parseClientAssetFallbackMode(
-        env.DOXA_PROD_CLIENT_ASSET_FALLBACK_MODE,
-      ),
-      cache: () => getWorkerExports(ctx).DocsClientAssetCache,
-    });
-    if (clientAsset) return clientAsset;
-
-    const limited = await limitDocsRequest(request, env);
-    if (limited) return limited;
-    if (isCspReportRequest(request)) return handleCspReport(request);
-
     const timing = createServerTiming(env.DEBUG);
     const mode = parseRendererMode(env.DOXA_PROD_DYNAMIC_RENDERER_MODE);
     const allowedSiteIds = parseSiteAllowlist(
       env.DOXA_PROD_DYNAMIC_RENDERER_SITE_IDS,
     );
     const rollouts = readDeliveryRollouts(env);
-    const hostnameMapMode = parseHostnameMapMode(
-      env.DOXA_PROD_KV_HOSTNAME_MODE,
-    );
 
     const cacheable = isCacheableDocsRequest(request);
     const prerenderable = isPrerenderableDocsRequest(request);
     const isRouteDataEndpoint =
       new URL(request.url).pathname === ROUTE_DATA_PATH;
-    let hostCacheStatus = "BYPASS";
+    let hostCacheStatus = knownHost?.facts.hostCacheStatus ?? "BYPASS";
     let htmlCacheStatus = "BYPASS";
     let usedHtmlCache = false;
     let prerenderFallback = false;
     let prerenderDiagnostics: PrerenderAttemptDiagnostics | null = null;
     let fallback: FallbackFacts | null = null;
-    let resolvedHost: DocsDomainResolution | null | undefined;
-    let hostLookup: HostLookupFacts | undefined;
+    let resolvedHost = knownHost?.resolution;
+    let hostLookup = knownHost?.facts;
     const resolveHost = (hostname: string) =>
       timing.measure(
         "doxa_resolve",
         async () => {
           if (resolvedHost !== undefined) return resolvedHost;
-          const lookup = await lookupHost({
-            hostname,
-            mode: hostnameMapMode,
-            store: env.DOCS_HOSTNAME_MAP,
-            now: Date.now(),
-            readHostCache: () => readHostCache(ctx, hostname),
-          });
+          const lookup = await lookupRequestHost(hostname, env, ctx);
           hostLookup = lookup.facts;
           hostCacheStatus = lookup.facts.hostCacheStatus;
           resolvedHost = lookup.resolution;
@@ -654,9 +750,12 @@ const docsGateway = {
             "doxa_render",
             async () =>
               env.SHARED_RENDERER.fetch(
-                withInternalRenderId(
-                  sharedRequest,
-                  await findDeliveryRenderId(sharedRequest, resolvedHost),
+                withInternalSiteUrl(
+                  withInternalRenderId(
+                    sharedRequest,
+                    await findDeliveryRenderId(sharedRequest, resolvedHost),
+                  ),
+                  resolvedHost,
                 ),
               ),
             "SHARED",
@@ -804,6 +903,20 @@ function withInternalRenderId(request: Request, renderId?: string): Request {
   const headers = new Headers(request.headers);
   headers.delete(INTERNAL_RENDER_ID_HEADER);
   if (renderId) headers.set(INTERNAL_RENDER_ID_HEADER, renderId);
+  return new Request(request, { headers });
+}
+
+/**
+ * The shared renderer finds its content by hostname and gets no resolution,
+ * so a site on a subpath names its public URL in a header.
+ */
+function withInternalSiteUrl(
+  request: Request,
+  resolution: DocsDomainResolution | null | undefined,
+): Request {
+  if (!resolution?.publicUrl) return request;
+  const headers = new Headers(request.headers);
+  headers.set(DOCS_INTERNAL_SITE_URL_HEADER, resolution.publicUrl);
   return new Request(request, { headers });
 }
 

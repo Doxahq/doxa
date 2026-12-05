@@ -1,11 +1,13 @@
 import type { FormEventHandler } from "react"
-import type {
-  DocsDomainDto,
-  GenerationJobDto,
-  GitHubRepositoryDto,
-  JobEventDto,
-  ProjectDto,
+import {
+  isCustomerDocsDomainKind,
+  type DocsDomainDto,
+  type GenerationJobDto,
+  type GitHubRepositoryDto,
+  type JobEventDto,
+  type ProjectDto,
 } from "@doxahq/contracts"
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 import {
   ArrowUpRight,
   AlertCircle,
@@ -438,16 +440,16 @@ function DocsDomainRow({
   onRefresh: () => void
   onDelete: () => Promise<string | null>
 }) {
-  const canDelete = domain.kind === "custom_domain"
-  const canRefresh = domain.kind === "custom_domain" && domain.status !== "disabled"
+  const canDelete = isCustomerDocsDomainKind(domain.kind)
+  const canRefresh = canDelete && domain.status !== "disabled"
 
   return (
     <div className="rounded-md border border-white/10 bg-black/30 px-3 py-3">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <p className="min-w-0 break-all font-mono text-sm text-white">{domain.hostname}</p>
-            <DomainPill label={domain.kind === "custom_domain" ? "custom" : "doxa"} />
+            <p className="min-w-0 break-all font-mono text-sm text-white">{docsDomainAddress(domain)}</p>
+            <DomainPill label={canDelete ? "custom" : "doxa"} />
             {domain.provider ? <DomainPill label={domain.provider} /> : null}
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -486,7 +488,8 @@ function DocsDomainRow({
             Refresh
           </Button>
           <DocsDomainDeleteDialog
-            hostname={domain.hostname}
+            address={docsDomainAddress(domain)}
+            kind={domain.kind}
             disabled={!canDelete || isRefreshing || isDeleting}
             isDeleting={isDeleting}
             onDelete={onDelete}

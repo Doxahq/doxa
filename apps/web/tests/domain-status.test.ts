@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { DocsDomainDto } from "@doxahq/contracts"
 
-import { getDocsDomainStatus } from "~/lib/dashboard/domain-status"
+import { findLiveDomain, getDocsDomainStatus } from "~/lib/dashboard/domain-status"
 
 describe("getDocsDomainStatus", () => {
   test("does not call a domain ready until delivery works", () => {
@@ -53,12 +53,38 @@ describe("getDocsDomainStatus", () => {
   })
 })
 
+describe("the status of a subpath", () => {
+  const subpath = (overrides: Partial<DocsDomainDto>) =>
+    createDomain({ kind: "subpath", publicUrl: "https://example.com/docs", ...overrides })
+
+  test.each([
+    ["Setting up", { verificationStatus: "pending", routingStatus: "pending" }],
+    // The customer did not add the rule yet: that is not a failure.
+    ["Setting up", { verificationStatus: "pending", routingStatus: "failed" }],
+    ["Ready", { verificationStatus: "verified", routingStatus: "healthy" }],
+    ["Needs attention", { verificationStatus: "verified", routingStatus: "failed" }],
+  ] as const)("is %s for %j, from the proxy rule alone", (label, state) => {
+    const status = getDocsDomainStatus(subpath(state))
+    expect(status.overall.label).toBe(label)
+    expect(status.stages.map((stage) => stage.label)).toEqual(["Proxy rule"])
+  })
+
+  test("a working subpath is the live address, because the others redirect to it", () => {
+    const ready = { verificationStatus: "verified", routingStatus: "healthy" } as const
+    const custom = createDomain({ ...ready, status: "active", providerStatus: "active", providerSslStatus: "active" })
+
+    expect(findLiveDomain([custom, subpath(ready)])?.kind).toBe("subpath")
+    expect(findLiveDomain([custom, subpath({ ...ready, routingStatus: "failed" })])?.kind).toBe("custom_domain")
+  })
+})
+
 function createDomain(overrides: Partial<DocsDomainDto> = {}): DocsDomainDto {
   return {
     id: "domain-1",
     projectId: "project-1",
     siteId: "site-1",
     hostname: "docs.example.com",
+    publicUrl: null,
     kind: "custom_domain",
     status: "active",
     verificationStatus: "pending",

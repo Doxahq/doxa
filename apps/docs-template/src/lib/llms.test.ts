@@ -381,6 +381,22 @@ describe("llms size limits (M46: one isolate, many sites)", () => {
 });
 
 describe("createLlmsResponse", () => {
+  test("names the public URLs of a site on a subpath", async () => {
+    const response = await createLlmsResponse(
+      new Request("https://example.com/docs/llms.txt"),
+      { basePath: "/docs", runtimeSource: createSource(ACME) },
+      formatLlmsIndex
+    );
+    const urls = [...(await response.text()).matchAll(/\]\((.*?)\)/g)].map(
+      ([, url]) => url
+    );
+
+    expect(urls.length).toBeGreaterThan(0);
+    expect(
+      urls.every((url) => /^https:\/\/example\.com\/docs(\/|$)/.test(url ?? ""))
+    ).toBe(true);
+  });
+
   test("serves the requesting site's own pages", async () => {
     const response = await createLlmsResponse(
       new Request(`${ORIGIN}/llms.txt`),

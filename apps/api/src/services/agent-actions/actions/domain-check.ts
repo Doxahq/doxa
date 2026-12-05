@@ -27,7 +27,7 @@ export const domainCheckAction = defineProjectAction({
   reviewInputs: (payload) => ({ domainId: payload.domainId }),
   describe: () => ({
     headline: "Check the verification of a custom domain",
-    effects: ["Doxa asks Cloudflare for the DNS and certificate state again."],
+    effects: ["Doxa checks the DNS and certificate state, or the proxy rule of a subpath, again."],
   }),
   capture: async () => ({}),
   async checkFresh({ target, services }, payload) {

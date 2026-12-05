@@ -682,7 +682,12 @@ export interface PrerenderIdentityInput {
   sourceManifestPath: string;
   rendererReleaseId: string;
   trustedRequestOrigin: string;
-  effectivePublicOutputConfiguration?: JsonObject;
+  /**
+   * The public URL of a site on a subpath. Every link in the output carries
+   * its base path, so another public URL is another render. Absent for a site
+   * that is served on the trusted request origin itself.
+   */
+  publicUrl?: string | undefined;
 }
 
 export type JsonValue =
@@ -783,8 +788,9 @@ export async function createPrerenderIdentity(
   const renderContextId = await createRenderContextId({
     schemaVersion: DOCS_PRERENDER_SCHEMA_VERSION,
     trustedRequestOrigin: input.trustedRequestOrigin,
-    effectivePublicOutputConfiguration:
-      input.effectivePublicOutputConfiguration ?? {},
+    effectivePublicOutputConfiguration: input.publicUrl
+      ? { publicUrl: input.publicUrl }
+      : {},
   });
   const renderId = await createRenderId({
     schemaVersion: DOCS_PRERENDER_SCHEMA_VERSION,

@@ -1,7 +1,8 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or } from "drizzle-orm";
 import { PlanLimitError } from "@doxahq/billing";
 import { createDb, schema } from "@doxahq/db";
 import { readDocsSearchTarget } from "../services/docs-search/site-provider";
+import { createDocsProxyHostname } from "@doxahq/contracts/docs-public-url";
 import type {
   DocsDomainDto,
   DocsDomainProvider,
@@ -13,14 +14,19 @@ import type {
 import type { Env } from "../env";
 import { resolveDocsAccessPolicy } from "../services/docs-access";
 import type { DocsDomainRoutingState } from "../services/docs-domain-routing";
+import { parseDocsAddress } from "../utils/docs-address";
 import { normalizeDocsHostname } from "../utils/hostname";
 import {
   withDocsCacheInvalidation,
   withDocsPublicationEffects,
 } from "./docs-cache-mutation";
+import type { DocsMutationTransaction } from "./docs-cache-invalidations";
 import {
-  canonicalCustomDomainCondition,
-  isCanonicalCustomDomain,
+  canonicalDomainCondition,
+  canonicalDomainOrder,
+  isCanonicalDomain,
+  isCustomerDomainRow,
+  isRoutableDomainRow,
 } from "./docs-canonical-domain";
 
 export const RETIRED_DOCS_BASE_DOMAINS = ["docs.doxa.so"] as const;
@@ -36,7 +42,9 @@ export type CreateCustomDocsDomainErrorCode =
   | "invalid_hostname"
   | "reserved_hostname"
   | "project_not_found"
-  | "hostname_taken";
+  | "hostname_taken"
+  | "subpath_taken"
+  | "subpath_unavailable";
 
 export class CreateCustomDocsDomainError extends Error {
   constructor(readonly code: CreateCustomDocsDomainErrorCode) {
@@ -61,6 +69,14 @@ export interface DocsDomainProvisioningState {
   } | null;
   sslValidationRecords: DocsDomainSslValidationRecord[];
   verificationError: string | null;
+}
+
+type DocsDomainRow = typeof schema.docsDomains.$inferSelect;
+
+/** A hostname, and the public URL when it is the proxy host of a subpath. */
+export interface PreferredDocsAddress {
+  hostname: string;
+  publicUrl: string | null;
 }
 
 export class DocsDomainsRepository {
@@ -113,98 +129,129 @@ export class DocsDomainsRepository {
       officialDocsProjectId: input.officialDocsProjectId,
     });
 
-    const site = await this.getOwnedSite({
-      userId: input.userId,
-      projectId: input.projectId,
-    });
-    if (!site) {
-      throw new CreateCustomDocsDomainError("project_not_found");
-    }
+    const site = await this.requireOwnedSite(input);
 
+    return this.insertCustomerDomain(site, input.customDomainLimit, {
+      hostname: normalizedHostname,
+      kind: "custom_domain",
+      status: "disabled",
+      takenError: "hostname_taken",
+    });
+  }
+
+  /**
+   * Adds the site's subpath. Its row holds the site's proxy host, so the unique
+   * hostname allows one subpath for each site. It is active at once, but the
+   * resolver answers for it only after its first route check passes.
+   */
+  async createSubpath(input: {
+    userId: string;
+    projectId: string;
+    hostname: string;
+    basePath: string;
+    docsBaseDomain?: string;
+    customDomainLimit: number;
+  }): Promise<DocsDomainDto> {
+    const publicHostname = validateCustomDocsHostname({
+      hostname: input.hostname,
+      docsBaseDomain: input.docsBaseDomain,
+    });
+    if (!input.docsBaseDomain) {
+      throw new CreateCustomDocsDomainError("subpath_unavailable");
+    }
+    const site = await this.requireOwnedSite(input);
+
+    return this.insertCustomerDomain(site, input.customDomainLimit, {
+      hostname: createDocsProxyHostname(
+        { id: site.siteId, slug: site.siteSlug },
+        input.docsBaseDomain,
+      ),
+      publicUrl: `https://${publicHostname}${input.basePath}`,
+      kind: "subpath",
+      status: "active",
+      takenError: "subpath_taken",
+    });
+  }
+
+  private async insertCustomerDomain(
+    site: { projectId: string; siteId: string },
+    limit: number,
+    domain: {
+      hostname: string;
+      publicUrl?: string;
+      kind: "custom_domain" | "subpath";
+      status: DocsDomainStatus;
+      takenError: CreateCustomDocsDomainErrorCode;
+    },
+  ): Promise<DocsDomainDto> {
+    const { takenError, ...values } = domain;
     return withDocsCacheInvalidation(
       this.db,
       this.env,
       async (transaction, enqueue) => {
-        const [lockedProject] = await transaction
-          .select({ id: schema.projects.id })
-          .from(schema.projects)
-          .where(eq(schema.projects.id, site.projectId))
-          .for("update")
-          .limit(1);
-        if (!lockedProject) {
-          throw new CreateCustomDocsDomainError("project_not_found");
-        }
-
-        const [customDomainCount] = await transaction
-          .select({ value: count() })
-          .from(schema.docsDomains)
-          .where(
-            and(
-              eq(schema.docsDomains.projectId, site.projectId),
-              eq(schema.docsDomains.kind, "custom_domain"),
-            ),
-          );
-        if (customDomainCount.value >= input.customDomainLimit) {
-          throw new PlanLimitError({
-            key: "site.custom_domains",
-            limit: input.customDomainLimit,
-            used: customDomainCount.value,
-          });
-        }
+        await assertCustomerDomainFits(transaction, site.projectId, limit);
 
         const [existingHostname] = await transaction
           .select({ id: schema.docsDomains.id })
           .from(schema.docsDomains)
-          .where(eq(schema.docsDomains.hostname, normalizedHostname))
+          .where(eq(schema.docsDomains.hostname, values.hostname))
           .limit(1);
         if (existingHostname) {
-          throw new CreateCustomDocsDomainError("hostname_taken");
+          throw new CreateCustomDocsDomainError(takenError);
         }
 
-        const [domain] = await transaction
+        const [row] = await transaction
           .insert(schema.docsDomains)
           .values({
             projectId: site.projectId,
             siteId: site.siteId,
-            hostname: normalizedHostname,
-            kind: "custom_domain",
-            status: "disabled",
             verificationStatus: "pending",
+            ...values,
           })
           .returning();
 
-        await enqueue({ siteId: site.siteId, hostname: normalizedHostname });
-        return toDocsDomainDto(domain);
+        await enqueue({ siteId: site.siteId, hostname: values.hostname });
+        return toDocsDomainDto(row);
       },
     );
   }
 
-  async listPreferredCustomHostnames(projectIds: string[]): Promise<Map<string, string>> {
+  /**
+   * The customer address that each project shows as its docs URL: a working
+   * subpath first, then the oldest verified custom domain.
+   */
+  async listPreferredAddresses(
+    projectIds: string[],
+  ): Promise<Map<string, PreferredDocsAddress>> {
     if (projectIds.length === 0) return new Map();
 
     const rows = await this.db
       .select({
         projectId: schema.docsDomains.projectId,
         hostname: schema.docsDomains.hostname,
+        publicUrl: schema.docsDomains.publicUrl,
       })
       .from(schema.docsDomains)
       .where(
         and(
           inArray(schema.docsDomains.projectId, projectIds),
-          eq(schema.docsDomains.kind, "custom_domain"),
-          eq(schema.docsDomains.status, "active"),
-          eq(schema.docsDomains.verificationStatus, "verified"),
+          isRoutableDomainRow(),
+          or(
+            eq(schema.docsDomains.kind, "custom_domain"),
+            and(
+              eq(schema.docsDomains.kind, "subpath"),
+              eq(schema.docsDomains.routingStatus, "healthy"),
+            ),
+          ),
         ),
       )
-      .orderBy(asc(schema.docsDomains.createdAt), asc(schema.docsDomains.id));
+      .orderBy(...canonicalDomainOrder());
 
-    const hostnames = new Map<string, string>();
-    for (const row of rows) {
-      if (!hostnames.has(row.projectId)) {
-        hostnames.set(row.projectId, row.hostname);
-      }
+    const addresses = new Map<string, PreferredDocsAddress>();
+    for (const { projectId, ...address } of rows) {
+      if (!addresses.has(projectId)) addresses.set(projectId, address);
     }
-    return hostnames;
+    return addresses;
   }
 
   async getForProject(input: {
@@ -229,7 +276,7 @@ export class DocsDomainsRepository {
     return domain ? toDocsDomainDto(domain) : null;
   }
 
-  async applyProvisioning(input: {
+  applyProvisioning(input: {
     userId: string;
     projectId: string;
     domainId: string;
@@ -237,6 +284,58 @@ export class DocsDomainsRepository {
     provisioning: DocsDomainProvisioningState;
     routing: DocsDomainRoutingState;
   }): Promise<DocsDomainDto | null> {
+    const { provisioning } = input;
+    return this.applyDomainState(input, () => ({
+      status: input.status,
+      verificationStatus: provisioning.verificationStatus,
+      provider: provisioning.provider,
+      providerHostnameId: provisioning.providerHostnameId,
+      providerStatus: provisioning.providerStatus,
+      providerSslStatus: provisioning.providerSslStatus,
+      ownershipVerificationType:
+        provisioning.ownershipVerification?.type ?? null,
+      ownershipVerificationName:
+        provisioning.ownershipVerification?.name ?? null,
+      ownershipVerificationValue:
+        provisioning.ownershipVerification?.value ?? null,
+      ownershipVerificationHttpUrl:
+        provisioning.ownershipVerificationHttp?.url ?? null,
+      ownershipVerificationHttpBody:
+        provisioning.ownershipVerificationHttp?.body ?? null,
+      sslValidationRecords: provisioning.sslValidationRecords,
+      verificationError: provisioning.verificationError,
+    }));
+  }
+
+  /**
+   * Stores the route check of a subpath. The check is also the proof of
+   * ownership: only the owner of `example.com` can make `/docs` reach this
+   * site. One pass verifies the subpath. A later failure keeps it verified, so
+   * a short outage never takes pages away from readers who still arrive.
+   */
+  applySubpathCheck(input: {
+    userId: string;
+    projectId: string;
+    domainId: string;
+    routing: DocsDomainRoutingState;
+  }): Promise<DocsDomainDto | null> {
+    return this.applyDomainState(input, (previous) => ({
+      verificationStatus:
+        input.routing.status === "healthy"
+          ? "verified"
+          : previous.verificationStatus,
+    }));
+  }
+
+  private async applyDomainState(
+    input: {
+      userId: string;
+      projectId: string;
+      domainId: string;
+      routing: DocsDomainRoutingState;
+    },
+    toValues: (previous: DocsDomainRow) => Partial<DocsDomainRow>,
+  ): Promise<DocsDomainDto | null> {
     const site = await this.getOwnedSite(input);
     if (!site) return null;
 
@@ -260,24 +359,7 @@ export class DocsDomainsRepository {
         const [domain] = await tx
           .update(schema.docsDomains)
           .set({
-            status: input.status,
-            verificationStatus: input.provisioning.verificationStatus,
-            provider: input.provisioning.provider,
-            providerHostnameId: input.provisioning.providerHostnameId,
-            providerStatus: input.provisioning.providerStatus,
-            providerSslStatus: input.provisioning.providerSslStatus,
-            ownershipVerificationType:
-              input.provisioning.ownershipVerification?.type ?? null,
-            ownershipVerificationName:
-              input.provisioning.ownershipVerification?.name ?? null,
-            ownershipVerificationValue:
-              input.provisioning.ownershipVerification?.value ?? null,
-            ownershipVerificationHttpUrl:
-              input.provisioning.ownershipVerificationHttp?.url ?? null,
-            ownershipVerificationHttpBody:
-              input.provisioning.ownershipVerificationHttp?.body ?? null,
-            sslValidationRecords: input.provisioning.sslValidationRecords,
-            verificationError: input.provisioning.verificationError,
+            ...toValues(previous),
             routingStatus: input.routing.status,
             routingHttpStatus: input.routing.httpStatus,
             routingError: input.routing.error,
@@ -293,12 +375,12 @@ export class DocsDomainsRepository {
           )
           .returning();
 
-        // A task resyncs every hostname of the site, so the `doxa.page`
-        // hostname starts or stops redirecting to this domain too.
+        // A task resyncs every hostname of the site, so the other addresses
+        // start or stop redirecting to this domain too.
         if (
           domain &&
           (isRoutableDomain(previous) !== isRoutableDomain(domain) ||
-            isCanonicalCustomDomain(previous) !== isCanonicalCustomDomain(domain))
+            isCanonicalDomain(previous) !== isCanonicalDomain(domain))
         ) {
           await enqueue({ siteId: domain.siteId, hostname: domain.hostname });
           if (isRoutableDomain(domain) && site.publishedVersionId) {
@@ -348,18 +430,22 @@ export class DocsDomainsRepository {
   }
 
   /**
-   * The custom domain that the site's `doxa.page` hostname redirects to: the
-   * oldest one that `canonicalCustomDomainCondition` accepts. Null while the site has
-   * none, so the `doxa.page` hostname serves the site itself.
+   * The one public address of the site, see `docs-canonical-domain.ts`. Null
+   * while no customer domain works, so the `doxa.page` hostname serves the site.
    */
-  async findCanonicalHostname(siteId: string): Promise<string | null> {
+  async findCanonicalAddress(
+    siteId: string,
+  ): Promise<PreferredDocsAddress | null> {
     const [row] = await this.db
-      .select({ hostname: schema.docsDomains.hostname })
+      .select({
+        hostname: schema.docsDomains.hostname,
+        publicUrl: schema.docsDomains.publicUrl,
+      })
       .from(schema.docsDomains)
-      .where(canonicalCustomDomainCondition(siteId))
-      .orderBy(asc(schema.docsDomains.createdAt), asc(schema.docsDomains.id))
+      .where(canonicalDomainCondition(siteId))
+      .orderBy(...canonicalDomainOrder())
       .limit(1);
-    return row?.hostname ?? null;
+    return row ?? null;
   }
 
   async resolveByHostname(
@@ -378,6 +464,7 @@ export class DocsDomainsRepository {
         manifestPath: schema.docsVersions.manifestPath,
         hostname: schema.docsDomains.hostname,
         domainKind: schema.docsDomains.kind,
+        publicUrl: schema.docsDomains.publicUrl,
         searchProvider: schema.docsSites.searchProvider,
         searchIndexKey: schema.docsSites.searchIndexKey,
       })
@@ -393,8 +480,7 @@ export class DocsDomainsRepository {
       .where(
         and(
           eq(schema.docsDomains.hostname, normalizedHostname),
-          eq(schema.docsDomains.status, "active"),
-          eq(schema.docsDomains.verificationStatus, "verified"),
+          isRoutableDomainRow(),
         ),
       )
       .limit(1);
@@ -415,7 +501,14 @@ export class DocsDomainsRepository {
       ...readDocsSearchTarget(row),
       hostname: row.hostname,
       domainKind: row.domainKind,
+      ...(row.publicUrl ? { publicUrl: row.publicUrl } : {}),
     };
+  }
+
+  private async requireOwnedSite(input: { userId: string; projectId: string }) {
+    const site = await this.getOwnedSite(input);
+    if (!site) throw new CreateCustomDocsDomainError("project_not_found");
+    return site;
   }
 
   private async getOwnedSite(input: { userId: string; projectId: string }) {
@@ -423,6 +516,7 @@ export class DocsDomainsRepository {
       .select({
         projectId: schema.projects.id,
         siteId: schema.docsSites.id,
+        siteSlug: schema.docsSites.slug,
         publishedVersionId: schema.docsSites.publishedVersionId,
       })
       .from(schema.projects)
@@ -449,16 +543,47 @@ function isRoutableDomain(domain: {
   return domain.status === "active" && domain.verificationStatus === "verified";
 }
 
+/**
+ * Refuses a domain over the plan limit. The project row stays locked until the
+ * transaction ends, so two adds at the same moment cannot both pass.
+ */
+async function assertCustomerDomainFits(
+  transaction: DocsMutationTransaction,
+  projectId: string,
+  limit: number,
+): Promise<void> {
+  const [lockedProject] = await transaction
+    .select({ id: schema.projects.id })
+    .from(schema.projects)
+    .where(eq(schema.projects.id, projectId))
+    .for("update")
+    .limit(1);
+  if (!lockedProject) {
+    throw new CreateCustomDocsDomainError("project_not_found");
+  }
 
+  const [domains] = await transaction
+    .select({ value: count() })
+    .from(schema.docsDomains)
+    .where(
+      and(eq(schema.docsDomains.projectId, projectId), isCustomerDomainRow()),
+    );
+  if (domains.value >= limit) {
+    throw new PlanLimitError({
+      key: "site.custom_domains",
+      limit,
+      used: domains.value,
+    });
+  }
+}
 
-function toDocsDomainDto(
-  domain: typeof schema.docsDomains.$inferSelect,
-): DocsDomainDto {
+function toDocsDomainDto(domain: DocsDomainRow): DocsDomainDto {
   return {
     id: domain.id,
     projectId: domain.projectId,
     siteId: domain.siteId,
     hostname: domain.hostname,
+    publicUrl: domain.publicUrl,
     kind: domain.kind,
     status: domain.status,
     verificationStatus: domain.verificationStatus,
@@ -518,10 +643,15 @@ export function validateCustomDocsHostname(input: {
   projectId?: string;
   officialDocsProjectId?: string;
 }): string {
-  const normalizedHostname = normalizeDocsHostname(input.hostname);
-  if (!normalizedHostname || !isPublicCustomHostname(normalizedHostname)) {
+  const address = parseDocsAddress(input.hostname);
+  if (
+    !address ||
+    address.basePath !== null ||
+    !isPublicCustomHostname(address.hostname)
+  ) {
     throw new CreateCustomDocsDomainError("invalid_hostname");
   }
+  const normalizedHostname = address.hostname;
   if (isOfficialDocsConnect(normalizedHostname, input)) {
     return normalizedHostname;
   }
@@ -563,12 +693,16 @@ function getCreateCustomDocsDomainMessage(
 ): string {
   switch (code) {
     case "invalid_hostname":
-      return "Enter a valid public hostname.";
+      return "Enter a valid address, such as docs.example.com or example.com/docs.";
     case "reserved_hostname":
       return "This hostname is reserved for Doxa-managed docs domains.";
     case "project_not_found":
       return "Project not found.";
     case "hostname_taken":
       return "This hostname is already connected to another docs project.";
+    case "subpath_taken":
+      return "This site already has a subpath. Delete it before you add another one.";
+    case "subpath_unavailable":
+      return "Docs on a subpath are not configured for this environment.";
   }
 }

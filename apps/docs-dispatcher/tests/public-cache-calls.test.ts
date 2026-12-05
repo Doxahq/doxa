@@ -18,6 +18,8 @@ vi.mock("cloudflare:workers", () => ({
 
 import worker from "../src/index";
 import {
+  createHtmlCacheCall,
+  createSavedOutputCall,
   selectPublicCacheCalls,
   type PublicCacheCall,
 } from "../src/public-cache-calls";
@@ -64,6 +66,29 @@ function describeRecord(record: CacheCallRecord) {
     headers: record.headers,
   };
 }
+
+/** Followed inside the Worker, a saved redirect calls itself until it fails. */
+test("the visitor gets the redirects of a page, live and saved", async () => {
+  const live = createHtmlCacheCall({
+    url: `${ORIGIN}/api`,
+    method: "GET",
+    resolution,
+    rendererBuildId: "build-1",
+    deliveryRenderId: null,
+    lifetime: "versioned",
+  });
+  const saved = createSavedOutputCall({
+    origin: ORIGIN,
+    pathname: "/api",
+    resolution,
+    identity: {} as never,
+    featureMode: "all",
+    representation: "html",
+  });
+
+  expect(live.request.redirect).toBe("manual");
+  expect(saved.request.redirect).toBe("manual");
+});
 
 async function builderCalls(
   world: SimulatedWorld,

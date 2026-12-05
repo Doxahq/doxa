@@ -53,7 +53,9 @@ export default defineConfig(({ mode }) => {
   });
 
   return {
-    base: "/",
+    // Relative: one build serves sites at the domain root and on a subpath, so
+    // a lazy chunk must load next to the file that imports it.
+    base: "",
     resolve: {
       alias: workspaceSourceAliases,
     },

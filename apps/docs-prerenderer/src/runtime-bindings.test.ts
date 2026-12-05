@@ -47,4 +47,24 @@ describe("createRendererAdapter", () => {
       expect.objectContaining({ resolution: expected }),
     );
   });
+
+  it("renders a site on a subpath with the public URL of its task", async () => {
+    const service = {
+      getPlan: vi.fn(async () => []),
+      prepare: vi.fn(async () => ({})),
+      render: vi.fn(async () => new Response("ok")),
+    } satisfies PrerenderRendererService;
+    const subpath = { ...resolution, siteUrl: "https://example.com/docs" };
+
+    await createRendererAdapter(
+      service,
+      subpath,
+      "https://demo--proxy.doxa.page",
+    ).prepare("/guide");
+
+    expect(service.prepare).toHaveBeenCalledWith({
+      resolution: subpath,
+      pathname: "/guide",
+    });
+  });
 });

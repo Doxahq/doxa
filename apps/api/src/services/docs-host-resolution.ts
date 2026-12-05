@@ -1,6 +1,9 @@
 import type { DocsDomainResolution } from "@doxahq/contracts";
 import { DocsRepository, type DocsRepositoryEnv } from "../repositories/docs";
-import { DocsDomainsRepository } from "../repositories/docs-domains";
+import {
+  DocsDomainsRepository,
+  type PreferredDocsAddress,
+} from "../repositories/docs-domains";
 import { PreviewChannelsRepository } from "../repositories/preview-channels";
 import { withHostingTier } from "./billing/hosting-tier";
 import {
@@ -29,11 +32,17 @@ export async function resolveDocsHost(
       : null;
   }
 
-  const explicitDomain = await new DocsDomainsRepository(env).resolveByHostname(
-    hostname,
-  );
+  const domains = new DocsDomainsRepository(env);
+  const explicitDomain = await domains.resolveByHostname(hostname);
   if (explicitDomain) {
-    return withHostingTier(env, { ...explicitDomain, renderTarget: "production" });
+    return withHostingTier(env, {
+      ...explicitDomain,
+      renderTarget: "production",
+      // A subpath wins over a custom domain; nothing wins over the subpath.
+      ...(explicitDomain.domainKind === "custom_domain"
+        ? canonicalUrlField(await domains.findCanonicalAddress(explicitDomain.siteId))
+        : {}),
+    });
   }
 
   const preview = await new PreviewChannelsRepository(env).resolveByHostname(
@@ -52,16 +61,24 @@ export async function resolveDocsHost(
   );
   if (!site) return null;
 
-  // A site with a working custom domain has one public address: its
+  // A site with a working customer domain has one public address: its
   // `doxa.page` hostname only redirects there.
-  const canonicalHostname = await new DocsDomainsRepository(
-    env,
-  ).findCanonicalHostname(site.siteId);
+  const canonical = await domains.findCanonicalAddress(site.siteId);
   return withHostingTier(env, {
     ...site,
     hostname: generatedSubdomain.hostname,
     domainKind: "doxa_subdomain",
     renderTarget: "production",
-    ...(canonicalHostname ? { canonicalHostname } : {}),
+    ...(canonical?.publicUrl
+      ? canonicalUrlField(canonical)
+      : canonical
+        ? { canonicalHostname: canonical.hostname }
+        : {}),
   });
+}
+
+function canonicalUrlField(
+  canonical: PreferredDocsAddress | null,
+): Pick<DocsDomainResolution, "canonicalUrl"> {
+  return canonical?.publicUrl ? { canonicalUrl: canonical.publicUrl } : {};
 }

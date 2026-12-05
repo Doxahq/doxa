@@ -28,6 +28,7 @@ import {
   type Size,
   type ZoomView,
 } from "@/src/lib/image-zoom";
+import { withBasePath } from "@/src/lib/base-path";
 import { cn } from "@/src/lib/utils";
 
 const OPEN_MS = 300;
@@ -45,7 +46,13 @@ const CLICK_SLOP = 5;
  * zoomed image. Escape, the close button, or a click anywhere off the image
  * closes it. An image inside a link keeps the link instead.
  */
-export function ZoomableImage({ className, onClick, ...props }: ComponentProps<"img">) {
+export function ZoomableImage({
+  className,
+  onClick,
+  src,
+  ...rest
+}: ComponentProps<"img">) {
+  const props = { ...rest, src: src && withBasePath(src) };
   const imageRef = useRef<HTMLImageElement>(null);
   const [inLink, setInLink] = useState(false);
   const [open, setOpen] = useState(false);

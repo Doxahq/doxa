@@ -8,6 +8,7 @@ import {
   type ProseElementMap,
 } from "@doxahq/docs-prose";
 
+import { withBasePath } from "@/src/lib/base-path";
 import Pre from "@/src/components/ui/pre";
 import { ExternalLinkIcon, resolveDocsIcon } from "@/src/components/docs-icon";
 import {
@@ -32,6 +33,7 @@ import { ZoomableImage } from "@/src/components/markdown/zoomable-image";
  */
 export const components = createProseComponents({
   link: RoutedLink,
+  resolveImageUrl: withBasePath,
   resolveIcon: resolveDocsIcon,
   externalIcon: ExternalLinkIcon,
   overrides: {

@@ -1,13 +1,30 @@
 import { z } from "zod";
 import { docsDomainSchema } from "@doxahq/contracts";
+import { MAX_DOCS_ADDRESS_LENGTH } from "@doxahq/contracts/docs-public-url";
+import { parseDocsAddress } from "../../../utils/docs-address";
 import { ALL_APPROVAL_MODES, DEFAULT_TTL_HOURS } from "../action-definition";
 import { FRESH } from "../freshness";
 import { defineProjectAction } from "../registered-action";
 import { emptySchema } from "./shared";
 
 const payloadSchema = z
-  .object({ hostname: z.string().trim().toLowerCase().min(1).max(253) })
+  .object({
+    hostname: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_DOCS_ADDRESS_LENGTH)
+      .transform(normalizeAddress),
+  })
   .strict();
+
+/** One form for one address, for the approval request. The case of a path matters, so it stays. */
+function normalizeAddress(input: string): string {
+  const address = parseDocsAddress(input);
+  return address
+    ? `${address.hostname}${address.basePath ?? ""}`
+    : input.toLowerCase();
+}
 
 export const domainAddAction = defineProjectAction({
   kind: "domain.add",
@@ -26,7 +43,9 @@ export const domainAddAction = defineProjectAction({
     headline: `Add the custom domain ${payload.hostname}`,
     effects: [
       `The site gets the custom domain ${payload.hostname}.`,
-      "You must add the DNS records that Doxa shows before the domain works.",
+      parseDocsAddress(payload.hostname)?.basePath
+        ? "You must add the proxy rule that Doxa shows before the address works."
+        : "You must add the DNS records that Doxa shows before the domain works.",
     ],
   }),
   capture: async () => ({}),

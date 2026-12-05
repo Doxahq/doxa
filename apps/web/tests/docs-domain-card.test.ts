@@ -26,6 +26,32 @@ describe("DocsDomainCard", () => {
     expect(markup).toContain("Delete")
   })
 
+  test("shows a subpath by its public address, with the proxy rule and no DNS setup", () => {
+    const markup = renderCard({
+      domain: createDomain({
+        kind: "subpath",
+        hostname: "acme--proxy.doxa.page",
+        publicUrl: "https://example.com/docs",
+        verificationStatus: "pending",
+        routingStatus: "pending",
+        routingHttpStatus: null,
+        routingError: null,
+        routingCheckedAt: null,
+        dnsRecord: null,
+      }),
+      isChecking: false,
+      isDeleting: false,
+      onCheck: vi.fn(),
+      onDelete: vi.fn(async () => null),
+    })
+
+    expect(markup).toContain('href="https://example.com/docs"')
+    expect(markup).toContain("Proxy setup")
+    expect(markup).toContain("https://acme--proxy.doxa.page/docs/:path*")
+    expect(markup).not.toContain("DNS setup")
+    expect(markup).not.toContain("TLS")
+  })
+
   test("keeps DNS setup visible when the API cannot provide a target", () => {
     const markup = renderCard({
       domain: createDomain({
@@ -169,6 +195,7 @@ function createDomain(overrides: Partial<DocsDomainDto> = {}): DocsDomainDto {
     projectId: "project-1",
     siteId: "site-1",
     hostname: "docs.example.com",
+    publicUrl: null,
     kind: "custom_domain",
     status: "active",
     verificationStatus: "verified",

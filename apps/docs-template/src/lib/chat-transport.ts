@@ -1,5 +1,6 @@
 import { DOCS_CHAT_CONTENT_TYPE, DOCS_CHAT_PATH, type DocsChatRequest } from "@doxahq/contracts/docs-chat";
 
+import { withBasePath } from "@/src/lib/base-path";
 import type { ChatRequestMessage } from "@/src/lib/chat-page-context";
 
 /**
@@ -26,7 +27,7 @@ export async function sendChatRequest(
       })),
       ...(request.conversationId ? { conversationId: request.conversationId } : {}),
     };
-    return fetch(DOCS_CHAT_PATH, {
+    return fetch(withBasePath(DOCS_CHAT_PATH), {
       method: "POST",
       headers: { "content-type": DOCS_CHAT_CONTENT_TYPE },
       body: JSON.stringify(body),

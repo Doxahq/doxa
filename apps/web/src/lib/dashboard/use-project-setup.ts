@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import type { DocsDomainDto, GenerationJobDto, ProjectDto } from "@doxahq/contracts"
 import type { AgentGrantSummary } from "@doxahq/contracts/agent-access"
 
+import { countCustomDomains } from "~/lib/dashboard/domain-limit"
 import { buildSetupSteps, isSetupFinished, type SetupStep } from "~/lib/dashboard/project-setup-model"
 import { useProjectSetupPreferences, type ProjectSetupPreferences } from "~/lib/dashboard/project-setup-preferences"
 import { agentGrantsQueryOptions } from "~/lib/queries/agent-access"
@@ -40,7 +41,7 @@ export function useProjectSetup(input: {
       hasInstructions: Boolean(instructions.data?.current),
       hasFinishedGeneration: input.generations.some((generation) => generation.status === "succeeded"),
       hasAgentAccess: (grants.data?.grants ?? []).some((grant) => grantCoversProject(grant, projectId)),
-      hasCustomDomain: input.domains.some((domain) => domain.kind === "custom_domain"),
+      hasCustomDomain: countCustomDomains(input.domains) > 0,
     },
     skipped,
   )

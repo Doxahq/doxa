@@ -38,6 +38,7 @@ function createDomain(id: string): DocsDomainDto {
     projectId: "project-1",
     siteId: "site-1",
     hostname: `${id}.example.com`,
+    publicUrl: null,
     kind: "custom_domain",
     status: "active",
     verificationStatus: "verified",

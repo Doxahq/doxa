@@ -10,6 +10,9 @@ export type IconComponent = ComponentType<{ className?: string }>;
 /** Resolves an icon name from MDX to a component. */
 export type IconResolver = (name: string) => IconComponent | null;
 
+/** Maps an image URL from MDX, such as `/assets/a.png`, to the URL to load. */
+export type ImageUrlResolver = (url: string) => string;
+
 export interface CardProps {
   subtitle?: string;
   title: string;
@@ -26,6 +29,7 @@ export interface CardProps {
 export interface CardDependencies {
   link: ProseLinkComponent;
   resolveIcon: IconResolver;
+  resolveImageUrl?: ImageUrlResolver | undefined;
   /** Drawn in the corner of an external card. */
   ExternalIcon?: IconComponent;
 }
@@ -37,7 +41,12 @@ export interface CardDependencies {
  * a shared package: the docs renderer routes links through its router and reads
  * icons from its own registry.
  */
-export function createCard({ link: Link, resolveIcon, ExternalIcon }: CardDependencies) {
+export function createCard({
+  link: Link,
+  resolveIcon,
+  resolveImageUrl = (url) => url,
+  ExternalIcon,
+}: CardDependencies) {
   return function Card({
     subtitle,
     title,
@@ -85,7 +94,7 @@ export function createCard({ link: Link, resolveIcon, ExternalIcon }: CardDepend
           )}
           {image && variant === "image" && (
             <img
-              src={image}
+              src={resolveImageUrl(image)}
               alt={title}
               width={400}
               height={400}

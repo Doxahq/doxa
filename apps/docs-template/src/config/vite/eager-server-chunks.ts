@@ -22,7 +22,7 @@ export const PAGE_RENDER_MODULES: readonly string[] = [
   "/src/site-config/root-site-config.ts?tss-serverfn-split",
   "/src/runtime/server-highlighter.ts",
   "tanstack-start-manifest:v",
-  "/@tanstack/react-start/dist/plugin/default-entry/start.ts",
+  "/src/start.ts",
   "/@tanstack/start-server-core/dist/esm/empty-plugin-adapters.js",
   "/@shikijs/themes/dist/github-light.mjs",
   "/@shikijs/themes/dist/github-dark.mjs",

@@ -1,6 +1,8 @@
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 
 import { resetDocsScrollOnNewPage } from "./lib/docs-scroll";
+import { readBasePath } from "./lib/base-path";
+import { createBasePathRewrite } from "./lib/base-path-rewrite";
 import { docsRouterPreloadPolicy } from "./lib/preload-policy";
 import { createScriptMark } from "./lib/script-mark";
 import { routeTree } from "./routeTree.gen";
@@ -8,6 +10,7 @@ import { routeTree } from "./routeTree.gen";
 export function createRouter() {
   const router = createTanStackRouter({
     routeTree,
+    rewrite: createBasePathRewrite(readBasePath()),
     ...docsRouterPreloadPolicy,
     // The framework writes this value as the `nonce` of each script. It is the
     // mark of this render, not the real nonce: the gateway replaces it.

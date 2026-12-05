@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Braces, Globe2, List, MessagesSquare, Palette, Search, ToggleRight } from "lucide-react"
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 
 import {
   SidebarNavHint,
@@ -8,7 +9,7 @@ import {
   SidebarSectionLabel,
 } from "~/components/dashboard/shell/sidebar-nav"
 import { SidebarViewFooter, SidebarViewHeader } from "~/components/dashboard/shell/sidebar-view-stack"
-import { getDocsDomainStatus } from "~/lib/dashboard/domain-status"
+import { findLiveDomain } from "~/lib/dashboard/domain-status"
 import { isProjectPublished } from "~/lib/dashboard/model"
 import { projectMonogram } from "~/lib/dashboard/project-monogram"
 import { useOptionalProjectBranch } from "~/lib/dashboard/project-branch-context"
@@ -65,10 +66,10 @@ export function SiteSettingsSidebarView({ projectId }: { projectId: string }) {
   })
   const domains = useQuery({ ...docsDomainsQueryOptions(projectId), enabled: isNeeded })
   const config = content.data?.siteConfig.working ?? content.data?.siteConfig.published ?? null
-  const readyDomain = domains.data?.domains.find(
-    (domain) => getDocsDomainStatus(domain).overall.label === "Ready",
-  )
-  const liveHost = readyDomain?.hostname ?? hostOf(isPublished ? project?.docsUrl : null)
+  const liveDomain = findLiveDomain(domains.data?.domains ?? [])
+  const liveHost = liveDomain
+    ? docsDomainAddress(liveDomain)
+    : hostOf(isPublished ? project?.docsUrl : null)
   const siteName = config?.name ?? project?.name ?? "Docs site"
   // The site card takes the project's monogram fill, never the site's accent:
   // the dashboard keeps its own colors whatever theme the site sets.

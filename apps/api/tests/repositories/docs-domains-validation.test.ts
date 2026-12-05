@@ -52,6 +52,12 @@ describe("validateCustomDocsHostname", () => {
     });
   });
 
+  test("refuses an address with a path, which would connect the whole hostname", () => {
+    expect(() =>
+      validateCustomDocsHostname({ hostname: "example.com/docs", docsBaseDomain: "doxa.page" }),
+    ).toThrowError(new CreateCustomDocsDomainError("invalid_hostname"));
+  });
+
   test("accepts a customer hostname outside managed domains", () => {
     expect(
       validateCustomDocsHostname({

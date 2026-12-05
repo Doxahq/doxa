@@ -19,7 +19,8 @@ import { docsWarmHintSchema } from "./docs-warm-job";
  * the format it writes, so a new deploy treats older entries as misses.
  */
 // 2: resolutions carry `canonicalHostname`; a format-1 entry never redirects.
-export const DOCS_HOSTNAME_MAP_FORMAT = 2;
+// 3: resolutions carry `publicUrl` and `canonicalUrl` (docs on a subpath).
+export const DOCS_HOSTNAME_MAP_FORMAT = 3;
 
 /**
  * The dispatcher ignores an entry resolved longer ago than this. It bounds a

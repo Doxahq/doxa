@@ -236,7 +236,7 @@ export interface ProjectRuntimeContext {
   artifactPrefix: string;
   manifestPath: string;
   manifest: DocsManifest;
-  /** The public origin of the requesting hostname, set by the dispatcher. */
+  /** The public URL of the requesting site, with its base path if it has one. Set by the dispatcher. */
   siteUrl?: string;
 }
 

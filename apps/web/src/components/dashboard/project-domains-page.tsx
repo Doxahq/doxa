@@ -74,8 +74,8 @@ function DomainAddForm({ state }: { state: ReturnType<typeof useProjectDomains> 
           <Input
             value={state.hostname}
             onChange={(event) => state.setHostname(event.currentTarget.value)}
-            placeholder="docs.example.com"
-            aria-label="Custom domain hostname"
+            placeholder="docs.example.com or example.com/docs"
+            aria-label="Custom domain address"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -107,7 +107,7 @@ function DomainAddForm({ state }: { state: ReturnType<typeof useProjectDomains> 
           </p>
         ) : (
           <p className="text-xs leading-5 text-muted-foreground">
-            Add the CNAME as DNS only. Doxa starts hostname validation and certificate issuance after it can see the record.
+            Use a hostname, such as docs.example.com, and add its CNAME as DNS only. Or use a path on your own site, such as example.com/docs, and add a proxy rule to that site. Doxa shows the steps after you add the address.
           </p>
         )}
     </>

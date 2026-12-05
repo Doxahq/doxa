@@ -86,6 +86,7 @@ export {
   type CardVariant,
   type IconComponent,
   type IconResolver,
+  type ImageUrlResolver,
 } from "./components/card";
 export { createPre, type PreIcons, type PreProps } from "./components/pre";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";

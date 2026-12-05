@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   repository: {
     listForProject: vi.fn(),
     createCustomDomain: vi.fn(),
+    createSubpath: vi.fn(),
+    applySubpathCheck: vi.fn(),
     getForProject: vi.fn(),
     applyProvisioning: vi.fn(),
     deleteForProject: vi.fn(),
@@ -19,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   },
   routingProbe: {
     check: vi.fn(),
+    checkSubpath: vi.fn(),
   },
   createCloudflareCustomHostnamesClient: vi.fn(),
   createDocsDomainRoutingProbe: vi.fn(),
@@ -445,6 +448,75 @@ describe("DocsDomainLifecycleService", () => {
   });
 });
 
+describe("docs on a subpath", () => {
+  const ids = { userId: "user-1", projectId: "project-1" };
+  const subpath = (overrides: Partial<DocsDomainDto> = {}) =>
+    createDomain({
+      hostname: "acme--proxy.doxa.page",
+      publicUrl: "https://example.com/docs",
+      kind: "subpath",
+      status: "active",
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.createCloudflareCustomHostnamesClient.mockReturnValue(mocks.customHostnames);
+    mocks.createDocsDomainRoutingProbe.mockReturnValue(mocks.routingProbe);
+    mocks.repository.createSubpath.mockResolvedValue(subpath());
+    mocks.repository.getForProject.mockResolvedValue(subpath());
+    mocks.repository.deleteForProject.mockResolvedValue(true);
+    mocks.routingProbe.checkSubpath.mockResolvedValue(createRoutingCheck());
+  });
+
+  test("an address with a path never reaches Cloudflare, and uses the domain limit", async () => {
+    const service = new DocsDomainLifecycleService(createEnv(), {
+      domainLimitPolicy: { getLimit: vi.fn().mockResolvedValue(1) },
+    });
+
+    await service.createCustomDomain({ ...ids, hostname: "https://example.com/docs/", docsBaseDomain: "doxa.page" });
+
+    expect(mocks.repository.createSubpath).toHaveBeenCalledWith({
+      ...ids,
+      hostname: "example.com",
+      basePath: "/docs",
+      docsBaseDomain: "doxa.page",
+      customDomainLimit: 1,
+    });
+    expect(mocks.repository.createCustomDomain).not.toHaveBeenCalled();
+    expect(mocks.customHostnames.create).not.toHaveBeenCalled();
+  });
+
+  test("a check that passes verifies it, and tells the managers its address", async () => {
+    const statusChanged = vi.fn();
+    mocks.repository.applySubpathCheck.mockResolvedValue(
+      subpath({ verificationStatus: "verified", routingStatus: "healthy" }),
+    );
+    const service = new DocsDomainLifecycleService(createEnv(), { domainNotifier: { statusChanged } as never });
+
+    await service.refreshForProject({ ...ids, domainId: "domain-1" });
+
+    expect(mocks.routingProbe.checkSubpath).toHaveBeenCalledWith({
+      publicUrl: "https://example.com/docs",
+      proxyHostname: "acme--proxy.doxa.page",
+    });
+    expect(mocks.repository.applySubpathCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ domainId: "domain-1", routing: createRoutingCheck() }),
+    );
+    expect(statusChanged).toHaveBeenCalledWith(
+      expect.objectContaining({ hostname: "example.com/docs", status: "active" }),
+    );
+    expect(mocks.customHostnames.get).not.toHaveBeenCalled();
+  });
+
+  test("can be deleted, with no Cloudflare hostname to release", async () => {
+    const service = new DocsDomainLifecycleService(createEnv());
+
+    await expect(service.deleteForProject({ ...ids, domainId: "domain-1" })).resolves.toBe(true);
+    expect(mocks.customHostnames.delete).not.toHaveBeenCalled();
+  });
+});
+
 function createEnv(overrides: Record<string, unknown> = {}) {
   return {
     WEB_ORIGIN: "https://doxa.so",
@@ -460,6 +532,7 @@ function createDomain(overrides: Partial<DocsDomainDto> = {}): DocsDomainDto {
     projectId: "project-1",
     siteId: "site-1",
     hostname: "docs.example.com",
+    publicUrl: null,
     kind: "custom_domain",
     status: "disabled",
     verificationStatus: "pending",

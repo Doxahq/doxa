@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isCustomerDocsDomainKind } from "@doxahq/contracts";
+import { docsDomainAddress } from "@doxahq/contracts/docs-public-url";
 import { ALL_APPROVAL_MODES, DEFAULT_TTL_HOURS } from "../action-definition";
 import { ActionExecutionError } from "../errors";
 import { domainFreshness } from "../freshness";
@@ -37,11 +39,11 @@ export const domainRemoveAction = defineProjectAction({
     const scoped = { userId: target.ownerUserId, projectId: target.projectId };
     const domain = await services.domains.find({ ...scoped, domainId: payload.domainId });
     if (domain === null) throw domainNotFound();
-    if (domain.kind !== "custom_domain") {
+    if (!isCustomerDocsDomainKind(domain.kind)) {
       throw new ActionExecutionError("domain_not_removable", "Doxa-managed domains cannot be deleted.");
     }
     const projectName = await requireProjectName(services.projects, scoped);
-    return { domainId: domain.id, hostname: domain.hostname, projectName };
+    return { domainId: domain.id, hostname: docsDomainAddress(domain), projectName };
   },
   async checkFresh({ target, services }, payload) {
     const domain = await services.domains.find({

@@ -1,5 +1,6 @@
 import { createElement, type ComponentType } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import type { DocsDomainKind } from "@doxahq/contracts"
 import { describe, expect, test, vi } from "vitest"
 
 import * as deleteDialog from "~/components/dashboard/docs-domain-delete-dialog"
@@ -11,7 +12,8 @@ describe("DocsDomainDeleteDialog", () => {
     const markup = renderToStaticMarkup(createElement(
       deleteDialog.DocsDomainDeleteDialog,
       {
-        hostname: "docs.example.com",
+        address: "docs.example.com",
+        kind: "custom_domain",
         disabled: false,
         isDeleting: false,
         onDelete: vi.fn(async () => null),
@@ -26,7 +28,8 @@ describe("DocsDomainDeleteDialog", () => {
     const Content = (
       deleteDialog as typeof deleteDialog & {
         DocsDomainDeleteContent?: ComponentType<{
-          hostname: string
+          address: string
+          kind: DocsDomainKind
           error: string | null
           isDeleting: boolean
           onDelete: () => void
@@ -42,7 +45,8 @@ describe("DocsDomainDeleteDialog", () => {
         Dialog,
         null,
         createElement(Content, {
-          hostname: "docs.example.com",
+          address: "docs.example.com",
+        kind: "custom_domain",
           error: null,
           isDeleting: false,
           onDelete: vi.fn(),

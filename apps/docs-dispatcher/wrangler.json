@@ -117,6 +117,11 @@
       "simple": { "limit": 3000, "period": 60 }
     },
     {
+      "name": "DOCS_PROXY_SITE_LIMITER",
+      "namespace_id": "3002",
+      "simple": { "limit": 30000, "period": 60 }
+    },
+    {
       "name": "DOCS_CHAT_CLIENT",
       "namespace_id": "3020",
       "simple": { "limit": 10, "period": 60 }

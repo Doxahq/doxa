@@ -53,13 +53,13 @@ describe("domain check schedule", () => {
     expect(windows.limit).toBe(20);
   });
 
-  test("reads only active, provisioned custom domains that are pending or verified", () => {
+  test("reads only active subpaths and provisioned custom domains that are pending or verified", () => {
     const condition = dueDomainCondition(dueDomainWindows(NOW));
     if (!condition) throw new Error("expected a condition");
     const query = new PgDialect().sqlToQuery(condition);
 
     expect(query.params).toEqual(
-      expect.arrayContaining(["custom_domain", "active", "pending", "verified"]),
+      expect.arrayContaining(["custom_domain", "subpath", "active", "pending", "verified"]),
     );
     expect(query.params).not.toContain("failed");
     expect(query.sql).toContain('"docs_domains"."provider_hostname_id" is not null');

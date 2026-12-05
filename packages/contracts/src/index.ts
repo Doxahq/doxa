@@ -10,6 +10,7 @@ import {
 } from "./generation-reviews";
 import { siteConfigSchema } from "@doxahq/site-config";
 import { projectEntitlementsSchema } from "./entitlements";
+import { isDocsSiteUrl, MAX_DOCS_ADDRESS_LENGTH } from "./docs-public-url";
 import {
   docsSearchIndexKeySchema,
   docsSearchRemoteProviderSchema,
@@ -561,26 +562,19 @@ export const updateDocsPreviewVisibilityInputSchema = z
 export const docsAccessPolicySchema = z.enum(["public", "authenticated"]);
 
 /**
- * The public origin that a resolution serves, such as `https://acme.doxa.page`:
- * a scheme and a host, with no path. Only the dispatcher and the pre-renderer
- * set it, from the resolved hostname. docs-runtime makes it the site URL, so
- * the canonical links of every hostname point to that hostname.
+ * The public URL of the docs site that a resolution serves, with no last
+ * slash: `https://acme.doxa.page`, or `https://example.com/docs` for a site
+ * on a subpath. Only the dispatcher and the pre-renderer set it, from the
+ * resolved hostname. docs-runtime makes it the site URL, so the canonical
+ * links of every address point to that address, and the renderer reads the
+ * base path from it.
  */
-export const docsSiteOriginSchema = z
+export const docsSiteUrlSchema = z
   .string()
-  .refine(isHttpOrigin, "Expected an HTTP(S) origin without a path");
-
-function isHttpOrigin(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (
-      (url.protocol === "https:" || url.protocol === "http:") &&
-      url.origin === value
-    );
-  } catch {
-    return false;
-  }
-}
+  .refine(
+    isDocsSiteUrl,
+    "Expected an HTTP(S) origin with an optional base path",
+  );
 
 export const docsHostResolutionSchema = z.object({
   siteId: z.string(),
@@ -590,7 +584,7 @@ export const docsHostResolutionSchema = z.object({
   artifactPrefix: z.string(),
   manifestPath: z.string(),
   accessPolicy: docsAccessPolicySchema,
-  siteUrl: docsSiteOriginSchema.optional(),
+  siteUrl: docsSiteUrlSchema.optional(),
   /**
    * The remote search target of a production site. Absent means browser search,
    * so a site without a remote index keeps its resolution shape. These fields
@@ -607,7 +601,25 @@ export const docsHostResolutionSchema = z.object({
   hostingTier: z.enum(["shared", "dedicated"]).optional(),
 });
 
-export const docsDomainKindSchema = z.enum(["doxa_subdomain", "custom_domain"]);
+/**
+ * How a docs address reaches Doxa. `doxa_subdomain` and `custom_domain` point
+ * their DNS here. `subpath` is a path on the customer's own site, which the
+ * customer proxies to the site's proxy host (`docs-public-url.ts`).
+ */
+export const docsDomainKindSchema = z.enum([
+  "doxa_subdomain",
+  "custom_domain",
+  "subpath",
+]);
+
+/**
+ * True for an address that the customer connects, on a hostname or on a path
+ * of their own. Each one uses one custom domain of the plan.
+ */
+export function isCustomerDocsDomainKind(kind: DocsDomainKind): boolean {
+  return kind !== "doxa_subdomain";
+}
+
 export const docsRenderTargetSchema = z.enum([
   "production",
   "preview",
@@ -658,7 +670,10 @@ export const docsDomainSchema = z.object({
   id: z.string(),
   projectId: z.string(),
   siteId: z.string(),
+  /** The host that reaches Doxa. For a `subpath`, the site's proxy host. */
   hostname: z.string(),
+  /** Only for a `subpath`: the address that readers open, such as `https://example.com/docs`. */
+  publicUrl: docsSiteUrlSchema.nullable().default(null),
   kind: docsDomainKindSchema,
   status: docsDomainStatusSchema,
   verificationStatus: docsDomainVerificationStatusSchema,
@@ -702,10 +717,23 @@ export const docsDomainResolutionSchema = docsHostResolutionSchema.extend({
    * permanent redirect to this hostname, so the site has one public address.
    */
   canonicalHostname: z.string().optional(),
+  /**
+   * Set only on a site's proxy host: the public URL that the customer proxies
+   * to it. `hostname` stays the proxy host, so cache keys and purges do not
+   * depend on the customer's domain.
+   */
+  publicUrl: docsSiteUrlSchema.optional(),
+  /**
+   * Set on every other production hostname of a site whose subpath works: the
+   * dispatcher redirects it to this public URL. It wins over
+   * `canonicalHostname`.
+   */
+  canonicalUrl: docsSiteUrlSchema.optional(),
 });
 
+/** `hostname` is a hostname (`docs.example.com`) or an address with a path (`example.com/docs`). */
 export const createDocsDomainInputSchema = z.object({
-  hostname: z.string().trim().min(1).max(253),
+  hostname: z.string().trim().min(1).max(MAX_DOCS_ADDRESS_LENGTH),
 });
 
 const uuidSchema = z.string().uuid();

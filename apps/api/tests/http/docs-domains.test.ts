@@ -407,6 +407,7 @@ function createDomain(overrides: Partial<DocsDomainDto> = {}): DocsDomainDto {
     projectId: "11111111-1111-4111-8111-111111111111",
     siteId: "site-1",
     hostname: "docs.example.com",
+    publicUrl: null,
     kind: "custom_domain",
     status: "disabled",
     verificationStatus: "pending",

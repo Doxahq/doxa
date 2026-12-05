@@ -1,4 +1,4 @@
-import { absoluteUrl, GITHUB_URL, SITE_NAME } from "~/lib/marketing/links"
+import { absoluteUrl, GITHUB_URL, OFFICIAL_PROFILE_URLS, SITE_ALTERNATE_NAMES, SITE_NAME } from "~/lib/marketing/links"
 
 /**
  * Schema.org structured data (JSON-LD) of the marketing pages, which search
@@ -23,7 +23,22 @@ export function organizationJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     ...PUBLISHER,
-    sameAs: [GITHUB_URL],
+    alternateName: SITE_ALTERNATE_NAMES,
+    sameAs: OFFICIAL_PROFILE_URLS,
+  }
+}
+
+/**
+ * Google reads the site name in search results from this one. It belongs on the home page only.
+ * https://developers.google.com/search/docs/appearance/site-names
+ */
+export function webSiteJsonLd(): JsonLd {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAMES,
+    url: absoluteUrl("/"),
   }
 }
 
@@ -34,6 +49,7 @@ export function softwareApplicationJsonLd(description: string): JsonLd {
     name: SITE_NAME,
     description,
     url: absoluteUrl("/"),
+    sameAs: [GITHUB_URL],
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Web",
     // The Free plan. The paid plans are on /pricing.

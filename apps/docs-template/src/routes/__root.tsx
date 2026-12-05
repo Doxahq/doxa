@@ -24,6 +24,12 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 
+import {
+  basePathAttributes,
+  readBasePath,
+  withBasePath,
+} from "@/src/lib/base-path";
+import { buildFileUrl } from "@/src/lib/build-file-url";
 import { scriptMarkAttributes } from "@/src/lib/script-mark";
 import { isChatAvailable } from "@/src/lib/chat-availability";
 import {
@@ -62,7 +68,7 @@ export const Route = createRootRoute({
   head: ({ loaderData }) => ({
     meta: loaderData?.head.meta ?? [],
     links: [
-      { rel: "stylesheet", href: globalsCss },
+      { rel: "stylesheet", href: buildFileUrl(globalsCss) },
       ...(loaderData?.head.links ?? []),
     ],
   }),
@@ -111,6 +117,7 @@ function RootDocument({
   return (
     <html
       {...scriptMarkAttributes(scriptMark)}
+      {...basePathAttributes(readBasePath())}
       lang="en"
       suppressHydrationWarning
       style={{ height: "100%", overflow: "hidden" }}
@@ -216,7 +223,7 @@ function NotFoundComponent() {
       </p>
       <div className="flex items-center">
         <a
-          href="/"
+          href={withBasePath("/")}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground ring-offset-background hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           Return Home
@@ -240,7 +247,7 @@ function ErrorComponent({ error }: ErrorComponentProps) {
           )}
         </div>
         <a
-          href="/"
+          href={withBasePath("/")}
           className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground ring-offset-background hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           Go Home

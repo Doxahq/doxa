@@ -112,7 +112,6 @@ describe("planner retries for titles", () => {
     const structure = await generateStructureWithRetry(provider, {
       analysis: analysisFixture,
       answers: {},
-      maxPages: 12,
     });
 
     expect(provider.requests).toHaveLength(2);
@@ -131,7 +130,6 @@ describe("planner retries for titles", () => {
     const structure = await generateStructureWithRetry(provider, {
       analysis: analysisFixture,
       answers: {},
-      maxPages: 12,
     });
 
     expect(provider.requests).toHaveLength(3);

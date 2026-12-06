@@ -11,16 +11,15 @@ import { prompts } from "../src/doxa-agent/prompts";
 import { analysisFixture, structureFixture } from "./fixtures";
 
 const COLD_STRUCTURE_PROMPT_HASH =
-  "4b032edf932b10c570afed69e475ce014d2a2a04250fb84c893488df6454c3ab";
+  "3e322f1a17a7b87a0c7024a686034da7cc94d52f92c38a1fffa413e6d728e758";
 const COLD_REVIEW_PROMPT_HASH =
-  "988cb6cc193f043c77beb2377084ac0f3d75878573a497e33fa196a1ea5cb598";
+  "41678d570bd4c4ce4cac6224f49d5b9bf37a781a4f9eb6659ea4e71ee79f1ba0";
 
 describe("published structure anchoring", () => {
   test("includes every published page and the continuity rules in structure generation", () => {
     const prompt = prompts.buildStructurePrompt({
       analysis: analysisFixture,
       answers: {},
-      maxPages: 12,
       publishedStructure: structureFixture,
       changedFiles: ["src/index.ts"],
     });
@@ -40,7 +39,6 @@ describe("published structure anchoring", () => {
     const prompt = prompts.buildStructurePrompt({
       analysis: analysisFixture,
       answers: {},
-      maxPages: 12,
     });
 
     expect(hash(prompt.user)).toBe(COLD_STRUCTURE_PROMPT_HASH);
@@ -50,7 +48,6 @@ describe("published structure anchoring", () => {
     const prompt = prompts.buildStructureReviewPrompt({
       analysis: analysisFixture,
       structure: structureFixture,
-      maxPages: 12,
       publishedStructure: structureFixture,
       changedFiles: ["src/index.ts"],
     });
@@ -69,7 +66,6 @@ describe("published structure anchoring", () => {
     const prompt = prompts.buildStructureReviewPrompt({
       analysis: analysisFixture,
       structure: structureFixture,
-      maxPages: 12,
     });
 
     expect(hash(prompt.user)).toBe(COLD_REVIEW_PROMPT_HASH);
@@ -100,7 +96,6 @@ describe("published structure anchoring", () => {
     await generateStructureWithRetry(provider, {
       analysis: analysisFixture,
       answers: {},
-      maxPages: 12,
       publishedStructure: structureFixture,
       changedSourcePaths: ["src/index.ts"],
     });

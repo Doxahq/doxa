@@ -6,6 +6,7 @@ import {
   assertMdxValidatorReady,
   documentationBriefFingerprint,
   disposeMdxValidatorPool,
+  editorialPageCount,
   generateDocumentation,
   PUBLIC_DOCUMENTATION_POLICY_VERSION,
   readNavOrderManifest,
@@ -29,7 +30,6 @@ import { createRuntimeDocsArtifacts, normalizeHref, type RuntimeDocsPageInput } 
 import { assertGitAvailable, cloneRepository } from "./git";
 import { referenceSourceLogEvent } from "./reference-source-event";
 import {
-  applyGenerationProfileBudget,
   countStructurePages,
   HOSTED_DOCS_QUALITY,
   HOSTED_WRITER_EXPLORATION,
@@ -38,7 +38,6 @@ import {
   HOSTED_PAGE_FAILURE_MAX_RETRIES,
   hostedDocsQualityFailureAction,
   hostedPageFailureAction,
-  resolvedEditorialPageBudget,
   resolvedPageConcurrency,
 } from "./generation-profile";
 import { createContainerLogger, installOutputRedaction, outputSecrets, sanitizeText, sanitizeValue } from "./logging";
@@ -276,7 +275,6 @@ async function runGenerationInWorkspace(
     model: input.model ?? null,
     generationProfile: input.generationProfile,
     pageConcurrency: resolvedPageConcurrency(input),
-    editorialPageBudget: resolvedEditorialPageBudget(input),
     repositoryFullName: input.repositoryFullName,
     documentationTarget: documentationBrief.target.kind,
     documentationPolicyVersion: PUBLIC_DOCUMENTATION_POLICY_VERSION,
@@ -322,7 +320,6 @@ async function runGenerationInWorkspace(
   await emitEvent("profile_selected", `Using ${input.generationProfile} generation profile.`, {
     generationProfile: input.generationProfile,
     pageConcurrency: resolvedPageConcurrency(input),
-    editorialPageBudget: resolvedEditorialPageBudget(input),
     model: input.model ?? null,
   });
 
@@ -356,49 +353,39 @@ async function runGenerationInWorkspace(
   }
   await flushEvents();
   await emitEvent("structure_started", "Creating documentation structure.");
-  const editorialPageBudget = resolvedEditorialPageBudget(input);
   const proposedStructure = await suggestStructure(config, {
     analysis,
     answers: {},
     documentationBrief,
-    maxPages: editorialPageBudget,
   }, onProgress);
   await flushEvents();
   await emitEvent("structure_review_started", "Reviewing documentation structure for public readers.", {
     proposedPageCount: countStructurePages(proposedStructure),
-    editorialPageBudget,
   });
   let reviewDecisionSummary: StructureReviewDecisionSummary | undefined;
-  let reviewDegraded = false;
-  const reviewedStructure = await reviewDocumentationStructure(config, {
+  const structure = await reviewDocumentationStructure(config, {
     analysis,
     structure: proposedStructure,
-    maxPages: editorialPageBudget,
     documentationBrief,
-    onDegraded: (unresolvedErrors) => {
-      reviewDegraded = true;
-      return emitEvent(
+    onDegraded: (unresolvedErrors) =>
+      emitEvent(
         "structure_review_degraded",
-        `Structure review exhausted; continuing with the best usable structure: ${unresolvedErrors.join("; ")}`,
+        `Structure review exhausted; continuing with the proposed structure: ${unresolvedErrors.join("; ")}`,
         { unresolvedErrors },
-      );
-    },
+      ),
   }, onProgress, (summary) => {
     reviewDecisionSummary = summary;
   });
   await flushEvents();
   await emitEvent("structure_reviewed", "Documentation structure reviewed for public readers.", {
     proposedPageCount: countStructurePages(proposedStructure),
-    reviewedPageCount: countStructurePages(reviewedStructure),
-    editorialPageBudget,
+    reviewedPageCount: countStructurePages(structure),
     ...(reviewDecisionSummary ?? {}),
-  });
-  const structure = await applyGenerationProfileBudget(input, reviewedStructure, emitEvent, {
-    reviewDegraded,
   });
   await emitEvent("structure_created", "Documentation structure created.", {
     sectionCount: structure.sections.length,
     pageCount: countStructurePages(structure),
+    editorialPageCount: editorialPageCount(structure),
   });
 
   await emitEvent("writing_started", "Writing documentation pages.");

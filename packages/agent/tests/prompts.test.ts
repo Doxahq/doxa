@@ -202,12 +202,9 @@ describe("prompt registry", () => {
     const structurePrompt = prompts.buildStructurePrompt({
       analysis: analysisFixture,
       answers: {},
-      maxPages: 18,
     });
     expectBuiltPrompt(structurePrompt);
-    expect(structurePrompt.user).toContain(
-      "EDITORIAL PAGE BUDGET: at most 18 guide, concept, and workflow pages.\nReference pages generated from the project's API surface do not count toward this budget and must not be dropped to satisfy it.",
-    );
+    expect(structurePrompt.system).toContain("There is no page limit and no target number.");
     expect(structurePrompt.system).toContain(
       "REST API reference: create one page per endpoint. Each page covers exactly one HTTP method and path. The generator adds the section overview page, the authentication page, and one resource page per endpoint group. Do not author those pages yourself.",
     );
@@ -217,12 +214,14 @@ describe("prompt registry", () => {
     const reviewPrompt = prompts.buildStructureReviewPrompt({
       analysis: analysisFixture,
       structure: structureFixture,
-      maxPages: 12,
     });
     expectBuiltPrompt(reviewPrompt);
     expect(reviewPrompt.user).toContain(
-      "EDITORIAL PAGE BUDGET: at most 12 guide, concept, and workflow pages.\nReference pages generated from the project's API surface do not count toward this budget and must not be dropped to satisfy it.",
+      "There is no page limit. The number of pages is never a reason to merge or drop a page.",
     );
+    for (const prompt of [structurePrompt, reviewPrompt]) {
+      expect(`${prompt.system}\n${prompt.user}`).not.toMatch(/page budget|at most \d+ [\w, ]*pages|\d+-\d+ pages/i);
+    }
     expectBuiltPrompt(prompts.buildWriterPrompt({
       analysis: analysisFixture,
       sectionTitle: "Documentation",
@@ -275,7 +274,6 @@ describe("prompt registry", () => {
         },
       }),
       answers: {},
-      maxPages: 24,
     });
 
     expect(prompt.user).toContain(
@@ -491,7 +489,7 @@ describe("prompt validators", () => {
       ],
     };
 
-    expect(validateDocumentationStructureForProfile(validStructure, analysisFixture)).toEqual({
+    expect(validateDocumentationStructureForProfile(validStructure, analysisFixture)).toMatchObject({
       valid: true,
       errors: [],
     });

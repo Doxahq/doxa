@@ -110,7 +110,6 @@ describe("flat documentation structure", () => {
     const prompt = prompts.buildStructurePrompt({
       analysis: analysisFixture,
       answers: {},
-      maxPages: 10,
     });
 
     expect(prompt.system).toContain('"group": "Optional navigation group"');

@@ -223,26 +223,33 @@ describe("public structure review", () => {
     expect(editorialPageCount(structure)).toBe(2);
   });
 
-  test("accepts 29 reference pages alongside 20 prose pages within a 36-page editorial budget", () => {
-    const structure = structureWithReferenceAndProsePages(29, 20);
+  test("accepts any number of prose and reference pages", () => {
+    const structure = structureWithReferenceAndProsePages(500, 120);
 
-    expect(editorialPageCount(structure)).toBe(20);
-    expect(validateReviewedStructure(structure, 36)).toEqual({ valid: true, errors: [] });
+    expect(editorialPageCount(structure)).toBe(120);
+    expect(validateReviewedStructure(structure)).toMatchObject({ valid: true, errors: [] });
   });
 
-  test("rejects 40 prose pages even when reference inventory is exempt", () => {
-    const structure = structureWithReferenceAndProsePages(29, 40);
+  test("keeps every published page when the plan adds pages to a 24-page site", async () => {
+    const published = structureWithReferenceAndProsePages(0, 24);
+    const planned = structureWithReferenceAndProsePages(0, 27);
+    const provider = new SequenceProvider([JSON.stringify({
+      decisions: planned.sections.flatMap((section) => section.pages.map((page) => ({
+        action: "keep",
+        pageId: `${section.id}/${page.id}`,
+        reason: "Its subject still exists",
+      }))),
+    })]);
 
-    expect(validateReviewedStructure(structure, 36)).toEqual({
-      valid: false,
-      errors: ["Reviewed structure has 40 editorial pages; editorial budget is 36."],
+    const reviewed = await reviewStructureWithRetry(provider, {
+      analysis: analysisFixture,
+      structure: planned,
+      publishedStructure: published,
+      changedSourcePaths: ["src/public-api.ts"],
     });
-  });
 
-  test("accepts any number of reference pages beside the editorial budget", () => {
-    const structure = structureWithReferenceAndProsePages(500, 36);
-
-    expect(validateReviewedStructure(structure, 36)).toEqual({ valid: true, errors: [] });
+    expect(reviewed).toEqual(planned);
+    expect(provider.requests).toHaveLength(1);
   });
 
   test("merges duplicate pages and drops internal-only pages", () => {
@@ -254,7 +261,7 @@ describe("public structure review", () => {
     expect(reviewed.sections[0]?.pages[1]?.description).not.toContain(
       "Understand each context file, its purpose",
     );
-    expect(validateReviewedStructure(reviewed, 2)).toEqual({ valid: true, errors: [] });
+    expect(validateReviewedStructure(reviewed)).toMatchObject({ valid: true, errors: [] });
   });
 
   test("keeps a long target brief whole and adds the merged topic after it", () => {
@@ -295,14 +302,13 @@ describe("public structure review", () => {
     const reviewed = await reviewStructureWithRetry(provider, {
       analysis: analysisFixture,
       structure: reviewFixture(),
-      maxPages: 2,
     });
 
     expect(provider.requests).toHaveLength(2);
     const secondUserMessage = provider.requests[1]?.messages.find((message) => message.role === "user");
     expect(secondUserMessage?.content).toMatch(/previous review was rejected/i);
     expect(secondUserMessage?.content).toMatch(/decision.*every page/i);
-    expect(validateReviewedStructure(reviewed, 2).valid).toBe(true);
+    expect(validateReviewedStructure(reviewed).valid).toBe(true);
   });
 
   test("fails after one model call when decision application introduces duplicate IDs", async () => {
@@ -322,7 +328,6 @@ describe("public structure review", () => {
     await expect(reviewWithOperations(provider, {
       analysis: analysisFixture,
       structure: reviewFixture(),
-      maxPages: 10,
     }, operations)).rejects.toEqual(expect.objectContaining({
       name: "StructurePipelineDefectError",
       kind: "pipeline_defect",
@@ -341,11 +346,10 @@ describe("public structure review", () => {
     const reviewed = await reviewStructureWithRetry(provider, {
       analysis: analysisFixture,
       structure: reviewFixture(),
-      maxPages: 2,
     });
 
     expect(provider.requests).toHaveLength(3);
-    expect(validateReviewedStructure(reviewed, 2).valid).toBe(true);
+    expect(validateReviewedStructure(reviewed).valid).toBe(true);
   });
 
   test("preserves model-output exhaustion after three attempts", async () => {
@@ -354,7 +358,6 @@ describe("public structure review", () => {
     await expect(reviewStructureWithRetry(provider, {
       analysis: analysisFixture,
       structure: reviewFixture(),
-      maxPages: 2,
     })).rejects.toEqual(expect.objectContaining({
       name: "StructureReviewFailedError",
       attempts: 3,
@@ -362,63 +365,41 @@ describe("public structure review", () => {
     expect(provider.requests).toHaveLength(3);
   });
 
-  test("falls back to the last budget-only review candidate and emits degradation", async () => {
-    const degradedErrors: string[][] = [];
+  test("keeps a review that only has advice left, such as two pages with one title", async () => {
     const structure: DocumentationStructure = {
-      sections: [{
-        id: "documentation",
-        title: "Documentation",
-        default: true,
-        pages: [
-          {
-            id: "overview",
-            title: "Overview",
-            description: "Understand the product and its primary user-facing capabilities.",
-          },
-          {
-            id: "setup",
-            title: "Setup",
-            description: "Install and configure the product for a first successful use.",
-          },
-          {
-            id: "configuration",
-            title: "Configuration",
-            description: "Configure the product for the needs of a production application.",
-          },
-          {
-            id: "troubleshooting",
-            title: "Troubleshooting",
-            description: "Resolve common problems when using the product in an application.",
-          },
-        ],
-      }],
+      sections: [
+        ...structureWithReferenceAndProsePages(0, 2).sections,
+        {
+          id: "cloud",
+          title: "Cloud",
+          pages: [
+            { id: "guide-1", title: "Guide 1", description: "Complete the first guide on the hosted product instead." },
+            { id: "status", title: "Status", description: "Read the repository status file of the hosted product." },
+          ],
+        },
+      ],
     };
-    const keepDecisions = structure.sections.flatMap((section) => section.pages.map((page) => ({
-      action: "keep" as const,
+    const decisions = structure.sections.flatMap((section) => section.pages.map((page) => ({
+      action: page.id === "status" ? "drop" : "keep",
       pageId: `${section.id}/${page.id}`,
-      reason: "Needed for the public reader journey",
+      reason: "Planner choice",
     })));
-    const provider = new SequenceProvider([
-      JSON.stringify({ decisions: keepDecisions }),
-      JSON.stringify({ decisions: keepDecisions }),
-      JSON.stringify({ decisions: keepDecisions }),
-    ]);
-    const input = {
+    const provider = new SequenceProvider(Array.from({ length: 3 }, () => JSON.stringify({ decisions })));
+    let degraded = false;
+
+    const reviewed = await reviewStructureWithRetry(provider, {
       analysis: analysisFixture,
       structure,
-      maxPages: 3,
-      onDegraded: (errors: string[]) => {
-        degradedErrors.push(errors);
+      onDegraded: () => {
+        degraded = true;
       },
-    };
+    });
 
-    const reviewed = await reviewStructureWithRetry(provider, input);
-
-    expect(reviewed).toEqual(structure);
-    expect(degradedErrors).toEqual([[
-      "Reviewed structure has 4 editorial pages; editorial budget is 3.",
-    ]]);
-    expect(provider.requests).toHaveLength(3);
+    expect(reviewed.sections.map((section) => section.pages.map((page) => page.title))).toEqual([
+      ["Guide 1", "Guide 2"],
+      ["Guide 1"],
+    ]);
+    expect(degraded).toBe(false);
   });
 
   test("falls back to the original proposal after parseable invalid review decisions", async () => {
@@ -451,7 +432,6 @@ describe("public structure review", () => {
     const reviewed = await reviewStructureWithRetry(provider, {
       analysis: analysisFixture,
       structure,
-      maxPages: 10,
       onDegraded: (errors) => {
         degradedErrors.push(errors);
       },
@@ -464,36 +444,23 @@ describe("public structure review", () => {
     expect(provider.requests).toHaveLength(3);
   });
 
-  test("reviews a mandatory inventory that is larger than the editorial budget", async () => {
-    const provider = new SequenceProvider([]);
-    const domainConcepts = collectionFixture("Domain concepts", 8);
-    const publicPackages = collectionFixture("Public packages", 13);
+  test("reviews and plans a large mandatory inventory", async () => {
+    const analysis: ProjectAnalysis = {
+      ...analysisFixture,
+      documentationCollections: [
+        collectionFixture("Domain concepts", 8),
+        collectionFixture("Public packages", 13),
+      ],
+    };
+    const reviewer = new SequenceProvider([]);
+    const planner = new SequenceProvider([]);
 
-    await expect(reviewStructureWithRetry(provider, {
-      analysis: {
-        ...analysisFixture,
-        documentationCollections: [domainConcepts, publicPackages],
-      },
-      structure: reviewFixture(),
-      maxPages: 20,
-    })).rejects.not.toBeInstanceOf(StructureInfeasibleConstraintsError);
-    expect(provider.requests.length).toBeGreaterThan(0);
-  });
-
-  test("plans a structure for a mandatory inventory that is larger than the editorial budget", async () => {
-    const provider = new SequenceProvider([]);
-    const domainConcepts = collectionFixture("Domain concepts", 8);
-    const publicPackages = collectionFixture("Public packages", 13);
-
-    await expect(generateStructureWithRetry(provider, {
-      analysis: {
-        ...analysisFixture,
-        documentationCollections: [domainConcepts, publicPackages],
-      },
-      answers: {},
-      maxPages: 20,
-    })).rejects.not.toBeInstanceOf(StructureInfeasibleConstraintsError);
-    expect(provider.requests.length).toBeGreaterThan(0);
+    await expect(reviewStructureWithRetry(reviewer, { analysis, structure: reviewFixture() }))
+      .rejects.not.toBeInstanceOf(StructureInfeasibleConstraintsError);
+    await expect(generateStructureWithRetry(planner, { analysis, answers: {} }))
+      .rejects.not.toBeInstanceOf(StructureInfeasibleConstraintsError);
+    expect(reviewer.requests.length).toBeGreaterThan(0);
+    expect(planner.requests.length).toBeGreaterThan(0);
   });
 
   test("plans REST and SDK reference pages without a total page cap", async () => {
@@ -561,12 +528,11 @@ describe("public structure review", () => {
         },
       },
       answers: {},
-      maxPages: 2,
     })).rejects.not.toBeInstanceOf(StructureInfeasibleConstraintsError);
     expect(provider.requests.length).toBeGreaterThan(0);
   });
 
-  test("reviews a structure when its mandatory collection floor fits the ceiling", async () => {
+  test("keeps the pages of a mandatory collection", async () => {
     const collection = collectionFixture("Domain concepts", 4);
     const structure = fixtureWithCollection(collection);
     const decisions = [
@@ -580,10 +546,9 @@ describe("public structure review", () => {
     const directlyReviewed = applyStructureReviewDecisions(structure, decisions);
     expect(validateReviewedStructure(
       directlyReviewed,
-      36,
       { ...analysisFixture, documentationCollections: [collection] },
       structure,
-    )).toEqual({ valid: true, errors: [] });
+    )).toMatchObject({ valid: true, errors: [] });
     const provider = new SequenceProvider([JSON.stringify({ decisions })]);
 
     const reviewed = await reviewStructureWithRetry(provider, {
@@ -592,7 +557,6 @@ describe("public structure review", () => {
         documentationCollections: [collection],
       },
       structure,
-      maxPages: 36,
     });
 
     expect(provider.requests).toHaveLength(1);
@@ -656,7 +620,6 @@ describe("public structure review", () => {
         },
       },
       structure,
-      maxPages: 36,
     });
     const pages = JSON.parse(
       prompt.user.match(/PAGES:\n([\s\S]+?)\n\nChoose exactly one action/)?.[1] ?? "[]",
@@ -709,7 +672,6 @@ describe("public structure review", () => {
         documentationCollections: [collection],
       },
       structure,
-      maxPages: 36,
     });
 
     const retryPrompt = provider.requests[1]?.messages.find(
@@ -829,7 +791,7 @@ describe("public structure review", () => {
       }),
     ]);
 
-    await reviewStructureWithRetry(provider, { analysis, structure, maxPages: 10 });
+    await reviewStructureWithRetry(provider, { analysis, structure });
 
     expect(provider.requests).toHaveLength(2);
     const retryPrompt = provider.requests[1]?.messages.find(
@@ -903,7 +865,6 @@ describe("public structure review", () => {
           { id: "rest-api", title: "REST API", pages: endpoints },
         ],
       },
-      maxPages: 10,
     });
 
     expect(prompt.user).toContain("- rest-api / Widgets: 40 endpoint pages, fixed by the API surface");
@@ -942,7 +903,6 @@ describe("public structure review", () => {
     await expect(reviewStructureWithRetry(provider, {
       analysis: analysisFixture,
       structure,
-      maxPages: 20,
     })).rejects.toBeInstanceOf(StructureInfeasibleConstraintsError);
     expect(provider.requests).toHaveLength(0);
   });
@@ -966,7 +926,6 @@ describe("public structure review", () => {
       structure: reviewFixture(),
       publishedStructure: reviewFixture(),
       changedSourcePaths: ["src/public-api.ts"],
-      maxPages: 2,
     });
 
     expect(provider.requests).toHaveLength(2);
@@ -1014,7 +973,7 @@ describe("public structure review", () => {
       ],
     };
 
-    expect(validateReviewedStructure(reviewed, 10, analysis)).toEqual({
+    expect(validateReviewedStructure(reviewed, analysis)).toMatchObject({
       valid: false,
       errors: expect.arrayContaining([
         expect.stringMatching(/Domain concepts.*no grouped pages/i),
@@ -1053,7 +1012,7 @@ describe("public structure review", () => {
       ],
     };
 
-    expect(validateReviewedStructure(reviewed, 10)).toEqual({
+    expect(validateReviewedStructure(reviewed)).toMatchObject({
       valid: true,
       errors: [],
     });

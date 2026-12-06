@@ -1,6 +1,7 @@
 import {
   DEFAULT_DOXA_PLANNER_MODEL,
   DEFAULT_DOXA_WRITER_MODEL,
+  DEFAULT_GENERATION_PROFILE,
   GENERATION_STATE_SCHEMA_VERSION,
   MAX_WRITE_GROUP_PAGES,
   NO_PROJECT_INSTRUCTIONS_FINGERPRINT,
@@ -55,12 +56,11 @@ import {
   type PageBatchCacheResult,
 } from "./generation-page-cache";
 import {
-  assessGenerationFeasibility,
   requestAgentContainerDestroy,
+  runTimeoutForPlanMs,
   sanitizeErrorMessage,
   validateArtifactLinks,
   validateArtifactFiles,
-  type WritingStageBudgetInput,
 } from "@doxahq/generation";
 import {
   buildArtifactPrefix,
@@ -460,6 +460,8 @@ export class GenerationWorkflowRunner {
     // the checkpoints of a failed or cancelled run.
     const checkpointPrefix = `${GENERATION_CHECKPOINT_PREFIX}${input.jobId}`;
     const overallTimeoutMs = positiveNumber(this.env.GENERATION_OVERALL_TIMEOUT_MS, DEFAULT_OVERALL_TIMEOUT_MS);
+    // Grows with the number of pages once the plan is known.
+    let runTimeoutMs = overallTimeoutMs;
     const writeBatchParallelism = resolveWriteBatchParallelism(
       this.env.DOXA_WRITE_BATCH_PARALLELISM,
     );
@@ -577,7 +579,7 @@ export class GenerationWorkflowRunner {
             source: "worker",
             data: {
               repositoryFullName: context.repository.fullName,
-              generationProfile: this.env.DOXA_GENERATION_PROFILE ?? "fast-mvp",
+              generationProfile: this.env.DOXA_GENERATION_PROFILE ?? DEFAULT_GENERATION_PROFILE,
               overallTimeoutMs,
               writeBatchParallelism,
             },
@@ -765,10 +767,9 @@ export class GenerationWorkflowRunner {
         modelGroupSize,
       });
       const batches = writeGroups.map((group) => group.pageIds);
-      assertWritingStageFeasible({
-        event,
+      runTimeoutMs = runTimeoutForPlanMs({
         overallTimeoutMs,
-        budget: writingBudgetOf(writeGroups, {
+        writing: writingBudgetOf(writeGroups, {
           modelGroupSize,
           timeouts: writeGroupTimeouts,
           batchParallelism: writeBatchParallelism,
@@ -789,11 +790,11 @@ export class GenerationWorkflowRunner {
         stepConfig: (_index, group) =>
           boundedStepConfig(
             event.timestamp,
-            overallTimeoutMs,
+            runTimeoutMs,
             writeGroupTimeouts[group.kind],
           ),
         runBatch: async ({ pageIds }) => {
-          ensureWithinOverallBudget(event.timestamp, overallTimeoutMs);
+          ensureWithinOverallBudget(event.timestamp, runTimeoutMs);
           await ensureJobActive(this.env, input.jobId);
           const analysisCheckpoint = await readCheckpointText(this.env.DOCS_BUCKET, analysis.key);
           const structureCheckpoint = await readStructureCheckpoint(this.env.DOCS_BUCKET, structure.key);
@@ -825,7 +826,7 @@ export class GenerationWorkflowRunner {
       });
       const writeOutcome: PageBatchOutcome & { noticesKey?: string | null } = await step.do(
         "record flagged pages",
-        boundedStepConfig(event.timestamp, overallTimeoutMs, 2 * 60_000),
+        boundedStepConfig(event.timestamp, runTimeoutMs, 2 * 60_000),
         async () => {
           const structureCheckpoint = await readStructureCheckpoint(this.env.DOCS_BUCKET, structure.key);
           const outcome = collectPageBatchOutcomes(
@@ -855,7 +856,7 @@ export class GenerationWorkflowRunner {
       );
       await this.recordNoticesStep(step, input.jobId, {
         name: "record page notices",
-        config: bestEffortStepConfig(event.timestamp, overallTimeoutMs, 2 * 60_000),
+        config: bestEffortStepConfig(event.timestamp, runTimeoutMs, 2 * 60_000),
         // Absent in step results recorded before page notices.
         noticesKey: writeOutcome.noticesKey ?? null,
         exhaustedPageIds: [],
@@ -866,7 +867,7 @@ export class GenerationWorkflowRunner {
       const branding = await this.siteBrandingStep(
         step,
         event.timestamp,
-        overallTimeoutMs,
+        runTimeoutMs,
         input.jobId,
         prepared.context,
       );
@@ -875,11 +876,11 @@ export class GenerationWorkflowRunner {
         "assemble upload and publish artifacts",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           positiveNumber(this.env.FINALIZATION_TIMEOUT_MS, DEFAULT_FINALIZATION_TIMEOUT_MS),
         ),
         async () => {
-          ensureWithinOverallBudget(event.timestamp, overallTimeoutMs);
+          ensureWithinOverallBudget(event.timestamp, runTimeoutMs);
           await ensureJobActive(this.env, input.jobId);
           const structureCheckpoint = await readStructureCheckpoint(this.env.DOCS_BUCKET, structure.key);
           const checkpointedBatches = await Promise.all(
@@ -1103,6 +1104,8 @@ export class GenerationWorkflowRunner {
       }
   > {
     const input = event.payload;
+    // Grows with the number of pages once the plan is known.
+    let runTimeoutMs = overallTimeoutMs;
     const isPreview =
       context.job.publicationMode === "preview";
     const checkpointScope = isPreview
@@ -1503,10 +1506,9 @@ export class GenerationWorkflowRunner {
         DEFAULT_JOB_WRITER_CEILING,
       );
       const writerSlots = resolveWriterSlotLimiter(this.env);
-      assertWritingStageFeasible({
-        event,
+      runTimeoutMs = runTimeoutForPlanMs({
         overallTimeoutMs,
-        budget: writingBudgetOf(writeGroups, {
+        writing: writingBudgetOf(writeGroups, {
           modelGroupSize,
           timeouts: writeGroupTimeouts,
           batchParallelism: writeBatchParallelism,
@@ -1559,13 +1561,13 @@ export class GenerationWorkflowRunner {
         stepConfig: (_index, group) =>
           boundedStepConfig(
             event.timestamp,
-            overallTimeoutMs,
+            runTimeoutMs,
             writeGroupTimeouts[group.kind],
           ),
         runBatch: async ({ kind, pageIds }, batchIndex) => {
           ensureWithinOverallBudget(
             event.timestamp,
-            overallTimeoutMs,
+            runTimeoutMs,
           );
           // Each setup call has a name and a time limit, so a failure says
           // which call broke and not only "internal error".
@@ -1648,7 +1650,7 @@ export class GenerationWorkflowRunner {
       });
       await step.do(
         `release ${checkpointScope} writer slots`,
-        boundedStepConfig(event.timestamp, overallTimeoutMs, 60_000),
+        boundedStepConfig(event.timestamp, runTimeoutMs, 60_000),
         () => releaseWriterSlotLeases(writerSlots, batchResults),
       );
       // The log says why a run with cached pages is quick and cheap: the
@@ -1657,7 +1659,7 @@ export class GenerationWorkflowRunner {
       if (pageCacheUse.cachedPageCount > 0) {
         await step.do(
           `record ${checkpointScope} page cache use`,
-          boundedStepConfig(event.timestamp, overallTimeoutMs, 60_000),
+          boundedStepConfig(event.timestamp, runTimeoutMs, 60_000),
           () =>
             this.env.API.addJobEvent(input.jobId, {
               type: PAGE_CACHE_REUSED_EVENT_TYPE,
@@ -1669,7 +1671,7 @@ export class GenerationWorkflowRunner {
       }
       const recordedWriteOutcome: RecordedWritePhaseOutcome = await step.do(
         `record flagged ${checkpointScope} pages`,
-        boundedStepConfig(event.timestamp, overallTimeoutMs, 2 * 60_000),
+        boundedStepConfig(event.timestamp, runTimeoutMs, 2 * 60_000),
         async (): Promise<WritePhaseOutcome> => {
           // Every read comes before the flag events, so a failed read never
           // repeats them when the step is retried.
@@ -1739,7 +1741,7 @@ export class GenerationWorkflowRunner {
         recordCatchUp: () => runBestEffortStep({
           step,
           name: `record ${checkpointScope} instruction catch-up`,
-          config: bestEffortStepConfig(event.timestamp, overallTimeoutMs, 60_000),
+          config: bestEffortStepConfig(event.timestamp, runTimeoutMs, 60_000),
           fallback: [],
           onError: (error) => logBestEffortStepError(input.jobId, "instruction_catch_up", error),
           work: async () => {
@@ -1761,12 +1763,12 @@ export class GenerationWorkflowRunner {
         checkPageFailureBudget: () => checkPageFailureBudgetStep({
           step,
           name: `check ${checkpointScope} page failure budget`,
-          config: boundedStepConfig(event.timestamp, overallTimeoutMs, 60_000),
+          config: boundedStepConfig(event.timestamp, runTimeoutMs, 60_000),
           budgeted: writeOutcome.budgeted,
         }),
         recordNotices: (exhaustedPageIds) => this.recordNoticesStep(step, input.jobId, {
           name: `record ${checkpointScope} page notices`,
-          config: bestEffortStepConfig(event.timestamp, overallTimeoutMs, 2 * 60_000),
+          config: bestEffortStepConfig(event.timestamp, runTimeoutMs, 2 * 60_000),
           noticesKey: writeOutcome.noticesKey,
           exhaustedPageIds,
         }),
@@ -1788,7 +1790,7 @@ export class GenerationWorkflowRunner {
         : await this.siteBrandingStep(
             step,
             event.timestamp,
-            overallTimeoutMs,
+            runTimeoutMs,
             input.jobId,
             context,
           );
@@ -1799,14 +1801,14 @@ export class GenerationWorkflowRunner {
           : "assemble and upload production artifacts",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           positiveNumber(
             this.env.FINALIZATION_TIMEOUT_MS,
             DEFAULT_FINALIZATION_TIMEOUT_MS,
           ),
         ),
         async () => {
-          ensureWithinOverallBudget(event.timestamp, overallTimeoutMs);
+          ensureWithinOverallBudget(event.timestamp, runTimeoutMs);
           await ensureJobActive(this.env, input.jobId);
           const analysisResult = await readAnalysisStageResult(
             this.env.DOCS_BUCKET,
@@ -1953,7 +1955,7 @@ export class GenerationWorkflowRunner {
           : "persist permanent production generation state",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           5 * 60_000,
         ),
         async () => {
@@ -2012,7 +2014,7 @@ export class GenerationWorkflowRunner {
           : "publish revision-aware production version",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           5 * 60_000,
         ),
         async () => {
@@ -2078,7 +2080,7 @@ export class GenerationWorkflowRunner {
           "report successful documentation preview",
           boundedStepConfig(
             event.timestamp,
-            overallTimeoutMs,
+            runTimeoutMs,
             2 * 60_000,
           ),
           async () => {
@@ -2111,7 +2113,7 @@ export class GenerationWorkflowRunner {
           : "cleanup transient production checkpoints",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           2 * 60_000,
         ),
         () =>
@@ -2134,7 +2136,7 @@ export class GenerationWorkflowRunner {
           : "report failed production generation",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           2 * 60_000,
         ),
         async () => {
@@ -2173,7 +2175,7 @@ export class GenerationWorkflowRunner {
           : "destroy failed production container",
         boundedStepConfig(
           event.timestamp,
-          overallTimeoutMs,
+          runTimeoutMs,
           2 * 60_000,
         ),
         // The job can continue (a credit stop or a failed step), so the
@@ -3004,7 +3006,7 @@ async function createStageRequest(
     model: stage.stage === "write" ? writerModel : plannerModel,
     modelConfig: models,
     stageExecutionId: crypto.randomUUID(),
-    generationProfile: env.DOXA_GENERATION_PROFILE ?? "fast-mvp",
+    generationProfile: env.DOXA_GENERATION_PROFILE ?? DEFAULT_GENERATION_PROFILE,
     pageConcurrency: optionalPositiveNumber(env.DOXA_AGENT_PAGE_CONCURRENCY),
     siteId: prepared.context.project.siteId,
     versionId: prepared.versionId,
@@ -3248,29 +3250,6 @@ function ensureWithinOverallBudget(startedAt: Date, timeoutMs: number): void {
   if (Date.now() - startedAt.getTime() > timeoutMs) {
     throw new NonRetryableError(`Generation exceeded its ${Math.ceil(timeoutMs / 60_000)}-minute overall budget.`);
   }
-}
-
-function assertWritingStageFeasible(input: {
-  event: Pick<GenerationWorkflowEvent<unknown>, "timestamp">;
-  overallTimeoutMs: number;
-  budget: WritingStageBudgetInput;
-  finalizationTimeoutMs: number;
-}): void {
-  const feasibility = assessGenerationFeasibility({
-    ...input.budget,
-    elapsedMs: Math.max(
-      0,
-      Date.now() - input.event.timestamp.getTime(),
-    ),
-    overallTimeoutMs: input.overallTimeoutMs,
-    finalizationTimeoutMs: input.finalizationTimeoutMs,
-  });
-  if (feasibility.feasible) return;
-
-  throw new NonRetryableError(
-    `Generation cannot fit ${feasibility.batchCount} write batches and finalization ` +
-      `inside the remaining ${feasibility.remainingMs}ms overall budget.`,
-  );
 }
 
 /** The config of a best-effort step: bounded like any step, but never retried. */

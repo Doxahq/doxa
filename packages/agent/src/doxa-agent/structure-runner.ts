@@ -75,14 +75,33 @@ function withCodeAddedPages(plan: DocumentationStructure, input: StructureSugges
   );
 }
 
-/** The validation errors that the code-added pages bring into a plan. */
+/** The blocking errors that the code-added pages bring into a plan. */
 function injectionOnlyErrorsOf(
   plan: DocumentationStructure,
   withAddedPages: DocumentationStructure,
   analysis: StructureSuggestionInput["analysis"],
 ): string[] {
   const before = new Set(validateDocumentationStructureForProfile(plan, analysis).errors);
-  return validateDocumentationStructureForProfile(withAddedPages, analysis).errors.filter((error) => !before.has(error));
+  return validateDocumentationStructureForProfile(withAddedPages, analysis).blockingErrors
+    .filter((error) => !before.has(error));
+}
+
+/**
+ * What the planner can improve in its own plan. Advice about a code-added
+ * page stays out, because the planner cannot change that page.
+ */
+function planAdvice(
+  plan: DocumentationStructure,
+  withAddedPages: DocumentationStructure,
+  analysis: StructureSuggestionInput["analysis"],
+): string[] {
+  const ownErrors = new Set(validateDocumentationStructureForProfile(plan, analysis).errors);
+  const { errors, blockingErrors } = validateDocumentationStructureForProfile(withAddedPages, analysis);
+  const blocking = new Set(blockingErrors);
+  return [
+    ...errors.filter((error) => ownErrors.has(error) && !blocking.has(error)),
+    ...plannedPageTitleErrors(plan),
+  ];
 }
 
 /**
@@ -171,7 +190,6 @@ export async function generateStructureWithRetry(
     instructionsChanged: input.instructionsChanged,
     attempt,
     validationErrors,
-    maxPages: input.maxPages,
   });
 
   const result = await run(
@@ -207,7 +225,6 @@ export async function generateStructureWithRetry(
           "This is a defect in reference injection, not in the model output.",
       );
     }
-    const postInjectionValidation = validateDocumentationStructureForProfile(structure, analysis);
     const injectionOnlyErrors = injectionOnlyErrorsOf(parsed, structure, analysis);
     // Errors that code-added pages cause only once the filter removed pages
     // (for example a plan left without its Documentation section) go back to
@@ -230,12 +247,11 @@ export async function generateStructureWithRetry(
           `(${injectionOnlyErrors.join("; ")}). This is a defect in injection, not in the model output.`,
       );
     }
-    // A long title costs a retry, never the run: the last attempt keeps it.
-    const titleErrors = attempt < maxAttempts ? plannedPageTitleErrors(parsed) : [];
+    // Advice costs a retry, never the run: the last attempt keeps the plan.
     const validationErrors = [
       ...injectedDuplicates,
-      ...postInjectionValidation.errors,
-      ...titleErrors,
+      ...validateDocumentationStructureForProfile(structure, analysis).blockingErrors,
+      ...(attempt < maxAttempts ? planAdvice(parsed, structure, analysis) : []),
     ];
     if (validationErrors.length > 0) {
       throw new Error(

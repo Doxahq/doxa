@@ -325,7 +325,6 @@ describe("SDK module pages with concepts off", () => {
     const prompt = buildStructureReviewPrompt({
       analysis,
       structure: plan(page("overview", "Overview"), page("core", "Core concepts", { reference: { kind: "sdk", moduleId: "core" } })),
-      maxPages: 10,
       documentationBrief: briefWith({ pageTypes: ["quickstart", "guides", "reference"] }),
     }).user;
     const coreEntry = prompt.slice(prompt.indexOf("\"title\": \"Core concepts\""));

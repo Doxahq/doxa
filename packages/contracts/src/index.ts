@@ -246,7 +246,12 @@ export const generationPublicationModeSchema = z.enum([
 ]);
 export const sourceControlProviderSchema = sourceProviderSchema;
 export const changeProposalStateSchema = z.enum(["open", "closed", "merged"]);
+/**
+ * A label for the job record. It set the page limit until 2026-12-04; now the
+ * planner decides the number of pages, and the label changes nothing in a run.
+ */
 export const generationProfileSchema = z.enum(["fast-mvp", "full-prod"]);
+export const DEFAULT_GENERATION_PROFILE = "full-prod" satisfies z.infer<typeof generationProfileSchema>;
 export const generationExecutionConfigSchema = z
   .object({
     plannerModel: z.string().trim().min(1),
@@ -765,9 +770,9 @@ export const completeJobOutputInputSchema = z.discriminatedUnion(
         publicationMode: z.literal("publish"),
         ...completeJobOutputBaseFields,
         /** Owned pages whose sources changed; the review shows them. */
-        ownedPageFlags: z.array(ownedPageFlagSchema).max(200).optional(),
+        ownedPageFlags: z.array(ownedPageFlagSchema).optional(),
         /** The files each written page read; the review cites them. */
-        pageSources: z.array(pageSourcesSchema).max(500).optional(),
+        pageSources: z.array(pageSourcesSchema).optional(),
       })
       .strict(),
     z
@@ -977,7 +982,7 @@ export const containerGenerateRequestSchema = z.object({
   model: z.string().optional(),
   modelConfig: generationModelConfigSchema.optional(),
   stageExecutionId: uuidSchema.optional(),
-  generationProfile: generationProfileSchema.default("fast-mvp"),
+  generationProfile: generationProfileSchema.default(DEFAULT_GENERATION_PROFILE),
   /** The most page writers the job may run at once; the container adapts below it. */
   pageConcurrency: z.number().int().min(1).max(64).optional(),
   /**

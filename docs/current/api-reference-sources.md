@@ -10,9 +10,8 @@ The REST API reference of a generated site comes from one of two routes:
   with every endpoint fact.
 
 Both routes produce the same `RestApiReferenceSurface`, so every later stage
-is the same. There is no total page cap on either route: every endpoint gets
-its page. Only the editorial budget (24 guide, concept and workflow pages for
-`fast-mvp`, 36 for `full-prod`) limits model-written prose pages.
+is the same. There is no page limit on either route: every endpoint gets its
+page.
 
 ## Where the code lives
 

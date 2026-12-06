@@ -219,7 +219,10 @@ describe("JobsRepository stale generation jobs", () => {
     mocks.createDb.mockReset();
   });
 
-  test("running staleness uses the mark-running timestamp even after a recent heartbeat", async () => {
+  test.each([
+    ["uses the mark-running timestamp even after a recent heartbeat", "container_waiting", 1],
+    ["leaves a long run alone while it still writes pages", "page_write_completed", 0],
+  ])("running staleness %s", async (_name, latestEventType, staleCount) => {
     const jobId = "11111111-1111-4111-8111-111111111111";
     const job = {
       id: jobId,
@@ -232,12 +235,12 @@ describe("JobsRepository stale generation jobs", () => {
       createdAt: new Date(Date.now() - 25 * 60_000),
       updatedAt: new Date(Date.now() - 21 * 60_000),
     };
-    const latestHeartbeat = {
+    const latestEvent = {
       id: "33333333-3333-4333-8333-333333333333",
       jobId,
       sequence: 2,
       source: "worker",
-      type: "container_waiting",
+      type: latestEventType,
       message: "Agent container is still generating docs.",
       data: { elapsedSeconds: 1_200 },
       createdAt: new Date(),
@@ -272,7 +275,7 @@ describe("JobsRepository stale generation jobs", () => {
         return {
           from: () => ({
             where: () => ({
-              orderBy: async () => [latestHeartbeat],
+              orderBy: async () => [latestEvent],
             }),
           }),
         };
@@ -286,7 +289,8 @@ describe("JobsRepository stale generation jobs", () => {
       runningStaleSeconds: 20 * 60,
     });
 
-    expect(staleJobs).toHaveLength(1);
+    expect(staleJobs).toHaveLength(staleCount);
+    if (staleCount === 0) return;
     expect(staleJobs[0]).toMatchObject({
       id: jobId,
       status: "running",

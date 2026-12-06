@@ -1,4 +1,5 @@
 import {
+  DEFAULT_GENERATION_PROFILE,
   type StaleGenerationJobDto,
   containerGenerateStreamRecordSchema,
   containerGenerateResponseSchema,
@@ -20,11 +21,9 @@ import {
 import { writingStageTimeoutMs as calculateWritingStageTimeoutMs } from "./generation-budget";
 
 export {
-  assessGenerationFeasibility,
   planPageBatches,
+  runTimeoutForPlanMs,
   writingStageTimeoutMs,
-  type GenerationFeasibility,
-  type GenerationFeasibilityInput,
   type WriteGroupBudget,
   type WritingStageBudgetInput,
 } from "./generation-budget";
@@ -232,7 +231,7 @@ export async function runRealGenerationJob(
       modelProvider: "openrouter",
       modelApiKey: deps.openRouterApiKey,
       model: deps.model,
-      generationProfile: deps.generationProfile ?? "fast-mvp",
+      generationProfile: deps.generationProfile ?? DEFAULT_GENERATION_PROFILE,
       pageConcurrency: deps.pageConcurrency,
       siteId: context.project.siteId,
       versionId,

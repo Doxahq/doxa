@@ -79,8 +79,8 @@ documentation preview". Its external ID is the generation job ID.
 
 The API closes the check when the job ends: `markJobFailed`, `markJobTimedOut`,
 `markJobCancelled` and `markJobStopped` on the internal API. The worker's
-watchdog (5-minute cron) ends a run that waited 10 minutes or ran longer
-than its time limit.
+watchdog (5-minute cron) ends a run that waited 10 minutes, or a running run
+with no progress for longer than its time limit.
 
 The API records when a check reached `completed`
 (`generation_jobs.review_run_completed_at`, migration 0053). If GitHub refuses

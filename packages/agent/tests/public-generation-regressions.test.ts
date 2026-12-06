@@ -125,7 +125,7 @@ describe("AI Memory public generation regression", () => {
       reason: "Keep public pages and remove repository-only pages.",
     })));
 
-    expect(validateReviewedStructure(reviewed, 10)).toEqual({ valid: true, errors: [] });
+    expect(validateReviewedStructure(reviewed)).toMatchObject({ valid: true, errors: [] });
     expect(reviewed.sections[0]?.pages.map((entry) => entry.title)).toEqual([
       "Overview",
       "Quickstart",

@@ -9,6 +9,7 @@ import {
   buildRouteRegistry,
   buildWriterHandoff,
   documentationBriefFingerprint,
+  editorialPageCount,
   flattenStructure,
   generateDocumentation,
   keepPublishedRoutes,
@@ -66,7 +67,6 @@ import {
 } from "./incremental-generation";
 import { resolveSnapshotSourceDelta } from "./source-delta";
 import {
-  applyGenerationProfileBudget,
   countStructurePages,
   HOSTED_DOCS_QUALITY,
   HOSTED_WRITER_EXPLORATION,
@@ -75,7 +75,6 @@ import {
   HOSTED_PAGE_FAILURE_MAX_RETRIES,
   hostedDocsQualityFailureAction,
   hostedPageFailureAction,
-  resolvedEditorialPageBudget,
   resolvedPageConcurrency,
 } from "./generation-profile";
 import { HOSTED_AGENT_TOOL_POLICY } from "./worker-core";
@@ -520,7 +519,6 @@ async function executeStructureStage(
   const analysis = normalizeProjectAnalysis(
     parseCheckpoint(analysisCheckpoint, "analysis"),
   );
-  const editorialPageBudget = resolvedEditorialPageBudget(input);
   const baselineStructure = reusableStructure(input.reusableState);
   const reusablePublishedStructure = preliminaryPlan?.structureMode === "reuse"
     ? baselineStructure
@@ -553,7 +551,6 @@ async function executeStructureStage(
     ? sourceChangePaths(snapshotWithDelta.changes)
     : [];
   let reviewDecisionSummary: StructureReviewDecisionSummary | undefined;
-  let reviewDegraded = false;
   let structure: DocumentationStructure;
 
   if (reusablePublishedStructure) {
@@ -592,7 +589,6 @@ async function executeStructureStage(
       publishedStructure: regenerationAnchor ?? undefined,
       changedSourcePaths,
       instructionsChanged,
-      maxPages: editorialPageBudget,
       onPlanRemovals: (removed) => {
         removedByInstructions = removed;
       },
@@ -606,25 +602,21 @@ async function executeStructureStage(
       "Reviewing documentation structure for public readers.",
       {
         proposedPageCount: countStructurePages(proposedStructure),
-        editorialPageBudget,
       },
     );
     const reviewedStructure = await reviewDocumentationStructure(config, {
       analysis,
       structure: proposedStructure,
-      maxPages: editorialPageBudget,
       documentationBrief: config.documentationBrief,
       publishedStructure: regenerationAnchor ?? undefined,
       changedSourcePaths,
       instructionsChanged,
-      onDegraded: (unresolvedErrors) => {
-        reviewDegraded = true;
-        return emitEvent(
+      onDegraded: (unresolvedErrors) =>
+        emitEvent(
           "structure_review_degraded",
-          `Structure review exhausted; continuing with the best usable structure: ${unresolvedErrors.join("; ")}`,
+          `Structure review exhausted; continuing with the proposed structure: ${unresolvedErrors.join("; ")}`,
           { unresolvedErrors },
-        );
-      },
+        ),
     }, onProgress, (summary) => {
       reviewDecisionSummary = summary;
     });
@@ -639,13 +631,6 @@ async function executeStructureStage(
       );
     }
   }
-
-  structure = await applyGenerationProfileBudget(
-    input,
-    structure,
-    emitEvent,
-    { reviewDegraded },
-  );
 
   const targets = flattenStructure(structure);
   assertUniqueStructurePageIds(structure);
@@ -674,6 +659,7 @@ async function executeStructureStage(
     {
       sectionCount: structure.sections.length,
       pageCount: targets.length,
+      editorialPageCount: editorialPageCount(structure),
       ...(incremental
         ? {
             reason: incremental.plan.reasons[0],
@@ -741,7 +727,6 @@ async function prepareWorkspace(
     writerModel: input.modelConfig?.writerModel ?? null,
     generationProfile: input.generationProfile,
     pageConcurrency: resolvedPageConcurrency(input),
-    editorialPageBudget: resolvedEditorialPageBudget(input),
     repositoryFullName: input.repositoryFullName,
     documentationTarget: documentationBrief.target.kind,
     documentationPolicyVersion: PUBLIC_DOCUMENTATION_POLICY_VERSION,

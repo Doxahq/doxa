@@ -344,7 +344,7 @@ General rules:
 - Output only a valid JSON object with a "sections" array.
 - Do not include markdown code fences, prose, comments, or explanations.
 - Start with { and end with }.
-- Exactly one section MUST have \`"default": true\`. The default section is the one whose pages live at root URLs (/quickstart, /overview, etc.) — typically the main "Documentation" section. Every other section is namespaced under its slug.
+- Exactly one section MUST have \`"default": true\`. The default section is the one whose pages live at root URLs (/quickstart, /overview, etc.) — typically the main "Documentation" section, and always the first one. Every other section is namespaced under its slug.
 
 Required shape:
 {
@@ -380,21 +380,15 @@ Every page must have a clear reason to exist. Give each subject its own page, an
     priority: 30,
     render: (context) => `UNIVERSAL STRUCTURE RULES
 
-SECTION-vs-PAGE RULE (read this twice before you generate sections):
-- The FIRST section MUST always be "Documentation" with "default": true. Every user-facing page goes here by default.
-- Before adding any second/third top-level section, apply this test: "Would a reader expect this as a SEPARATE TOP-LEVEL NAVIGATION ROOT, distinct from the main docs?" If the answer is no, it MUST be a page inside Documentation.
-- A non-Documentation section is justified ONLY when it represents a self-contained reference surface for a different idea than the main docs — for example:
-  - "CLI Reference" / "Commands" — when the project exposes a public CLI with multiple commands
-  - "API Reference" — when the project serves a public HTTP/RPC API with multiple endpoints
-  - "SDK Reference" / "API Reference" — when the project is a library with a documented public API surface
-  - "Plugin Reference" / "Hooks Reference" — when the project exposes a documented plugin/extension surface
-  - "Development" — when there is substantial contributor-facing material (architecture, internals, contribution workflows)
-- Topical buckets are NEVER top-level sections. The following names (and anything semantically similar) MUST be pages inside Documentation, not sections: AI, AI Features, Authoring, Customization, Content, Guides, Tutorials, Getting Started, Configuration, Deployment, Integrations, Features, Overview, Reference (alone), Components, Theming, Setup, Quickstart, Installation, Concepts, Intro, Introduction.
-- Multiple sections are allowed when each is a distinct reference surface. Err on the side of FEWER sections — a single rich Documentation section with well-organized pages is usually correct.
-- Only Documentation may have "default": true. Every other section must omit "default" or set it to false.
+SECTIONS AND GROUPS:
+- You decide the pages, the groups and the sections, and how many of each. Choose the structure in which a reader of this product finds a page fastest. Nothing here is a limit.
+- A section is a top-level navigation root with its own sidebar. A group is a heading inside the sidebar of one section.
+- The first section is the default one. It has "default": true, its pages live at the root URLs, and its usual title is "Documentation". No other section has "default": true.
+- Add a section for an area that readers look for apart from the main docs, such as "CLI Reference", "API Reference", "Plugin Reference", "Development", or a second product.
+- Use a group for a topic of the main docs, such as "Getting started", "Configuration" or "Integrations". Make the topic a section when it is large enough to need its own sidebar.
 
 PAGE RULES:
-- Target 18-32 pages for substantial projects; use fewer when the project surface is small.
+- There is no page limit and no target number. The subjects that the readers need decide the number of pages: plan a page for each one, and no page that only fills space.
 - One subject per page. If a title needs "and", a comma, or "&" to name two subjects that a reader can use on their own, plan two pages. For example, plan "Generations" and "Doxabot instructions", not "Generations and Doxabot Instructions". Each page links to the other.
 - A pair that is one subject is one page, such as "SEO and sharing" or "Roles and permissions".
 - Repeated user-facing collections with 4+ items must use one normal page per item under a shared navigation group.

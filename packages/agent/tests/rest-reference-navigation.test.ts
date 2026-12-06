@@ -496,35 +496,11 @@ describe("REST reference endpoint structure", () => {
     ]));
   });
 
-  test("treats validation errors introduced by reference injection as pipeline defects", async () => {
-    const provider = new StaticResponseProvider(JSON.stringify(baseStructure));
-    const analysis = analysisWithRestGroups([
-      group("system", "System", [endpoint("health", "GET", "/health")]),
-    ]);
-
-    await expect(generateStructureWithRetry(provider, {
-      analysis,
-      answers: {
-        referenceSections: {
-          restApi: { label: "Guides", slug: "guides" },
-        },
-      },
-    })).rejects.toMatchObject({
-      name: "StructurePipelineDefectError",
-      kind: "pipeline_defect",
-      message: expect.stringContaining(
-        "Reference/collection injection introduced structure validation errors",
-      ),
-    });
-    expect(provider.requests).toHaveLength(1);
-  });
-
   test("retries validation errors already present in model output", async () => {
     const invalidStructure: DocumentationStructure = {
       sections: [{
-        id: "guides",
-        title: "Guides",
-        pages: baseStructure.sections[0]!.pages,
+        ...baseStructure.sections[0]!,
+        pages: baseStructure.sections[0]!.pages.map((page) => ({ ...page, description: "Too short." })),
       }],
     };
     const provider = new SequenceResponseProvider([
@@ -990,7 +966,7 @@ describe("REST reference endpoint structure", () => {
     });
   });
 
-  test("builds a FlagForge-shaped REST surface with overview and resource pages outside the editorial budget", async () => {
+  test("builds a FlagForge-shaped REST surface with overview and resource pages beside the guide pages", async () => {
     const resourceCounts = [
       ["system", "System", 3],
       ["projects", "Projects", 3],
@@ -1034,7 +1010,7 @@ describe("REST reference endpoint structure", () => {
       true
     );
     expect(validateGlobalPageIds(structure)).toEqual([]);
-    expect(validateDocumentationStructureForProfile(structure, analysis)).toEqual({
+    expect(validateDocumentationStructureForProfile(structure, analysis)).toMatchObject({
       valid: true,
       errors: [],
     });

@@ -16,19 +16,6 @@ export interface WritingStageBudgetInput extends WriteGroupBudget {
   templatePages?: WriteGroupBudget;
 }
 
-export interface GenerationFeasibilityInput extends WritingStageBudgetInput {
-  elapsedMs: number;
-  overallTimeoutMs: number;
-  finalizationTimeoutMs: number;
-}
-
-export interface GenerationFeasibility {
-  feasible: boolean;
-  batchCount: number;
-  remainingMs: number;
-  requiredMs: number;
-}
-
 export function planPageBatches(pageIds: readonly string[], pagesPerBatch: number): string[][] {
   assertPositiveInteger(pagesPerBatch, "Pages per batch");
 
@@ -54,25 +41,20 @@ export function writingStageTimeoutMs(input: WritingStageBudgetInput): number {
   );
 }
 
-export function assessGenerationFeasibility(input: GenerationFeasibilityInput): GenerationFeasibility {
-  assertNonNegativeDuration(input.elapsedMs, "Elapsed duration");
+/**
+ * The time limit of a run once its plan is known: the configured limit, plus
+ * the time that the write groups and the finalization can take. A large plan
+ * gets more time, so the number of pages never stops a run. The value must
+ * not depend on the clock, because a Workflow computes it again on a replay.
+ */
+export function runTimeoutForPlanMs(input: {
+  overallTimeoutMs: number;
+  finalizationTimeoutMs: number;
+  writing: WritingStageBudgetInput;
+}): number {
   assertPositiveDuration(input.overallTimeoutMs, "Overall timeout");
   assertPositiveDuration(input.finalizationTimeoutMs, "Finalization timeout");
-
-  const writingMs = writingStageTimeoutMs(input);
-  const batchCount = writeGroupBudgets(input).reduce(
-    (total, group) => total + batchCountOf(group),
-    0,
-  );
-  const remainingMs = Math.max(0, input.overallTimeoutMs - input.elapsedMs);
-  const requiredMs = writingMs + input.finalizationTimeoutMs;
-
-  return {
-    feasible: requiredMs <= remainingMs,
-    batchCount,
-    remainingMs,
-    requiredMs,
-  };
+  return input.overallTimeoutMs + writingStageTimeoutMs(input.writing) + input.finalizationTimeoutMs;
 }
 
 function writeGroupBudgets(input: WritingStageBudgetInput): WriteGroupBudget[] {
@@ -104,11 +86,5 @@ function assertNonNegativeInteger(value: number, label: string): void {
 function assertPositiveDuration(value: number, label: string): void {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(`${label} must be a positive duration.`);
-  }
-}
-
-function assertNonNegativeDuration(value: number, label: string): void {
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`${label} must be a non-negative duration.`);
   }
 }

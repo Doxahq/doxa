@@ -2462,6 +2462,8 @@ function defaultGenerationControl(): GenerationControlDto {
   };
 }
 
+const HEARTBEAT_EVENT_TYPE = "container_waiting";
+
 function toStaleGenerationJobDto(
   row: {
     job: typeof schema.generationJobs.$inferSelect;
@@ -2475,8 +2477,11 @@ function toStaleGenerationJobDto(
 ): StaleGenerationJobDto {
   const job = toJobDto(row.job);
   const elapsedSeconds = secondsBetween(now, row.job.createdAt);
+  // A large run can take hours, so a running job is stale only when its last
+  // progress is old. A heartbeat is no progress: a stuck container sends it too.
+  const lastProgressAt = latestEvent?.type === HEARTBEAT_EVENT_TYPE ? undefined : latestEvent?.createdAt;
   const staleReference =
-    row.job.status === "queued" ? row.job.createdAt : row.job.updatedAt;
+    row.job.status === "queued" ? row.job.createdAt : latestOf(row.job.updatedAt, lastProgressAt);
   const staleThreshold =
     row.job.status === "queued"
       ? thresholds.queuedStaleSeconds
@@ -2494,6 +2499,11 @@ function toStaleGenerationJobDto(
     elapsedSeconds,
     isStale,
   };
+}
+
+function latestOf(date: Date, isoDate: string | undefined): Date {
+  const other = isoDate ? new Date(isoDate) : null;
+  return other && other.getTime() > date.getTime() ? other : date;
 }
 
 function secondsBetween(later: Date, earlier: Date): number {

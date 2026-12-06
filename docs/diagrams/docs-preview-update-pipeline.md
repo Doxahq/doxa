@@ -271,9 +271,5 @@ constraint.
 - A published preview emitted `Generated page /introduction links to a route
   absent from final navigation: /api-reference/sdk-client` — a dead link caused
   by structure/navigation drift.
-- `applyGenerationProfileBudget` trims pages to the editorial budget *after*
-  review with no re-validation, so it can silently break collection coverage.
-- Structure review remains terminal after three attempts. Provably infeasible
-  cases (mandatory collection page floor above the ceiling) and pipeline defects
-  now fail fast, but a proposal much larger than the ceiling can still exhaust
-  all three attempts.
+- Structure review remains terminal when all three answers are unparseable.
+  Pipeline defects fail at once.

@@ -1510,14 +1510,14 @@ Structured log lines, and counters in the existing metrics path:
 ## 19. Cost guard
 
 The metered price follows the model cost, so each run keeps its margin. The
-cap of each run (section 10.5) stops a runaway run for the customer. Two
-internal guards stay:
+cap of each run (section 10.5) stops a runaway run for the customer. The other
+guards:
 
 - `safety.maxDailyModelCostUsdPerAccount`: when the sum of model cost for an
   account in one UTC day passes the value, AI admission answers
   `ai_paused_for_review` and alerts the operator. Credits are not touched.
-- The existing page cap of a generation (`maxPages`) stays, and the catalog
-  shows the same number to the customer.
+- A generation has no page limit since 2026-12-04: the planner decides the
+  number of pages. The cap of the run limits its cost.
 - Pay-as-you-go exposure: Doxa pays the model cost before the charge. The most
   that one account can owe is the maximum debt ($10) plus one in-flight
   margin. A failed charge or a dispute turns pay-as-you-go off.

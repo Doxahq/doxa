@@ -94,7 +94,6 @@ describe("the published structure after an instructions change", () => {
       structure: published,
       publishedStructure: published,
       instructionsChanged: true,
-      maxPages: 10,
       documentationBrief: briefWith(),
     }).user;
 
@@ -108,7 +107,6 @@ describe("the published structure after an instructions change", () => {
       analysis,
       structure: published,
       publishedStructure: published,
-      maxPages: 10,
     }).user;
 
     expect(structurePrompt).toContain("The changed-file list is the only justification for revising a published page.");
@@ -326,7 +324,6 @@ describe("collection pages of a type that is off", () => {
     const prompt = buildStructureReviewPrompt({
       analysis,
       structure,
-      maxPages: 10,
       documentationBrief: briefWith(NO_TROUBLESHOOTING),
     }).user;
     const pagesJson = prompt.slice(prompt.indexOf("PAGES:"));
@@ -353,7 +350,6 @@ describe("prompts for the internal team as the reader", () => {
     const prompt = buildStructureReviewPrompt({
       analysis,
       structure: plan(page("overview", "Overview")),
-      maxPages: 10,
       documentationBrief: briefWith(TEAM),
     });
 

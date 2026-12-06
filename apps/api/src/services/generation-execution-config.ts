@@ -1,4 +1,5 @@
 import {
+  DEFAULT_GENERATION_PROFILE,
   DEFAULT_DOXA_PLANNER_MODEL,
   DEFAULT_DOXA_WRITER_MODEL,
   PLANNING_FINGERPRINT_VERSION,
@@ -9,6 +10,14 @@ import {
 import type { Env } from "../env";
 
 const DEFAULT_GENERATOR_FINGERPRINT_VERSION = "doxabot-v2";
+
+/**
+ * The profile that every published generation was planned with. The profile
+ * changes nothing in a plan, so its current value stays out of the planning
+ * fingerprint: another value would make every project plan and write all of
+ * its pages again. The next PLANNING_FINGERPRINT_VERSION can drop this part.
+ */
+const PLANNING_FINGERPRINT_PROFILE = "fast-mvp";
 
 type GenerationExecutionConfigEnv = Pick<
   Env,
@@ -32,13 +41,13 @@ export function resolveGenerationExecutionConfig(
     legacyModel ||
     DEFAULT_DOXA_WRITER_MODEL;
   const generationProfile =
-    env.DOXA_GENERATION_PROFILE ?? "fast-mvp";
+    env.DOXA_GENERATION_PROFILE ?? DEFAULT_GENERATION_PROFILE;
   const configured =
     env.DOXABOT_GENERATOR_FINGERPRINT?.trim();
 
   const planningFingerprint = [
     PLANNING_FINGERPRINT_VERSION,
-    generationProfile,
+    PLANNING_FINGERPRINT_PROFILE,
   ].join(":");
   const writingFingerprint = [
     WRITING_FINGERPRINT_VERSION,

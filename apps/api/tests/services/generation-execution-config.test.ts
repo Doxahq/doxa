@@ -37,7 +37,8 @@ describe("generation execution config", () => {
     );
   });
 
-  test("changes planning identity for planning policy but not planner selection", () => {
+  // A new identity makes every project plan and write all of its pages again.
+  test("keeps the planning identity for another planner or profile", () => {
     const baseline = resolveGenerationExecutionConfig({
       DOXA_PLANNER_MODEL: "planner/a",
       DOXA_GENERATION_PROFILE: "full-prod",
@@ -54,8 +55,10 @@ describe("generation execution config", () => {
     expect(differentPlanner.planningFingerprint).toBe(
       baseline.planningFingerprint,
     );
-    expect(differentProfile.planningFingerprint).not.toBe(
+    expect(differentProfile.planningFingerprint).toBe(
       baseline.planningFingerprint,
     );
+    expect(baseline.generationProfile).toBe("full-prod");
+    expect(resolveGenerationExecutionConfig({}).generationProfile).toBe("full-prod");
   });
 });

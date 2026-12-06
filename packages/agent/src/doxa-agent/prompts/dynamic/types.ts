@@ -82,7 +82,6 @@ export interface PromptRenderContext {
   retryHint?: string;
   attempt?: number;
   validationErrors?: string[];
-  maxPages?: number;
   orderingInput?: OrderingPromptInput;
   documentationBrief?: DocumentationGenerationBrief;
 }

@@ -24,21 +24,35 @@ queued -> running -> workflow_started
 container_stage_booted -> clone_started -> clone_complete
 analysis_started -> analysis_progress -> analysis_complete
 container_stage_booted -> clone_started -> clone_complete
-structure_started -> structure_review_started -> structure_budget_applied -> structure_created
+structure_started -> structure_review_started -> structure_review_decided -> structure_created
 container_stage_booted -> clone_started -> clone_complete
 writing_started -> page_write_completed -> pages_written
 artifacts_published -> published
 ```
 
-There is no total page cap. Every endpoint, SDK module and collection item gets
-its page. The planner applies an editorial budget of 24 prose pages for
-`fast-mvp` or 36 prose pages for `full-prod`. Collection and API-reference
-pages do not count toward that budget. A reviewed structure with more editorial
-pages than the budget fails with `structure_infeasible_constraints`. If
-parseable review decisions exhaust their retries for other validation problems,
-the structure stage emits `structure_review_degraded` and continues with the
-best structurally usable candidate. Review output that is unparseable on every
-attempt still fails.
+There is no page limit. Every endpoint, SDK module and collection item gets its
+page, and the planner model decides the number of guide, concept and workflow
+pages from the subjects that the readers need. `structure_created` reports that
+number as `editorialPageCount`. Until 2026-12-04 a limit of 24 (`fast-mvp`) or
+36 (`full-prod`) applied, and the review merged live pages to make space for new
+ones.
+
+The planner also decides the sections and the groups. Plan validation has two
+kinds of problem. A blocking error means that the site cannot work: no section,
+no default section, a duplicate page ID, or an endpoint, module or collection
+item without a page. Only a blocking error can reject a plan for good. Every
+other problem, such as a short description, is advice. The planner gets the
+advice on its first two attempts, and the run keeps the last plan.
+
+The time limit of a run grows with its plan (`runTimeoutForPlanMs`): the write
+groups and the finalization get their own time on top of
+`GENERATION_OVERALL_TIMEOUT_MS`. The watchdog ends a running job only when its
+last progress event is older than that limit. The credit cap of the run is the
+one limit that a large plan can reach (`docs/billing/spec.md`, section 10.5).
+
+If parseable review decisions exhaust their retries, the structure stage emits
+`structure_review_degraded` and continues with the proposed structure. Review
+output that is unparseable on every attempt still fails.
 
 Template-rendered pages (REST endpoint pages) are fixed by the API surface. The
 planner and review prompts show one line for each endpoint group instead of
@@ -57,7 +71,7 @@ Each dashboard event includes:
 
 - `sequence`: canonical per-job ordering from Postgres.
 - `source`: `api`, `worker`, `container`, `agent`, or `system`.
-- safe metadata such as `elapsedMs`, `model`, `generationProfile`, `pageConcurrency`, `editorialPageBudget`, `pageCount`, and current page/item.
+- safe metadata such as `elapsedMs`, `model`, `generationProfile`, `pageConcurrency`, `pageCount`, and current page/item.
 
 ## Cloudflare Tail
 
@@ -85,7 +99,7 @@ OpenRouter Nitro routing:
 ```bash
 DOXA_PLANNER_MODEL=x-ai/grok-4.5:nitro
 DOXA_WRITER_MODEL=openai/gpt-5.6-luna
-DOXA_GENERATION_PROFILE=fast-mvp
+DOXA_GENERATION_PROFILE=full-prod
 DOXA_AGENT_PAGE_CONCURRENCY=6
 GENERATION_IDLE_TIMEOUT_MS=90000
 GENERATION_OVERALL_TIMEOUT_MS=10800000
@@ -127,10 +141,10 @@ To add a provider, add its name to `MODEL_PROVIDERS` in
 
 Page concurrency controls how many pages one container writes inside a checkpointed batch. Container `max_instances` and active Workflow capacity are both bounded at five. Increase concurrency only after measurements show spare model rate-limit and CPU capacity; it does not fix a Queue consumer wall-time limit and can make provider throttling worse.
 
-The configured 120-page value is a hard cap on total output, including
-reference inventory. It is independent of the 24-page `fast-mvp` and 36-page
-`full-prod` editorial budgets. Crossing the total cap is an explicit infeasible
-constraints failure, never a compaction or truncation signal.
+`DOXA_GENERATION_PROFILE` is a label on the job record (`full-prod` by default)
+and changes nothing in a run. The planning fingerprint keeps the fixed value
+`fast-mvp` in its place, so a change of the label does not make projects plan
+and write all of their pages again.
 
 ## Internal Usage and Cost Logs
 

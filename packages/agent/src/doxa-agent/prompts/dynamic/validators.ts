@@ -11,7 +11,14 @@ import { detectProjectProfile } from "./profiles";
 
 export interface StructureValidationResult {
   valid: boolean;
+  /** Every problem, for the planner to correct while it has attempts left. */
   errors: string[];
+  /**
+   * The errors that a site cannot work with, such as a missing default section
+   * or an endpoint without a page. Only these can reject a plan for good. The
+   * others are advice: the planner decides the pages, sections and titles.
+   */
+  blockingErrors: string[];
 }
 
 export interface StructureCoverageValidationContext {
@@ -20,41 +27,6 @@ export interface StructureCoverageValidationContext {
 }
 
 export { isPackageScriptTitle };
-
-/**
- * Topical names that must live as PAGES inside Documentation, never as
- * top-level sections. A top-level section is reserved for a self-contained
- * reference surface (e.g. CLI Reference, API Reference, Development) that a
- * reader would expect as a separate navigation root — not for slicing the
- * main docs by topic.
- */
-const TOPICAL_SECTION_DENYLIST = new Set([
-  "ai",
-  "ai features",
-  "ai chat",
-  "authoring",
-  "customization",
-  "content",
-  "guides",
-  "tutorials",
-  "getting started",
-  "configuration",
-  "deployment",
-  "integrations",
-  "features",
-  "overview",
-  "reference",
-  "components",
-  "theming",
-  "setup",
-  "quickstart",
-  "installation",
-  "concepts",
-  "core concepts",
-  "basics",
-  "intro",
-  "introduction",
-]);
 
 const CONSUMER_INTERNAL_PAGE_PATTERNS = [
   /\barchitecture\b/i,
@@ -75,18 +47,19 @@ export function validateDocumentationStructureForProfile(
   const normalizedAnalysis = normalizeProjectAnalysis(analysis);
   const profile = detectProjectProfile(normalizedAnalysis);
   const defaultAudience = normalizedAnalysis.documentationIntent?.audience ?? "consumer";
-  const errors: string[] = [];
+  const blockingErrors: string[] = [];
+  const advice: string[] = [];
   const titles = new Set<string>();
   let scriptLikePages = 0;
   let cliReferencePages = 0;
 
-  validateSectionShape(structure, errors);
-  validateCollectionCoverage(structure, normalizedAnalysis, errors, coverageContext);
-  validateReferenceSurfaceCoverage(structure, normalizedAnalysis, errors, coverageContext);
+  validateSectionShape(structure, blockingErrors);
+  validateCollectionCoverage(structure, normalizedAnalysis, blockingErrors, coverageContext);
+  validateReferenceSurfaceCoverage(structure, normalizedAnalysis, blockingErrors, coverageContext);
 
   for (const section of structure.sections) {
     if (!section.title.trim()) {
-      errors.push("A section has an empty title.");
+      blockingErrors.push("A section has an empty title.");
     }
 
     const sectionTitle = section.title.toLowerCase();
@@ -99,22 +72,22 @@ export function validateDocumentationStructureForProfile(
 
       const titleIdentity = pageTitleIdentity(section.id, page, titleKey);
       if (titles.has(titleIdentity)) {
-        errors.push(`Duplicate page title: ${page.title}`);
+        advice.push(`Duplicate page title: ${page.title}`);
       }
       titles.add(titleIdentity);
 
       if (!page.description || page.description.trim().length < 40) {
-        errors.push(`Page "${page.title}" has a weak or missing description.`);
+        advice.push(`Page "${page.title}" has a weak or missing description.`);
       }
 
       if (hasUnbalancedPunctuation(page.title)) {
-        errors.push(`Page "${page.title}" has unbalanced punctuation. Use a clean reader-facing title without dangling parentheses or brackets.`);
+        advice.push(`Page "${page.title}" has unbalanced punctuation. Use a clean reader-facing title without dangling parentheses or brackets.`);
       }
 
       const pageAudience = page.audience ?? defaultAudience;
       const inDevelopmentSection = sectionTitle.includes("development") || sectionTitle.includes("contributing");
       if (pageAudience === "consumer" && !inDevelopmentSection && CONSUMER_INTERNAL_PAGE_PATTERNS.some((pattern) => pattern.test(page.title))) {
-        errors.push(
+        advice.push(
           `Page "${page.title}" looks maintainer/internal but is in consumer docs. Move it to Development or rewrite it as a user-facing concept such as "How It Works".`
         );
       }
@@ -134,13 +107,13 @@ export function validateDocumentationStructureForProfile(
 
   if (profile.id !== "cli") {
     if (scriptLikePages > 2) {
-      errors.push(
+      advice.push(
         `Structure contains ${scriptLikePages} package-script-like pages for a ${profile.label} project. Package scripts must be grouped into workflow pages, not documented one page each.`
       );
     }
 
     if (cliReferencePages > 0 && normalizedAnalysis.cliCommands.length === 0) {
-      errors.push(
+      advice.push(
         `Structure includes CLI/command reference pages, but no public CLI commands were detected. Do not document package scripts as CLI commands.`
       );
     }
@@ -157,16 +130,14 @@ export function validateDocumentationStructureForProfile(
       });
 
     if (unknownCommandPages.length > 0) {
-      errors.push(
+      advice.push(
         `CLI reference includes internal script pages not present in public cliCommands: ${unknownCommandPages.map((page) => page.title).join(", ")}`
       );
     }
   }
 
-  return {
-    valid: errors.length === 0,
-    errors,
-  };
+  const errors = [...blockingErrors, ...advice];
+  return { valid: errors.length === 0, errors, blockingErrors };
 }
 
 function validateReferenceSurfaceCoverage(
@@ -393,51 +364,19 @@ function normalizeComparable(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+/** The first section is the default one: its pages live at the root URLs. Its title is free. */
 function validateSectionShape(structure: DocumentationStructure, errors: string[]): void {
-  const sections = structure.sections;
-
-  if (sections.length === 0) {
-    errors.push("Structure must contain at least one section (Documentation).");
+  const [first, ...others] = structure.sections;
+  if (!first) {
+    errors.push("Structure must contain at least one section.");
     return;
   }
-
-  const first = sections[0];
-  if (first) {
-    if (first.title.trim() !== "Documentation") {
-      errors.push(
-        `The first section must be titled exactly "Documentation" (the default user-facing section). Got "${first.title}".`
-      );
-    }
-    if (first.default !== true) {
-      errors.push(
-        `The first section "Documentation" must have "default": true. Every other section must have "default": false or omit the field.`
-      );
-    }
+  if (first.default !== true) {
+    errors.push(`The first section must have "default": true. Got "${first.title}" without it.`);
   }
-
-  for (let i = 1; i < sections.length; i++) {
-    const section = sections[i];
-    if (!section) continue;
-    const trimmed = section.title.trim();
-    const key = trimmed.toLowerCase();
-
-    if (TOPICAL_SECTION_DENYLIST.has(key)) {
-      errors.push(
-        `Section "${trimmed}" is a topical bucket, not a separate-topic reference surface. Move it into Documentation as a page. Top-level non-Documentation sections are reserved for self-contained reference surfaces (e.g. "CLI Reference", "API Reference", "SDK Reference", "Development", "Plugin Reference") that a reader would expect as a distinct navigation root.`
-      );
-    }
-
+  for (const section of others) {
     if (section.default === true) {
-      errors.push(
-        `Only the "Documentation" section may have "default": true. Section "${trimmed}" must not be marked default.`
-      );
+      errors.push(`Only the first section may have "default": true. Section "${section.title.trim()}" must not be marked default.`);
     }
-  }
-
-  const defaults = sections.filter((section) => section.default === true);
-  if (defaults.length > 1) {
-    errors.push(
-      `Multiple sections have "default": true (${defaults.map((d) => d.title).join(", ")}). Only "Documentation" may be the default.`
-    );
   }
 }

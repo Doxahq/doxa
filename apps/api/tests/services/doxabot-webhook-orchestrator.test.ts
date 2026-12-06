@@ -437,7 +437,7 @@ describe("Doxabot webhook orchestrator", () => {
     expect(resolveDoxabotExecutionConfig({})).toEqual({
       plannerModel: "claude-sonnet-5-5",
       writerModel: "claude-haiku-5-5",
-      generationProfile: "fast-mvp",
+      generationProfile: "full-prod",
       planningFingerprint:
         "doxabot-planning-v10:fast-mvp",
       writingFingerprint:
@@ -458,11 +458,11 @@ describe("Doxabot webhook orchestrator", () => {
       writerModel: "x-ai/grok-4.5",
       generationProfile: "full-prod",
       planningFingerprint:
-        "doxabot-planning-v10:full-prod",
+        "doxabot-planning-v10:fast-mvp",
       writingFingerprint:
         "doxabot-writing-v2:x-ai/grok-4.5:writer-handoff-v1",
       generatorFingerprint:
-        "doxabot-v2:doxabot-planning-v10:full-prod:doxabot-writing-v2:x-ai/grok-4.5:writer-handoff-v1",
+        "doxabot-v2:doxabot-planning-v10:fast-mvp:doxabot-writing-v2:x-ai/grok-4.5:writer-handoff-v1",
     });
   });
 

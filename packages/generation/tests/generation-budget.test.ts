@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
-  assessGenerationFeasibility,
   planPageBatches,
+  runTimeoutForPlanMs,
   writingStageTimeoutMs,
 } from "../src/generation-budget";
 
@@ -87,42 +87,28 @@ describe("generation workload budgets", () => {
     },
   );
 
-  test("fails fast when the planned writing work cannot fit the overall deadline", () => {
-    expect(assessGenerationFeasibility({
-      elapsedMs: 464_000,
-      overallTimeoutMs: 12 * 60_000,
-      pageCount: 78,
-      pagesPerBatch: 6,
-      pageBatchTimeoutMs: 10 * 60_000,
-      batchParallelism: 2,
-      finalizationTimeoutMs: 5 * 60_000,
-    })).toEqual({
-      feasible: false,
-      batchCount: 13,
-      remainingMs: 256_000,
-      requiredMs: 4_500_000,
-    });
+  test.each([24, 240, 2_400])("gives a run of %i written pages the time to write all of them", (pageCount) => {
+    const overallTimeoutMs = 3 * 60 * 60_000;
+    const finalizationTimeoutMs = 10 * 60_000;
+    const writing = { pageCount, pagesPerBatch: 24, pageBatchTimeoutMs: 30 * 60_000, batchParallelism: 2 };
+
+    const runTimeoutMs = runTimeoutForPlanMs({ overallTimeoutMs, finalizationTimeoutMs, writing });
+
+    // Even when the planning used the whole configured limit.
+    expect(runTimeoutMs - overallTimeoutMs).toBe(writingStageTimeoutMs(writing) + finalizationTimeoutMs);
   });
 
-  test("counts template batches in the feasibility of a large API", () => {
-    expect(assessGenerationFeasibility({
-      elapsedMs: 30 * 60_000,
-      overallTimeoutMs: 3 * 60 * 60_000,
-      pageCount: 30,
-      pagesPerBatch: 24,
-      pageBatchTimeoutMs: 30 * 60_000,
-      batchParallelism: 2,
-      templatePages: {
-        pageCount: 3_762,
-        pagesPerBatch: 500,
-        pageBatchTimeoutMs: 10 * 60_000,
-      },
+  test("counts the template batches of a large API in the time of a run", () => {
+    expect(runTimeoutForPlanMs({
+      overallTimeoutMs: 180 * 60_000,
       finalizationTimeoutMs: 10 * 60_000,
-    })).toEqual({
-      feasible: true,
-      batchCount: 10,
-      remainingMs: 150 * 60_000,
-      requiredMs: 80 * 60_000,
-    });
+      writing: {
+        pageCount: 30,
+        pagesPerBatch: 24,
+        pageBatchTimeoutMs: 30 * 60_000,
+        batchParallelism: 2,
+        templatePages: { pageCount: 3_762, pagesPerBatch: 500, pageBatchTimeoutMs: 10 * 60_000 },
+      },
+    })).toBe((180 + 30 + 40 + 10) * 60_000);
   });
 });

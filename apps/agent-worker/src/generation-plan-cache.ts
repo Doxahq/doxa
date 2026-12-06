@@ -13,8 +13,11 @@ import { sha256Hex } from "./generation-state-store";
  * request: the exact source revision, the baseline or seed, the planner
  * model, the fingerprints and the site settings. A later run with the same
  * request reuses the plan, also when an older job made it.
+ *
+ * Bump the version when an older plan must not be reused, as for 2: version 1
+ * plans had a page limit, which merged and dropped pages to fit.
  */
-export const PLAN_CACHE_KEY_VERSION = 1;
+export const PLAN_CACHE_KEY_VERSION = 2;
 
 /** Request fields that name the job or carry secrets, not plan inputs. */
 const VOLATILE_REQUEST_FIELDS = new Set([

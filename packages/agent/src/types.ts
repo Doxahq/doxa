@@ -468,8 +468,6 @@ export interface StructureSuggestionInput {
   changedSourcePaths?: string[];
   /** The project instructions changed since the baseline, so published pages may change to follow them. */
   instructionsChanged?: boolean;
-  /** Editorial budget for guide, concept, and workflow pages. */
-  maxPages?: number;
   /** Validation feedback from a previous exhausted structure run, used for manual retries. */
   initialValidationErrors?: string[];
   /** Receives the planned pages that the project instructions removed from the accepted plan. */

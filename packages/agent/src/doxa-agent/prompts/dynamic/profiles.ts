@@ -23,11 +23,11 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       "If a package script simply runs build, test, lint, or development tooling, place it in internalTooling.packageScripts instead of cliCommands.",
     ],
     structureRules: [
-      "User-facing pages (setup, configuration, workflows, troubleshooting, integrations) live inside the Documentation section (default).",
-      "A dedicated \"CLI Reference\" (or \"Commands\") top-level section is appropriate ONLY when the project exposes multiple public CLI commands worth a separate navigation root. With a single command, keep it as a page inside Documentation.",
-      "Add a Development section only when contributor-facing material (internals, architecture, contribution) is substantial enough to warrant splitting from user docs.",
+      "Cover setup, configuration, workflows, troubleshooting, and integrations.",
+      "A \"CLI Reference\" (or \"Commands\") section fits a project with several public CLI commands. A single command can be one page of the main docs.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
       "Create CLI reference pages only for confirmed public commands.",
-      "If many subcommands exist, group closely related commands instead of producing thin one-command pages.",
+      "Give a command its own page when it has enough to explain. Put small related commands on one page.",
     ],
     writerRules: [
       "Show exact commands, flags, arguments, expected output, and troubleshooting.",
@@ -53,10 +53,10 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       "Give every REST endpoint a unique-within-group, 2-to-5-word, imperative, sentence-case title that describes actual behavior. Never include an HTTP method, URL path, path parameter, slash, brace, or colon in the title.",
     ],
     structureRules: [
-      "User-facing pages (setup, auth, integrations, workflows) live inside the Documentation section (default).",
-      "A dedicated \"API Reference\" top-level section is appropriate when the project exposes multiple public endpoints worth a separate navigation root, with endpoint pages grouped by resource or family inside it. With few endpoints, keep them as pages inside Documentation.",
+      "Cover setup, auth, integrations, and workflows.",
+      "The endpoint pages have their own section, grouped by resource or family.",
       "When a REST API section is generated, label it \"REST API\" by default so readers can distinguish it from SDK API Reference.",
-      "Add a Development section only when contributor-facing material warrants splitting from user-facing docs.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
       "Include auth, rate limits, request/response models, errors, and common workflows when detected.",
     ],
     writerRules: [
@@ -78,8 +78,8 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       ...USER_FACING_COMMAND_POLICY,
     ],
     structureRules: [
-      "All user-facing pages live in the Documentation section (default). Cover product features, configuration, content/data flows, and deployment as PAGES inside Documentation, not as separate top-level sections.",
-      "Add a Development section only when there is a real contributor/maintainer surface to document (architecture, internals, contribution workflows).",
+      "Cover product features, configuration, content and data flows, and deployment.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
       "Do not create CLI reference pages for package scripts.",
       "Group package scripts into a Development Workflow or Available Scripts page when useful.",
     ],
@@ -103,8 +103,8 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       ...USER_FACING_COMMAND_POLICY,
     ],
     structureRules: [
-      "All user-facing pages live in the Documentation section (default). Cover Getting Started, Content, Customization, AI Features, and Deployment as PAGES inside Documentation, not as separate top-level sections.",
-      "Add a Development section only when there is a real contributor surface (architecture, internal APIs, build internals, contribution workflows) that deserves to be split from user-facing docs.",
+      "Cover getting started, content, customization, AI features, and deployment.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
       "Create pages for real template capabilities, not for package scripts.",
       "Group dev/build/deploy scripts into workflow pages only when they help users run or deploy the template.",
     ],
@@ -128,10 +128,10 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       "Populate referenceSurfaces.sdk for public exports. Do not put served HTTP endpoints in SDK API Reference.",
     ],
     structureRules: [
-      "User-facing pages (installation, quickstart, configuration, examples, migration notes) live inside the Documentation section (default).",
-      "A dedicated \"API Reference\" or \"SDK Reference\" top-level section is appropriate when the public API surface is large enough to warrant a separate navigation root, with module/class/function pages grouped inside it. With a small surface, keep them as pages inside Documentation.",
+      "Cover installation, quickstart, configuration, examples, and migration notes.",
+      "The pages of the public API have their own section, grouped by module or family.",
       "When an SDK/library reference section is generated, label it \"API Reference\" by default unless configured otherwise.",
-      "Add a Development section only when contributor-facing material warrants splitting from public API docs.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
     ],
     writerRules: [
       "Public source code snippets and type signatures are allowed when documenting API usage.",
@@ -151,8 +151,8 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       "keyFeatures should be grouped around user outcomes and platform capabilities.",
     ],
     structureRules: [
-      "All user-facing pages live in the Documentation section (default). Use outcome-oriented feature and guide pages inside Documentation; integrations and deployment belong as PAGES, not separate top-level sections.",
-      "Add a Development section only when contributor-facing material warrants splitting from user-facing docs.",
+      "Cover each product area with outcome-oriented feature and guide pages, then integrations and deployment.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
     ],
     writerRules: [
       "Explain capabilities through workflows and examples.",
@@ -171,9 +171,9 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       "Populate referenceSurfaces.sdk for public framework APIs, hooks, plugins, or extension points.",
     ],
     structureRules: [
-      "User-facing pages (conventions, configuration, components, guides, deployment) live inside the Documentation section (default).",
-      "A dedicated \"API Reference\" or \"Plugin Reference\" / \"Hooks Reference\" top-level section is appropriate when the framework exposes a substantial documented extension surface worth a separate navigation root.",
-      "Add a Development section only when contributor-facing material (framework internals, contribution workflows) warrants splitting from adopter-facing docs.",
+      "Cover conventions, configuration, components, guides, and deployment.",
+      "An \"API Reference\", \"Plugin Reference\" or \"Hooks Reference\" section fits a framework with a documented extension surface.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
     ],
     writerRules: [
       "Write for developers adopting the framework and extending it safely.",
@@ -194,9 +194,9 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       "If the repo contains a public library/framework package, documentationIntent.audience remains consumer and canonicalWorkflows should describe how adopters use the package outside this repository.",
     ],
     structureRules: [
-      "All adopter-facing pages live in the Documentation section (default). Prioritize installation, quickstart, public package usage, configuration, examples, integrations, deployment, troubleshooting, and reference pages.",
+      "Cover what adopters need: installation, quickstart, public package usage, configuration, examples, integrations, deployment, troubleshooting, and reference pages.",
       "Do not create repository package maps, workspace architecture, E2E testing, or shared tooling pages in default consumer docs.",
-      "Add a Development section only when contributor-facing material (cross-package internals, contribution workflows) warrants splitting from user-facing docs.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
     ],
     writerRules: [
       "For consumer pages, translate source-repo examples into instructions for the user's own app.",
@@ -216,8 +216,8 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       ...USER_FACING_COMMAND_POLICY,
     ],
     structureRules: [
-      "All user-facing pages live in the Documentation section (default). Cover Getting Started, Features, Configuration, Guides, and Deployment as PAGES inside Documentation, not as separate top-level sections.",
-      "Add a Development section only when contributor-facing material warrants splitting from user-facing docs.",
+      "Cover getting started, features, configuration, guides, and deployment.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
       "Do not create script-per-page documentation.",
     ],
     writerRules: [
@@ -237,8 +237,8 @@ export const projectProfiles: Record<ProjectProfileId, ProjectProfile> = {
       ...USER_FACING_COMMAND_POLICY,
     ],
     structureRules: [
-      "All user-facing pages live in the Documentation section (default). Create a compact set of pages around overview, setup, usage, configuration, and guides inside Documentation.",
-      "Add a Development section only when contributor-facing material warrants splitting from user-facing docs.",
+      "Cover the overview, setup, usage, configuration, and guides.",
+      "Add a Development section when the project has contributor-facing material, such as architecture, internals or contribution steps.",
       "Avoid specialized CLI/API pages unless evidence is explicit.",
     ],
     writerRules: [

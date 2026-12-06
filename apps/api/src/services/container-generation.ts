@@ -1,3 +1,4 @@
+import { DEFAULT_GENERATION_PROFILE } from "@doxahq/contracts";
 import { parseVersionArtifactKey } from "@doxahq/docs-engine";
 import { runRealGenerationJob, type ArtifactStore } from "@doxahq/generation";
 import type { Env } from "../env";
@@ -15,7 +16,7 @@ export function runContainerGeneration(env: Env, input: { jobId: string; project
     agentContainerUrl: env.AGENT_CONTAINER_URL,
     openRouterApiKey: env.OPENROUTER_API_KEY,
     model: env.DOXA_AGENT_MODEL,
-    generationProfile: env.DOXA_GENERATION_PROFILE ?? "fast-mvp",
+    generationProfile: env.DOXA_GENERATION_PROFILE ?? DEFAULT_GENERATION_PROFILE,
     pageConcurrency: positiveNumber(env.DOXA_AGENT_PAGE_CONCURRENCY),
     timeoutMs: positiveNumber(env.GENERATION_TIMEOUT_MS),
     idleTimeoutMs: positiveNumber(env.GENERATION_IDLE_TIMEOUT_MS),

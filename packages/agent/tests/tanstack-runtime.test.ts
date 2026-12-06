@@ -692,7 +692,6 @@ describe("TanStack runtime bridge", () => {
       {
         analysis: analysisFixture,
         answers: {},
-        maxPages: 12,
       },
     );
 
@@ -713,7 +712,6 @@ describe("TanStack runtime bridge", () => {
       {
         analysis: analysisFixture,
         answers: {},
-        maxPages: 12,
       },
       undefined,
       1,

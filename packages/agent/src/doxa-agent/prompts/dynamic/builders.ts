@@ -309,9 +309,6 @@ export function buildStructurePrompt(
   const validationSection = context.validationErrors?.length
     ? `\n\nPrevious structure was rejected. Fix these issues:\n${context.validationErrors.map((error) => `- ${error}`).join("\n")}`
     : "";
-  const pageCeiling = context.maxPages
-    ? `\nEDITORIAL PAGE BUDGET: at most ${context.maxPages} guide, concept, and workflow pages.\nReference pages generated from the project's API surface do not count toward this budget and must not be dropped to satisfy it.\n`
-    : "";
   const publishedAnchor = publishedStructureAnchor(context);
 
   return composePrompt({
@@ -330,7 +327,7 @@ USER PREFERENCES:
 ${formatAnswers(context.answers ?? {})}
 
 PUBLIC EDITORIAL BRIEF:
-${formatPublicEditorialBrief(context.analysis)}${pageCeiling}${validationSection}
+${formatPublicEditorialBrief(context.analysis)}${validationSection}
 
 Return only the JSON structure.`,
   });
@@ -340,8 +337,8 @@ export function buildStructureReviewPrompt(
   context: PromptRenderContext,
   modules?: PromptModule[],
 ): BuiltPrompt {
-  if (!context.analysis || !context.structure || !context.maxPages) {
-    throw new Error("Cannot build structure review prompt without analysis, structure, and maxPages");
+  if (!context.analysis || !context.structure) {
+    throw new Error("Cannot build structure review prompt without analysis and structure");
   }
 
   const pages = structurePagesForPrompt(context.structure, context.analysis, context.documentationBrief, "review");
@@ -366,9 +363,6 @@ ${formatAnalysisSummary(context.analysis)}
 PUBLIC EDITORIAL BRIEF:
 ${formatPublicEditorialBrief(context.analysis)}
 
-EDITORIAL PAGE BUDGET: at most ${context.maxPages} guide, concept, and workflow pages.
-Reference pages generated from the project's API surface do not count toward this budget and must not be dropped to satisfy it.
-
 SECTIONS:
 ${context.structure.sections.map((section) => `- ${section.id}: ${section.title}${section.default ? " (default)" : ""}`).join("\n")}
 
@@ -385,18 +379,17 @@ Choose exactly one action for every page in PAGES:
   })}
 
 Rules:
-1. Prefer a concise reader journey: overview, quickstart/setup, core use, task guides, troubleshooting, then public reference.
+1. Prefer a clear reader journey: overview, quickstart/setup, core use, task guides, troubleshooting, then public reference.
 2. Keep public SDK/API reference separate from main guides when the product exposes those surfaces.
 3. ${lineForReaders(context, {
     public: "Never retain internal local endpoints, implementation decomposition, tests, status files, or repository process as public guides.",
     team: "Keep architecture, tests, and team workflows when they help the team. Never retain status files or secret values.",
   })}
 4. Merge two pages only when they document the same subject, even when their names differ slightly. Never merge two different subjects only to have fewer pages: keep both, because each page links to the other.
-5. Preserve evidence-backed pages needed to use the actual product. Do not drop reference pages to satisfy the editorial budget. If the structure has more pages than the budget, merge related prose pages first.
-6. The resulting structure must contain at most ${context.maxPages} guide, concept, and workflow pages. Reference pages generated from the project's API surface do not count toward this budget.
+5. Preserve evidence-backed pages needed to use the actual product.
+6. There is no page limit. The number of pages is never a reason to merge or drop a page.
 7. Pages marked "mandatory" are derived from the project's own inventory.
    You may \`move\` them. You may not \`drop\` or \`merge\` them.${turnedOffMandatoryNote(context)}
-   Reduce page count by acting on unmarked pages only.
 8. Return no decision for a fixed reference page. Those pages stay as they are.
 
 Return only:
@@ -473,7 +466,7 @@ ${context.analysis ? formatPublicEditorialBrief(context.analysis) : "- None prov
 
 Rules:
 1. The default section must come first.
-2. Within every section, create 3-6 sidebar groups with concise reader-facing headings such as "Start Here", "Authoring", "AI & Search", "Operations", "Reference", or "Troubleshooting".
+2. Within every section, create the sidebar groups that its pages need, with concise reader-facing headings such as "Start Here", "Authoring", "AI & Search", "Operations", "Reference", or "Troubleshooting".
 3. Within every group, order pages from orientation to advanced/reference.
 4. Use every section slug and every filename exactly once. Do not invent new slugs, filenames, headings for empty groups, or duplicate filenames.
 5. Do not rename pages. Slugs and filenames are exact identifiers.

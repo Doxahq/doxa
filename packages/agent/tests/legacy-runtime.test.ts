@@ -831,12 +831,61 @@ describe("legacy structure retry behavior", () => {
     await expect(
       generateStructureWithRetry(
         structureProvider(userPrompts, [
-          structureWithPages([{ id: "overview", title: "Overview", description: "Too short." }]),
+          { sections: [] },
         ]),
         input,
       ),
     ).rejects.toBeInstanceOf(StructureGenerationFailedError);
     expect(userPrompts).toHaveLength(3);
+  });
+
+  test("keeps the last plan when only advice is left", async () => {
+    const userPrompts: string[] = [];
+    const plan = structureWithPages([
+      { id: "overview", title: "Overview", description: "Too short." },
+      { id: "architecture", title: "Architecture", description: "How the parts of the product work together for a reader." },
+    ]);
+
+    const result = await generateStructureWithRetry(
+      structureProvider(userPrompts, [plan]),
+      { analysis: analysisFixture, answers: {} },
+    );
+
+    expect(result.sections[0]?.pages.map((page) => page.title)).toEqual(["Overview", "Architecture"]);
+    expect(userPrompts).toHaveLength(3);
+    expect(userPrompts[2]).toContain('Page "Overview" has a weak or missing description');
+  });
+
+  test("accepts the sections that the planner chooses, at the first attempt", async () => {
+    const userPrompts: string[] = [];
+    const section = (id: string, title: string, extra: { default?: boolean } = {}) => ({
+      id,
+      title,
+      ...extra,
+      pages: [{
+        id: "start",
+        title: `${title} start`,
+        description: `What a reader does first in the ${title} area of the product.`,
+      }],
+    });
+
+    const result = await generateStructureWithRetry(
+      structureProvider(userPrompts, [{
+        sections: [
+          section("guides", "Guides"),
+          section("home", "Home", { default: true }),
+          section("integrations", "Integrations"),
+        ],
+      }]),
+      { analysis: analysisFixture, answers: {} },
+    );
+
+    expect(userPrompts).toHaveLength(1);
+    expect(result.sections.map(({ title, default: isDefault }) => [title, isDefault === true])).toEqual([
+      ["Home", true],
+      ["Guides", false],
+      ["Integrations", false],
+    ]);
   });
 });
 

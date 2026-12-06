@@ -10,12 +10,8 @@ import type {
 import {
   DEFAULT_WRITER_MAX_STEPS,
   DEFAULT_WRITER_WIDTH_POLICY,
-  editorialPageCount,
-  StructureInfeasibleConstraintsError,
 } from "@doxahq/agent";
 
-export const DEFAULT_FAST_MVP_EDITORIAL_PAGE_BUDGET = 24;
-export const DEFAULT_FULL_PROD_EDITORIAL_PAGE_BUDGET = 36;
 /**
  * The most page writers one job runs at once. The worker usually sends its
  * own ceiling; the adaptive limiter starts lower and grows toward it.
@@ -71,51 +67,6 @@ export function hostedDocsQualityFailureAction(failure: FailureRetryState): Page
 
 export function resolvedPageConcurrency(input: ContainerGenerateRequest): number {
   return input.pageConcurrency ?? DEFAULT_PAGE_CONCURRENCY;
-}
-
-/**
- * The most guide, concept and workflow pages a plan may have. Reference and
- * collection pages have no limit: every endpoint, module and collection item
- * gets its page. The deprecated `maxPages` request field has no effect.
- */
-export function resolvedEditorialPageBudget(
-  input: Pick<ContainerGenerateRequest, "generationProfile">,
-): number {
-  return input.generationProfile === "full-prod"
-    ? DEFAULT_FULL_PROD_EDITORIAL_PAGE_BUDGET
-    : DEFAULT_FAST_MVP_EDITORIAL_PAGE_BUDGET;
-}
-
-export interface StructureBudgetOptions {
-  reviewDegraded?: boolean;
-}
-
-export async function applyGenerationProfileBudget(
-  input: ContainerGenerateRequest,
-  structure: DocumentationStructure,
-  emitEvent: (type: string, message: string, data?: Record<string, unknown>) => Promise<void>,
-  options: StructureBudgetOptions = {},
-): Promise<DocumentationStructure> {
-  const editorialBudget = resolvedEditorialPageBudget(input);
-  const editorialCount = editorialPageCount(structure);
-
-  await emitEvent("structure_budget_applied", "Documentation structure budget evaluated.", {
-    generationProfile: input.generationProfile,
-    originalPageCount: countStructurePages(structure),
-    editorialBudget,
-    editorialPageCount: editorialCount,
-    reviewDegraded: options.reviewDegraded ?? false,
-  });
-
-  if (editorialCount <= editorialBudget) {
-    return structure;
-  }
-  if (options.reviewDegraded) {
-    return structure;
-  }
-  throw new StructureInfeasibleConstraintsError(
-    `The documentation plan could not be reduced from ${editorialCount} editorial pages to the editorial limit of ${editorialBudget}. Generation stopped before writing incomplete documentation.`,
-  );
 }
 
 export function countStructurePages(structure: DocumentationStructure): number {

@@ -203,21 +203,21 @@ function validateStructure(structure: unknown): DocumentationStructure {
     }];
   });
 
-  // Ensure exactly one section is marked default. If the agent omitted the
-  // flag, fall back to the first section. If multiple sections set it,
-  // keep only the first occurrence.
-  const firstDefaultIdx = sections.findIndex((section) => section.default === true);
-  if (firstDefaultIdx === -1 && sections.length > 0) {
-    sections[0] = { ...sections[0], default: true };
-  } else if (firstDefaultIdx >= 0) {
-    sections.forEach((section, idx) => {
-      if (idx !== firstDefaultIdx && section.default) {
-        delete (section as { default?: boolean }).default;
-      }
-    });
-  }
+  return { sections: withOneDefaultSectionFirst(sections) };
+}
 
-  return { sections };
+/**
+ * Exactly one default section, in front. Without the flag the first section
+ * is the default, and with several flags the first flagged one is.
+ */
+function withOneDefaultSectionFirst(sections: DocumentationStructure["sections"]): DocumentationStructure["sections"] {
+  const defaultIndex = Math.max(0, sections.findIndex((section) => section.default === true));
+  const defaultSection = sections[defaultIndex];
+  if (!defaultSection) return [];
+  const others = sections
+    .filter((_, index) => index !== defaultIndex)
+    .map(({ default: _default, ...section }) => section);
+  return [{ ...defaultSection, default: true }, ...others];
 }
 
 export function parseProjectAnalysis(text: string): ProjectAnalysis {

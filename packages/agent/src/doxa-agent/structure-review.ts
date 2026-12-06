@@ -18,6 +18,7 @@ import { createProviderFromConfig } from "./provider-factory";
 import { prompts } from "./prompts";
 import type { PromptRegistry } from "./prompts";
 import { validateDocumentationStructureForProfile } from "./prompts/dynamic";
+import type { StructureValidationResult } from "./prompts/dynamic";
 import { responseSchemaFromZod } from "./response-schemas";
 import { slugify, validateGlobalPageIds } from "./structure-utils";
 import { isTemplateRenderedPage } from "./page-renderer-kind";
@@ -59,8 +60,6 @@ export interface StructureReviewDecisionSummary {
 export interface StructureReviewInput {
   analysis: ProjectAnalysis;
   structure: DocumentationStructure;
-  /** Editorial budget for guide, concept, and workflow pages. */
-  maxPages: number;
   documentationBrief?: DocumentationGenerationBrief;
   publishedStructure?: DocumentationStructure;
   changedSourcePaths?: string[];
@@ -262,6 +261,7 @@ function assertDecisionApplicationPreservesPageIds(
   );
 }
 
+/** The guide, concept and workflow pages of a plan, without the reference and collection pages. */
 export function editorialPageCount(structure: DocumentationStructure): number {
   return structure.sections.reduce((total, section) =>
     total + section.pages.reduce((pageTotal, page) => {
@@ -289,40 +289,40 @@ function semanticTitle(title: string): string {
 
 export function validateReviewedStructure(
   structure: DocumentationStructure,
-  maxPages: number,
   analysis?: ProjectAnalysis,
   inputStructure?: DocumentationStructure,
-): { valid: boolean; errors: string[] } {
-  const errors: string[] = [];
-  const editorialCount = editorialPageCount(structure);
-  if (editorialCount > maxPages) {
-    errors.push(`Reviewed structure has ${editorialCount} editorial pages; editorial budget is ${maxPages}.`);
-  }
-  if (structure.sections.length === 0) errors.push("Reviewed structure has no sections.");
+): StructureValidationResult {
+  const blockingErrors: string[] = [];
+  const advice: string[] = [];
+  if (structure.sections.length === 0) blockingErrors.push("Reviewed structure has no sections.");
   if (structure.sections.some((section) => section.pages.length === 0)) {
-    errors.push("Reviewed structure contains an empty section.");
+    blockingErrors.push("Reviewed structure contains an empty section.");
   }
   if (structure.sections.filter((section) => section.default === true).length !== 1) {
-    errors.push("Reviewed structure must have exactly one default section.");
+    blockingErrors.push("Reviewed structure must have exactly one default section.");
   }
-  errors.push(...validateGlobalPageIds(structure));
+  blockingErrors.push(...validateGlobalPageIds(structure));
 
   const titleOwners = new Map<string, string>();
   for (const entry of locatePages(structure)) {
     const key = semanticTitle(entry.page.title);
     const existing = titleOwners.get(key);
-    if (key && existing) errors.push(`Semantically duplicate pages remain: ${existing} and ${entry.pageId}.`);
+    if (key && existing) advice.push(`Semantically duplicate pages remain: ${existing} and ${entry.pageId}.`);
     else if (key) titleOwners.set(key, entry.pageId);
   }
 
   if (analysis) {
-    errors.push(...validateDocumentationStructureForProfile(structure, analysis, {
+    const validation = validateDocumentationStructureForProfile(structure, analysis, {
       stage: "review",
       inputStructure,
-    }).errors);
+    });
+    const blocking = new Set(validation.blockingErrors);
+    blockingErrors.push(...validation.blockingErrors);
+    advice.push(...validation.errors.filter((error) => !blocking.has(error)));
   }
 
-  return { valid: errors.length === 0, errors };
+  const errors = [...blockingErrors, ...advice];
+  return { valid: errors.length === 0, errors, blockingErrors };
 }
 
 function parseReviewResult(text: string): StructureReviewDecision[] {
@@ -341,12 +341,6 @@ function parseReviewResult(text: string): StructureReviewDecision[] {
   return result.data.decisions;
 }
 
-function hasOnlyBudgetErrors(errors: readonly string[]): boolean {
-  return errors.length > 0 && errors.every((error) =>
-    /^Reviewed structure has \d+ editorial pages; editorial budget is \d+\.$/.test(error),
-  );
-}
-
 export async function reviewStructureWithRetry(
   provider: Provider,
   input: StructureReviewInput,
@@ -363,8 +357,8 @@ export async function reviewStructureWithRetry(
   const maxAttempts = 3;
   let validationErrors: string[] = [];
   let parsedReviewOutput = false;
-  let lastBudgetOnlyCandidate: DocumentationStructure | undefined;
-  let lastBudgetOnlyErrors: string[] = [];
+  // The last review with advice only. It counts when no later attempt is clean.
+  let usableReview: { structure: DocumentationStructure; decisions: StructureReviewDecision[] } | undefined;
 
   assertReviewFeasible(input.structure);
   const inputDuplicateErrors = validateGlobalPageIds(input.structure);
@@ -377,7 +371,6 @@ export async function reviewStructureWithRetry(
       publishedStructure: input.publishedStructure,
       changedFiles: input.changedSourcePaths,
       instructionsChanged: input.instructionsChanged,
-      maxPages: input.maxPages,
       attempt,
       validationErrors,
     });
@@ -404,15 +397,11 @@ export async function reviewStructureWithRetry(
       assertDecisionApplicationPreservesPageIds(inputDuplicateErrors, reviewed);
       const validation = validateReviewedStructure(
         reviewed,
-        input.maxPages,
         input.analysis,
         input.structure,
       );
       if (!validation.valid) {
-        if (hasOnlyBudgetErrors(validation.errors)) {
-          lastBudgetOnlyCandidate = reviewed;
-          lastBudgetOnlyErrors = validation.errors;
-        }
+        if (validation.blockingErrors.length === 0) usableReview = { structure: reviewed, decisions };
         throw new Error(validation.errors.join("; "));
       }
       onDecisions?.(summarizeStructureReviewDecisions(decisions));
@@ -431,13 +420,13 @@ export async function reviewStructureWithRetry(
     }
   }
 
-  const degradedStructure = lastBudgetOnlyCandidate ?? (parsedReviewOutput ? input.structure : undefined);
-  if (degradedStructure) {
-    const unresolvedErrors = lastBudgetOnlyErrors.length > 0
-      ? lastBudgetOnlyErrors
-      : validationErrors;
-    await input.onDegraded?.(unresolvedErrors);
-    return degradedStructure;
+  if (usableReview) {
+    onDecisions?.(summarizeStructureReviewDecisions(usableReview.decisions));
+    return usableReview.structure;
+  }
+  if (parsedReviewOutput) {
+    await input.onDegraded?.(validationErrors);
+    return input.structure;
   }
 
   throw new StructureReviewFailedError(validationErrors[0] ?? "Structure review failed.", maxAttempts);

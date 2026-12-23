@@ -46,7 +46,6 @@ claude mcp add --transport http doxa https://mcp.doxa.so/mcp
 
 - [Why Doxa](#why-doxa)
 - [Get started with an agent](#get-started-with-an-agent)
-- [Features](#features)
 - [Self-hosting](#self-hosting)
 - [Contributing](#contributing)
 - [Security](#security)
@@ -158,5 +157,5 @@ Do not open a public issue for a security problem. Send an email to [security@do
 Doxa is open source under the [Apache License 2.0](LICENSE).
 
 <p align="center">
-  <sub>Built by <a href="https://doxa.so/about">CoderOne Labs</a>. Copyright © 2026.
+  <sub>Built by <a href="https://doxa.so/about">CoderOne Labs</a>. Copyright © 2026.</sub>
 </p>

@@ -69,6 +69,9 @@ describe("text route allowlist", () => {
     // Docs pages under an api path (RES-2).
     ["/docs/api.md", "md"],
     ["/api/notes/create.md", "md"],
+    // Page paths with a version number.
+    ["/v1.2/guide.md", "md"],
+    ["/API/v1.2.md", "md"],
   ])("accepts %s", (path, route) => {
     expect(matchDocsTextRoute(path)).toBe(route);
     expect(isCacheableDocsTextRequest(request(path))).toBe(true);
@@ -86,12 +89,13 @@ describe("text route allowlist", () => {
     "/Sitemap.xml",
     "/docs/sitemap.xml",
     "/robots.txt/",
-    // One `.md` suffix, segments from [A-Za-z0-9_-].
+    // One `.md` suffix, and a dot only where a page path has one.
     "/.md",
     "/guide.md/",
     "/guide.md.md",
     "/a.b.md",
-    "/v1.2/guide.md",
+    "/v1..2/guide.md",
+    "/.hidden/guide.md",
     "/a//b.md",
     "/guide.MD",
     "/guide",

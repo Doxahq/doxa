@@ -4,6 +4,7 @@ import {
   Activity,
   BookText,
   Bot,
+  FileInput,
   FolderGit2,
   Github,
   Globe,
@@ -27,6 +28,7 @@ import { useDashboardAuth } from "~/lib/auth/dashboard-auth-context"
 import { ACCOUNT_PAGES } from "~/lib/dashboard/account-pages"
 import { DOXA_DOCS_URL, DOXA_GITHUB_URL } from "~/lib/dashboard/external-links"
 import type { KeySequence } from "~/lib/dashboard/key-sequence"
+import { useIsDoxabotBlockedByImport } from "~/lib/dashboard/use-doxabot-import-block"
 import { useShell } from "~/lib/dashboard/shell-context"
 
 /** The command groups, in the order the menu shows them. Projects show between "project" and "actions". */
@@ -54,6 +56,7 @@ type CommandIcon = ComponentType<SVGProps<SVGSVGElement>>
 type ProjectPage =
   | "/dashboard/projects/$projectId/project"
   | "/dashboard/projects/$projectId/content"
+  | "/dashboard/projects/$projectId/import"
   | "/dashboard/projects/$projectId/generations"
   | "/dashboard/projects/$projectId/doxabot"
   | "/dashboard/projects/$projectId/chat"
@@ -67,6 +70,7 @@ export function useDashboardCommands(projectId: string | null): DashboardCommand
   const { openSiteSettings, toggleFocusMode, view } = useShell()
   const { toggleSidebar } = useSidebar()
   const { signOut } = useDashboardAuth()
+  const isImported = useIsDoxabotBlockedByImport(projectId)
 
   const openProjectPage = (id: string, to: ProjectPage) => void navigate({ to, params: { projectId: id } })
   const preloadProjectPage = (id: string, to: ProjectPage) =>
@@ -81,6 +85,9 @@ export function useDashboardCommands(projectId: string | null): DashboardCommand
     ? [
         projectPage("overview", "Overview", Info, "o", ...pageActions(projectId, "/dashboard/projects/$projectId/project")),
         projectPage("content", "Content", PenLine, "c", ...pageActions(projectId, "/dashboard/projects/$projectId/content"), ["pages", "editor", "write"]),
+        ...(isImported
+          ? [projectPage("import", "Import", FileInput, "i", ...pageActions(projectId, "/dashboard/projects/$projectId/import"), ["migrate", "gitbook", "mintlify", "sync"])]
+          : []),
         projectPage("generations", "Generations", Activity, "g", ...pageActions(projectId, "/dashboard/projects/$projectId/generations"), ["runs", "generate"]),
         projectPage("doxabot", "Doxabot", DoxabotIcon, "d", ...pageActions(projectId, "/dashboard/projects/$projectId/doxabot"), ["bot", "instructions", "pull requests", "cache"]),
         projectPage("chat", "AI assistant", MessagesSquare, "h", ...pageActions(projectId, "/dashboard/projects/$projectId/chat"), ["chat", "questions", "gaps", "credits", "cap"]),

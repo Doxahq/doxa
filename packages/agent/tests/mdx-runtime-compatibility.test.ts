@@ -23,6 +23,7 @@ const fixtureDirectory = join(
 );
 
 const writerComponentNames = [
+  "Accordion",
   "Card",
   "CardGrid",
   "File",

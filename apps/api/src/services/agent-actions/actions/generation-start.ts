@@ -55,6 +55,8 @@ function generationRefusal(outcome: Refusal): ActionExecutionError {
   switch (outcome.outcome) {
     case "not_found":
       return new ActionExecutionError("project_not_found", "Project not found.");
+    case "import_not_adopted":
+      return new ActionExecutionError("import_not_adopted", outcome.message);
     case "repository_required":
       return new ActionExecutionError(
         "repository_required",

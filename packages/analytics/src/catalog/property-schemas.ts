@@ -32,13 +32,20 @@ export const routePattern = z.string().regex(/^\/[A-Za-z0-9_/:.*{}-]{0,199}$/);
 export const signInMethod = z.enum(["github", "google", "email"]);
 export const planTier = z.enum(["free", "pro", "enterprise"]);
 export const billingInterval = z.enum(["month", "year"]);
-export const projectSource = z.enum(["repo", "starter", "empty"]);
+export const projectSource = z.enum(["repo", "starter", "empty", "import"]);
 /** The surface that started an action: the dashboard or a connected agent. */
 export const actionVia = z.enum(["web", "mcp"]);
 export const generationTrigger = z.enum(["manual", "doxabot", "merge"]);
 export const generationRun = z.enum(["cold", "warm"]);
 /** The end states of a generation job (`generation_job_status`). */
 export const generationOutcome = z.enum(["succeeded", "failed", "cancelled", "stopped_credits"]);
+/** Why a person does not switch to Doxa after a docs import. */
+export const importBlocker = z.enum(["git_sync", "missing_feature", "price", "other"]);
+export const importKind = z.enum(["project", "sync"]);
+export const importResult = z.enum(["ready", "failed"]);
+/** The docs tool that an import read. */
+export const importTool = z.enum(["gitbook", "mintlify"]);
+export const missingUrlBand = z.enum(["0", "1-10", "11+"]);
 export const publishVia = z.enum(["web", "mcp", "review"]);
 export const pageSaveVia = z.enum(["editor", "agent", "mcp"]);
 export const branchKind = z.enum(["main", "feature", "review"]);

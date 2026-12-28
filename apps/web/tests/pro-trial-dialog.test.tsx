@@ -341,10 +341,10 @@ describe("gated actions", () => {
     )
   })
 
-  test("new project, Free: Create project stays free", async () => {
+  test("new project, Free: Start from scratch stays free", async () => {
     access.current = FREE
     renderWithProvider(<NewProjectPage />)
-    await userEvent.click(screen.getByRole("button", { name: "Create project" }))
+    await userEvent.click(screen.getByRole("button", { name: "Start from scratch" }))
     expect(screen.getByText("Create project dialog")).toBeTruthy()
     expect(screen.queryByRole("dialog")).toBeNull()
   })

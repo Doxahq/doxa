@@ -198,6 +198,11 @@ if ! grep -Fq '[dev-env] starting platform: pnpm --filter @doxahq/api exec wrang
   cat "$default_output" >&2
   exit 1
 fi
+if ! grep -Fq "[dev-env] starting site-reader: pnpm --filter @doxahq/site-reader dev" "$default_output"; then
+  echo "default dev environment did not start the site reader Worker" >&2
+  cat "$default_output" >&2
+  exit 1
+fi
 if grep -Fq "[dev-env] starting api:" "$default_output"; then
   echo "default dev environment unexpectedly started the standalone API worker" >&2
   cat "$default_output" >&2

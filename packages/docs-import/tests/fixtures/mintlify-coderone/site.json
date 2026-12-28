@@ -1,0 +1,159 @@
+{
+ "pages": {
+  "/quickstart": {
+   "compiled": "quickstart.js",
+   "pageMetadata": {
+    "title": "Quickstart",
+    "description": "Start building awesome documentation in minutes",
+    "href": "/quickstart"
+   },
+   "originalFileLocation": "quickstart.mdx"
+  },
+  "/navigation": {
+   "compiled": "navigation.js",
+   "pageMetadata": {
+    "title": "Navigation",
+    "description": "The navigation field in docs.json defines the pages that go in the navigation menu",
+    "icon": "map",
+    "href": "/navigation"
+   },
+   "originalFileLocation": "navigation.mdx"
+  },
+  "/essentials/markdown": {
+   "compiled": "essentials_markdown.js",
+   "pageMetadata": {
+    "title": "Markdown syntax",
+    "description": "Text, title, and styling in standard markdown",
+    "icon": "text-size",
+    "href": "/essentials/markdown"
+   },
+   "originalFileLocation": "essentials/markdown.mdx"
+  },
+  "/essentials/code": {
+   "compiled": "essentials_code.js",
+   "pageMetadata": {
+    "title": "Code blocks",
+    "description": "Display inline code and code blocks",
+    "icon": "code",
+    "href": "/essentials/code"
+   },
+   "originalFileLocation": "essentials/code.mdx"
+  },
+  "/essentials/images": {
+   "compiled": "essentials_images.js",
+   "pageMetadata": {
+    "title": "Images and embeds",
+    "description": "Add image, video, and other HTML elements",
+    "icon": "image",
+    "href": "/essentials/images"
+   },
+   "originalFileLocation": "essentials/images.mdx"
+  }
+ },
+ "nav": {
+  "global": {
+   "anchors": [
+    {
+     "anchor": "Documentation",
+     "icon": "book-open-cover",
+     "href": "https://mintlify.com/docs"
+    },
+    {
+     "anchor": "Blog",
+     "icon": "newspaper",
+     "href": "https://mintlify.com/blog"
+    }
+   ]
+  },
+  "tabs": [
+   {
+    "tab": "Guides",
+    "groups": [
+     {
+      "group": "Getting started",
+      "pages": [
+       {
+        "title": "Quickstart",
+        "href": "/quickstart"
+       }
+      ]
+     },
+     {
+      "group": "Customization",
+      "pages": [
+       {
+        "title": "Navigation",
+        "icon": "map",
+        "href": "/navigation"
+       }
+      ]
+     },
+     {
+      "group": "Writing content",
+      "pages": [
+       {
+        "title": "Markdown syntax",
+        "icon": "text-size",
+        "href": "/essentials/markdown"
+       },
+       {
+        "title": "Code blocks",
+        "icon": "code",
+        "href": "/essentials/code"
+       },
+       {
+        "title": "Images and embeds",
+        "icon": "image",
+        "href": "/essentials/images"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "docsConfig": {
+  "theme": "luma",
+  "$schema": "https://mintlify.com/docs.json",
+  "name": "Mint Starter Kit",
+  "description": "test",
+  "colors": {
+   "primary": "#16A34A",
+   "light": "#07C983",
+   "dark": "#15803D"
+  },
+  "logo": {
+   "light": "https://mintcdn.com/coderone/rB2EjSlV7ysvsfec/logo/light.svg?fit=max&auto=format&n=rB2EjSlV7ysvsfec&q=85&s=18dd122823d5495ff57d63ac9d86e0e3",
+   "dark": "https://mintcdn.com/coderone/rB2EjSlV7ysvsfec/logo/dark.svg?fit=max&auto=format&n=rB2EjSlV7ysvsfec&q=85&s=4c915911c510647635c2b1efb8520b37"
+  },
+  "favicon": "https://mintcdn.com/coderone/rB2EjSlV7ysvsfec/favicon.svg?fit=max&auto=format&n=rB2EjSlV7ysvsfec&q=85&s=5aca9f1115c6b4551b5db192ce580116",
+  "background": {
+   "decoration": "gradient"
+  },
+  "navbar": {
+   "links": [
+    {
+     "href": "mailto:hi@mintlify.com",
+     "label": "Support"
+    }
+   ],
+   "primary": {
+    "type": "button",
+    "label": "Dashboard",
+    "href": "https://dashboard.mintlify.com"
+   }
+  },
+  "footer": {
+   "socials": {
+    "x": "https://x.com/mintlify",
+    "github": "https://github.com/mintlify",
+    "linkedin": "https://linkedin.com/company/mintlify"
+   }
+  },
+  "icons": {
+   "library": "lucide"
+  }
+ },
+ "deploymentBasePath": "/docs",
+ "manifestBasePath": ""
+}

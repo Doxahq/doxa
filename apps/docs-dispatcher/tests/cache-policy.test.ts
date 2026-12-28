@@ -81,9 +81,21 @@ describe("docs cache policy", () => {
     { name: "markdown", path: "/guide.md", init: {} },
     { name: "encoded API route", path: "/%61pi/search", init: {} },
     { name: "malformed encoding", path: "/%zz", init: {} },
+    { name: "static file", path: "/logo.png", init: {} },
+    { name: "static file with a slash", path: "/logo.png/", init: {} },
+    { name: "archive", path: "/files/v1.2/a.7z", init: {} },
+    { name: "hidden folder", path: "/.git/v1.2", init: {} },
+    { name: "double dot", path: "/v1..2/guide", init: {} },
   ])("bypasses $name requests", ({ path, init }) => {
     expect(isCacheableDocsRequest(htmlRequest(path, init))).toBe(false);
   });
+
+  test.each(["/v1.2", "/API/v1.2/my_page", "/node.js/setup", "/release-1.0-beta", "/v1.2/"])(
+    "allows the page path %s with a dot",
+    (path) => {
+      expect(isPrerenderableDocsRequest(htmlRequest(path))).toBe(true);
+    },
+  );
 
   test("caches a request with a cookie: public sites never read cookies (RES-1)", () => {
     const request = htmlRequest("/guide", {

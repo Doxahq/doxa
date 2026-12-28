@@ -38,6 +38,14 @@ export const HASH_SCROLL_SCRIPT = `(function () {
   var root = document.getElementById(${JSON.stringify(APP_SCROLL_CONTAINER_ID)});
   if (!root) return;
 
+  var hash = location.hash.slice(1);
+  try { hash = decodeURIComponent(hash); } catch (error) {}
+  var target = hash ? document.getElementById(hash) : null;
+  // A target in a closed accordion has no place on the page until it opens.
+  for (var parent = target; parent; parent = parent.parentElement) {
+    if (parent.tagName === "DETAILS") parent.open = true;
+  }
+
   var rootTop = root.getBoundingClientRect().top;
   function topOf(element) {
     return element.getBoundingClientRect().top - rootTop + root.scrollTop;
@@ -52,7 +60,7 @@ export const HASH_SCROLL_SCRIPT = `(function () {
   var found = root.querySelectorAll("a[${TOC_LINK_ATTRIBUTE}]");
   for (var i = 0; i < found.length; i++) {
     var heading = document.getElementById(found[i].getAttribute("href").slice(1));
-    if (heading) {
+    if (heading && !heading.closest("details:not([open])")) {
       links.push(found[i]);
       headings.push(heading);
     }
@@ -80,9 +88,6 @@ export const HASH_SCROLL_SCRIPT = `(function () {
   }
 
   var active = -1;
-  var hash = location.hash.slice(1);
-  try { hash = decodeURIComponent(hash); } catch (error) {}
-  var target = hash ? document.getElementById(hash) : null;
   if (target) {
     active = headings.indexOf(target);
     if (active === -1) {

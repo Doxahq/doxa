@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 
+import { parseRuntimeMdx } from "@doxahq/mdx-runtime";
+
 import {
   createMermaid,
+  createProseComponents,
+  RuntimeMdxContent,
   Embed,
   createPre,
   Tabs,
@@ -85,6 +89,37 @@ describe("diagram", () => {
     expect(html).toContain('data-state="error"');
     expect(html).toContain("This diagram could not be drawn.");
     expect(html).toContain("Parse error on line 2");
+  });
+});
+
+describe("accordion", () => {
+  const render = (source: string) =>
+    renderToStaticMarkup(
+      <RuntimeMdxContent
+        document={parseRuntimeMdx(source)}
+        components={createProseComponents()}
+      />,
+    );
+
+  test("keeps the closed content in the HTML", () => {
+    const html = render(
+      '<Accordion title="Can I export my data?">\n\nYes, as **CSV**.\n\n</Accordion>\n',
+    );
+    expect(html).toMatch(/^<details data-slot="accordion" class=/);
+    expect(html).toContain("Can I export my data?</span></summary>");
+    expect(html).toContain("<p>Yes, as <strong>CSV</strong>.</p>");
+  });
+
+  test("starts open with defaultOpen", () => {
+    expect(render('<Accordion title="A" defaultOpen>\n\nText.\n\n</Accordion>\n')).toContain(' open=""');
+    expect(render('<Accordion title="A" defaultOpen={false}>\n\nText.\n\n</Accordion>\n')).not.toContain(' open=""');
+  });
+
+  test("puts accordions in a row next to each other, so they join into one group", () => {
+    const html = render(
+      '<Accordion title="A">\n\nOne.\n\n</Accordion>\n\n<Accordion title="B">\n\nTwo.\n\n</Accordion>\n',
+    );
+    expect(html).toContain('</details><details data-slot="accordion"');
   });
 });
 

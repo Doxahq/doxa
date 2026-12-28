@@ -1,6 +1,9 @@
 import {
   isCustomerDocsDomainKind,
+  waitsForDnsChange,
+  type DocsDomainCertificateMethod,
   type DocsDomainKind,
+  type DocsDomainRoutingStatus,
   type DocsDomainStatus,
   type DocsDomainVerificationStatus,
 } from "@doxahq/contracts";
@@ -74,6 +77,8 @@ interface ProductionDomainRow {
   kind: DocsDomainKind;
   status: DocsDomainStatus;
   verificationStatus: DocsDomainVerificationStatus;
+  certificateMethod: DocsDomainCertificateMethod | null;
+  routingStatus: DocsDomainRoutingStatus;
 }
 
 interface PreviewChannelRow {
@@ -327,7 +332,8 @@ function resolveProductionDeployment(input: {
       (domain) =>
         isCustomerDocsDomainKind(domain.kind) &&
         domain.status === "active" &&
-        domain.verificationStatus === "verified",
+        domain.verificationStatus === "verified" &&
+        !waitsForDnsChange(domain),
     )
     .map((domain) => ({
       hostname: docsDomainAddress(domain),

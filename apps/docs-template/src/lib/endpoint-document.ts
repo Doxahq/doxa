@@ -115,6 +115,11 @@ function optionalParameterProps(
   };
 }
 
+/** `user.` for the parts of an object, and `users[].` for the parts of a list. */
+function partPrefix({ name, type }: ApiParameterDefinition): string {
+  return /\[\]|array|list/i.test(type) ? `${name}[].` : `${name}.`;
+}
+
 function toRequestSample(node: RuntimeMdxElementNode): EndpointCodeSample {
   return {
     client: stringProp(node, "client") ?? "curl",
@@ -149,7 +154,11 @@ export function splitEndpointDocument(
   const responses: EndpointCodeSample[] = [];
   let baseUrl: string | undefined;
 
-  function walk(nodes: RuntimeMdxNode[]): RuntimeMdxNode[] {
+  /** `parent` is the field that holds these nodes: a field in it is one of its parts, `user.name`. */
+  function walk(
+    nodes: RuntimeMdxNode[],
+    parent?: ApiParameterDefinition
+  ): RuntimeMdxNode[] {
     const kept: RuntimeMdxNode[] = [];
 
     for (const node of nodes) {
@@ -172,17 +181,21 @@ export function splitEndpointDocument(
         baseUrl = stringProp(node, "baseUrl") ?? baseUrl;
       }
 
+      let field = parent;
       if (node.name === "ApiParam") {
-        parameters.push({
-          name: stringProp(node, "name") ?? "",
+        const name = stringProp(node, "name") ?? "";
+        const location = stringProp(node, "location") ?? parent?.location;
+        field = {
+          name: parent ? `${partPrefix(parent)}${name}` : name,
           type: stringProp(node, "type") ?? "string",
-          location: toParameterLocation(stringProp(node, "location")),
+          location: toParameterLocation(location),
           required: node.props?.required === true,
           ...optionalParameterProps(node),
-        });
+        };
+        parameters.push(field);
       }
 
-      kept.push({ ...node, children: walk(node.children ?? []) });
+      kept.push({ ...node, children: walk(node.children ?? [], field) });
     }
 
     return kept;

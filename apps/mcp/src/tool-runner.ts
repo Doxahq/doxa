@@ -44,6 +44,8 @@ export const QUOTA_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   "list_projects",
   "get_account",
   "create_project",
+  "import_docs",
+  "get_import",
   "list_github_repositories",
 ]);
 

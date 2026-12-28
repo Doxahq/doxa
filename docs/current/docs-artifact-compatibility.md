@@ -97,6 +97,72 @@ When the docs runtime meets an unsupported version:
 This case is a deploy-order bug. The renderer must always deploy before a
 writer that produces a new schema version.
 
+## Navigation Depth
+
+`settings/documents.json` and `settings/documents.{section}.json` stay flat
+lists of headings, pages and spacers. A heading or a page can have an optional
+`depth`, an integer from 1 to 5. No `depth` means 0. The rules live in
+`packages/contracts/src/docs-navigation-tree.ts`, and every reader and writer
+uses that module.
+
+- The `depth` of a page is its level inside its top-level group. A page with a
+  deeper page right after it is the parent of that page.
+- A heading with `depth` k is a nested group at level k - 1. It holds the
+  nodes after it with level k or more, up to the first node with a smaller
+  level.
+- A heading without `depth` starts a new top-level group.
+- The group of a page is its nearest heading. A group can go on after a
+  nested group ends.
+
+The field is additive, so it does not change the schema version:
+
+- A reader that does not know `depth` shows the same pages in the same order,
+  in a flat list.
+- A reader that knows it ignores a value that is not a positive integer, and
+  limits a larger one to 5. A site without `depth` renders exactly as before.
+- The content API adds `depth` and `pageDepths` to a navigation group. A group
+  that goes on after a nested group is listed again with the same
+  `groupIndex`.
+
+The public route data is a strict contract, so an older browser bundle or
+dispatcher rejects a `depth`. Deploy in this order:
+
+1. `apps/docs-runtime`, `apps/docs-template`, `apps/docs-dispatcher` and
+   `apps/docs-prerenderer`.
+2. `apps/api`, `apps/mcp` and `apps/web`.
+3. The first writer that emits `depth`, such as the docs import.
+
+After a site with `depth` is published, do not roll the readers back to a
+build from before step 1.
+
+## Components And Image Options Of The Docs Import
+
+The import copies the content of another tool one to one, so the renderer
+learned some new parts. All are additive, so the schema version does not
+change. The rules live in `packages/mdx-runtime` and `packages/docs-prose`.
+
+- New components: `Accordion`, `Badge`, `Column`, `Columns`, `Icon`,
+  `TextStyle` and `Tooltip`. `Card` has a new prop, `iconImage`. A `Note` with `title=""` shows
+  no title.
+- New Markdown output: strikethrough (`del`), the check box of a task list
+  (`input`), the first number of an ordered list, and the alignment of a table
+  column. A published page that already uses this Markdown shows it now.
+- Image options in the fragment of the image URL:
+  `![Logo](/assets/logo.png#width=240,align=center)`. The options are `width`
+  (pixels, a percentage or `auto`), `zoom`, `align`, `inline` and
+  `theme=light|dark`. A fragment with any other part belongs to the URL and
+  stays as it is. An older reader draws the image at the full width.
+
+An older renderer does not know the new component names, and the public route
+data is a strict contract. Deploy in this order:
+
+1. `apps/docs-runtime`, `apps/docs-template`, `apps/docs-dispatcher` and
+   `apps/docs-prerenderer`.
+2. `apps/api`, `apps/mcp` and `apps/web`.
+
+After an import published a site, do not roll the readers back to a build from
+before step 1.
+
 ## The Storage Format
 
 The schema version describes the content of an artifact set. The storage

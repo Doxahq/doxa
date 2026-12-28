@@ -26,7 +26,7 @@ const DOXABOT_CARDS = [
 /** The Doxabot page until every card's data is there. */
 export function ProjectDoxabotSkeleton() {
   return (
-    <PageBodySkeleton label="Loading Doxabot" className="max-w-4xl">
+    <PageBodySkeleton label="Loading Doxabot">
       <PageHeadingSkeleton label="Project" title="Doxabot" titleTag={<BetaTag />} description={DOXABOT_PAGE_DESCRIPTION} />
       <div className="flex gap-2">
         <Bar width="8.5rem" height="2.25rem" className="rounded-md" />
@@ -71,7 +71,7 @@ export function ProjectDoxabotSkeleton() {
 /** The instructions editor: back link, heading, the form sections and the side column. */
 export function DoxabotInstructionsSkeleton() {
   return (
-    <PageBodySkeleton label="Loading instructions" className="max-w-6xl">
+    <PageBodySkeleton label="Loading instructions">
       <TextBar width="4.5rem" className="text-sm" />
       <PageHeadingSkeleton label="Doxabot" title="Instructions" description={INSTRUCTIONS_PAGE_DESCRIPTION} />
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">

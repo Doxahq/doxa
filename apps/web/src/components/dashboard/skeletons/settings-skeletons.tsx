@@ -20,7 +20,7 @@ const SETTINGS_CARDS = [
 /** Project Settings until every card's data is there. */
 export function ProjectSettingsSkeleton() {
   return (
-    <PageBodySkeleton label="Loading settings" className="max-w-4xl">
+    <PageBodySkeleton label="Loading settings">
       <PageHeadingSkeleton
         label="Project"
         title="Settings"
@@ -61,7 +61,7 @@ export function ProjectSettingsSkeleton() {
 /** Agent approvals settings: back link, heading, and the rows of the settings list. */
 export function ProjectApprovalsSkeleton() {
   return (
-    <PageBodySkeleton label="Loading approval settings" className="max-w-3xl">
+    <PageBodySkeleton label="Loading approval settings">
       <TextBar width="4.5rem" className="text-sm" />
       <PageHeadingSkeleton
         label="Project settings"

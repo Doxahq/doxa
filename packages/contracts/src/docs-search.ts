@@ -142,16 +142,24 @@ export function isDocsSearchIndexKeyOfSite(
 }
 
 /**
- * A resolution without its search target. Public page cache keys and the warm
- * job's "live version changed" test use the resolution, and a search change
- * must not make pages cold or start a warm job.
+ * A resolution without its search target and its search engine visibility.
+ * Public page cache keys and the warm job's "live version changed" test use
+ * the resolution, and a search change must not make pages cold or start a warm
+ * job. The gateway adds the `noindex` header after the cache.
  */
 export function withoutSearchTarget<
-  T extends { searchProvider?: unknown; searchIndexKey?: unknown },
->(resolution: T): Omit<T, "searchProvider" | "searchIndexKey"> {
+  T extends {
+    searchProvider?: unknown;
+    searchIndexKey?: unknown;
+    hiddenFromSearchEngines?: unknown;
+  },
+>(
+  resolution: T,
+): Omit<T, "searchProvider" | "searchIndexKey" | "hiddenFromSearchEngines"> {
   const {
     searchProvider: _provider,
     searchIndexKey: _indexKey,
+    hiddenFromSearchEngines: _hidden,
     ...rest
   } = resolution;
   return rest;

@@ -28,7 +28,12 @@ import {
   PlanLimitError,
 } from "@doxahq/api/services/billing/mcp-billing";
 import { RATE_LIMIT_RETRY_AFTER_SECONDS } from "./rate-limit";
-import { describeDocsContentError, describeDenial } from "./error-messages";
+import {
+  describeDenial,
+  describeDocsContentError,
+  describeImportError,
+  type ImportToolErrorCode,
+} from "./error-messages";
 import { PlatformActionError } from "./services/platform-actions";
 
 export type ToolErrorCode =
@@ -41,6 +46,7 @@ export type ToolErrorCode =
   | CreateProjectErrorCode
   | ProjectDeletionErrorCode
   | CreateCustomDocsDomainErrorCode
+  | ImportToolErrorCode
   | "domain_provider_error"
   | "generation_active"
   | BillingToolErrorCode
@@ -349,6 +355,8 @@ function describePlatformActionError(error: unknown): ErrorFields | null {
   if (error.code === "mdx_invalid") {
     return describeDocsContentError(new DocsContentError("mdx_invalid", error.message));
   }
+  const importError = describeImportError(error.code, error.message);
+  if (importError) return importError;
   return { code: "action_failed", message: error.message, details: { reason: error.code } };
 }
 

@@ -20,14 +20,20 @@ export interface SubLinkRoute {
   noLink?: true;
 }
 
-export default function SubLink(props: SubLinkRoute & { isSheet: boolean }) {
+export default function SubLink(
+  props: SubLinkRoute & {
+    isSheet: boolean;
+    /** Leaves room for the button that opens the pages below this one. */
+    hasToggle?: boolean;
+  }
+) {
   const docsSidebarLinkPreload = createDocsSidebarLinkPreload(
     useSiteConfig().features
   );
   const location = useLocation();
   const path = location.pathname;
 
-  const { title, href, icon, badge, noLink, isSheet } = props;
+  const { title, href, icon, badge, noLink, isSheet, hasToggle } = props;
   const isActive = path === href;
   const displayTitle = sidebarNavTitle(title, badge);
 
@@ -40,7 +46,8 @@ export default function SubLink(props: SubLinkRoute & { isSheet: boolean }) {
       className={cn(
         "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground/80 hover:bg-muted hover:text-foreground",
         isActive &&
-          "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary"
+          "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary",
+        hasToggle && "pr-8"
       )}
     >
       <SidebarNavMarker icon={icon} badge={badge} />

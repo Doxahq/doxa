@@ -488,6 +488,7 @@ When to reach for which component:
 - \`<Step>\` + \`<StepItem>\` — for any sequential procedure of 3+ actions (quickstart walkthroughs, configuration setup, deployment steps). Write ONE \`<Step>\` with no props, and one \`<StepItem title="…">\` per step inside it; the step's text and code blocks go inside its \`<StepItem>\`. \`<Step>\` has no \`title\` prop: \`<Step title="…">\` drops the title and numbers every paragraph and code block as a separate step.
 - \`<Card>\` — to surface 2-6 navigation links at the end of a section ("What's next", "Related guides", "API reference").
 - \`<Note>\` — for callouts: gotchas, deprecations, security caveats, breaking-change notices. Set \`type="warning"\`, \`type="danger"\`, or \`type="info"\` for the visual variant. There is **no** \`<Warning>\`, \`<Tip>\`, \`<Callout>\`, \`<Banner>\`, or \`<Alert>\` component — those will fail to render. Always use \`<Note type="warning">…</Note>\` for warnings.
+- \`<Accordion title="…">\` — only for FAQ-like optional details that most readers skip. Never put required steps, warnings, or main content in one.
 - \`<FileTree>\` — for any directory-structure illustration of 4+ entries.
 - \`<Mermaid>\` — only when the page is explicitly about architecture and a diagram meaningfully clarifies a flow that prose alone cannot.
 - \`<ApiEndpoint>\`, \`<ApiRequestExample>\`, \`<ApiResponseExample>\`, \`<ApiParams>\`, and \`<ApiParam>\` are reserved for deterministic REST reference blocks. The generator emits them from analyzed API evidence; writers must not author them by hand.

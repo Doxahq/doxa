@@ -2,6 +2,7 @@ import type {
   ContentTreeGroup,
   ContentTreeSection,
 } from "~/lib/dashboard/content-navigation"
+import { contentGroupPages } from "~/lib/dashboard/content-tree-nodes"
 import type { ContentStructureActions } from "~/lib/dashboard/use-content-structure"
 import type { ContentStructureDialogRequest } from "~/components/dashboard/content/content-structure-dialog"
 import type { ContentDeleteConfirmationValue } from "~/components/dashboard/content/content-delete-confirmation"
@@ -152,7 +153,7 @@ export function deleteGroupRequest(
 ): ContentDeleteConfirmationValue {
   return {
     target: `the group ${group.heading ?? ""}`,
-    pageCount: group.pages.length,
+    pageCount: contentGroupPages(section, group.groupIndex).length,
     onConfirm: async () => {
       if (group.groupIndex === null) return
       await structure?.deleteGroup(section.slug, group.groupIndex)

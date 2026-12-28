@@ -118,6 +118,28 @@ Create one client and reuse it.
 </Step>
 ````
 
+### Accordions (`Accordion`)
+
+Use an accordion for optional details that most readers skip, such as the answers of an FAQ. The reader sees only the title until they open it.
+
+```jsx
+<Accordion title="Can I change the region later?">
+
+Yes. Open the project settings and choose another region.
+
+</Accordion>
+
+<Accordion title="Does an export include deleted files?">
+
+No. An export holds only the files that exist now.
+
+</Accordion>
+```
+
+**Props**: `title` (string, required), `defaultOpen?` (boolean)
+
+Accordions in a row draw as one group. Give each one a title that says what is inside. Never put required steps, warnings, or the main content of a page in an accordion.
+
 ### Tabs (`Tabs`, `TabsList`, `TabsTrigger`, `TabsContent`)
 
 Use tabs for alternatives that reach the same goal: package managers, languages, operating systems, or platforms.

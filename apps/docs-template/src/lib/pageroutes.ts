@@ -11,14 +11,16 @@ export type Paths =
       badge?: string;
       noLink?: true;
       heading?: string;
+      depth?: number;
       /**
-       * Nesting is temporarily disabled in the sidebar.
+       * An old form of nesting, which the sidebar shows flat. `depth` nests.
        * Items are kept in the type for backward compatibility.
        */
       items?: Paths[];
     }
   | {
       heading: string;
+      depth?: number;
     }
   | {
       spacer: true;

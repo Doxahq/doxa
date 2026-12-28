@@ -173,10 +173,27 @@ describe("docs domain routes", () => {
     await expect(response.json()).resolves.toEqual({ domain: createDomain() });
   });
 
-  test("rejects invalid create payloads before repository writes", async () => {
+  test("passes the certificate method of a live site to the lifecycle", async () => {
+    await worker.fetch(
+      createMutationRequest("/projects/11111111-1111-4111-8111-111111111111/docs-domains", {
+        body: JSON.stringify({ hostname: "docs.example.com", certificateMethod: "txt" }),
+      }),
+      createEnv({ DOCS_BASE_DOMAIN: "doxa.page" }),
+      createExecutionContext(),
+    );
+
+    expect(
+      mocks.docsDomainLifecycleService.createCustomDomain,
+    ).toHaveBeenCalledWith(expect.objectContaining({ certificateMethod: "txt" }));
+  });
+
+  test.each([
+    { hostname: "" },
+    { hostname: "docs.example.com", certificateMethod: "email" },
+  ])("rejects the invalid create payload %j before repository writes", async (payload) => {
     const response = await worker.fetch(
       createMutationRequest("/projects/11111111-1111-4111-8111-111111111111/docs-domains", {
-        body: JSON.stringify({ hostname: "" }),
+        body: JSON.stringify(payload),
       }),
       createEnv(),
       createExecutionContext(),
@@ -319,6 +336,7 @@ describe("docs domain routes", () => {
       userId: "user-1",
       projectId: "11111111-1111-4111-8111-111111111111",
       domainId: "domain-1",
+      isRequested: true,
     });
     await expect(response.json()).resolves.toEqual({
       domain: createDomain({ verificationStatus: "verified" }),

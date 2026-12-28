@@ -14,6 +14,7 @@ import {
 } from "~/lib/queries/dashboard"
 import { docsBranchListQueryOptions } from "~/lib/queries/docs-branches"
 import { doxabotInstructionsQueryOptions } from "~/lib/queries/doxabot-instructions"
+import { projectImportQueryOptions } from "~/lib/queries/docs-import"
 import { docsChatGapsQueryOptions, docsChatOverviewQueryOptions, docsChatQuestionsQueryOptions } from "~/lib/queries/docs-chat"
 import { generationReviewQueryOptions } from "~/lib/queries/generation-review"
 
@@ -26,6 +27,7 @@ export type ProjectPrefetchPage =
   | "doxabot"
   | "chat"
   | "requests"
+  | "import"
   | "settings"
 
 export interface ProjectPrefetchInput {
@@ -105,6 +107,8 @@ function projectPageRequests(
         queryClient.ensureQueryData(docsChatGapsQueryOptions(projectId)),
         queryClient.ensureQueryData(docsChatQuestionsQueryOptions(projectId, "all")),
       ]
+    case "import":
+      return [queryClient.ensureQueryData(projectImportQueryOptions(projectId))]
     // Settings reads the project detail, which the project layout loads.
     case "settings":
       return []

@@ -31,6 +31,7 @@ const outputDir = path.join(process.cwd(), "public", "search-data");
 
 interface MdxJsxFlowElement extends Node {
   name: string;
+  attributes?: { type: string; name?: string; value?: unknown }[];
   children?: Node[];
 }
 
@@ -159,6 +160,31 @@ function removeCustomComponents() {
   };
 }
 
+/**
+ * Puts the title of each accordion in the text, before its content. The title
+ * is an attribute, so the search text would lose it with the tag.
+ */
+export function flattenAccordions() {
+  return (tree: Node) => {
+    visit(
+      tree,
+      ["mdxJsxFlowElement", "mdxJsxTextElement"],
+      (node: Node, index: number | undefined, parent: Parent | undefined) => {
+        const element = node as MdxJsxFlowElement;
+        if (element.name !== "Accordion" || !parent || index === undefined) return;
+        const title = element.attributes?.find(({ name }) => name === "title")?.value;
+        const text = { type: "text", value: typeof title === "string" ? title : "" };
+        const heading: Node[] =
+          node.type === "mdxJsxFlowElement"
+            ? [{ type: "paragraph", children: [text] } as Node]
+            : [text, { type: "text", value: " " } as Node];
+        parent.children.splice(index, 1, ...heading, ...(element.children ?? []));
+        return index;
+      }
+    );
+  };
+}
+
 function stripMarkdown(text: string): string {
   return text
     .replace(/```[\s\S]*?```/g, " ")
@@ -255,6 +281,7 @@ async function processMdxFile(
   const processed = await unified()
     .use(remarkParse)
     .use(remarkMdx)
+    .use(flattenAccordions)
     .use(removeCustomComponents)
     .use(remarkStringify)
     .process(content);

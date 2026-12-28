@@ -17,6 +17,7 @@ import {
 import { BlockPreviewFrame, BlockPreviewPlaceholder } from "~/components/dashboard/content/write-editor/block-preview-frame"
 import { CardGroupView } from "~/components/dashboard/content/write-editor/card-group-view"
 import {
+  AccordionView,
   FileTreeView,
   MermaidView,
   StepItemView,
@@ -180,6 +181,7 @@ export const WRITE_NODE_VIEWS: WriteNodeViews = {
   mdxBlock: ReactNodeViewRenderer(MdxBlockView, { stopEvent: insideField }),
   steps: ReactNodeViewRenderer(StepsView),
   stepItem: ReactNodeViewRenderer(StepItemView),
+  accordion: ReactNodeViewRenderer(AccordionView),
   tabs: ReactNodeViewRenderer(TabsView, { stopEvent: insideField }),
   fileTree: ReactNodeViewRenderer(FileTreeView, { stopEvent: insideField }),
   mermaid: ReactNodeViewRenderer(MermaidView),

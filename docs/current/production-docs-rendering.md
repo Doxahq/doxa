@@ -268,6 +268,33 @@ reaches the renderer. The response has the type of the name's extension,
 Deploy the docs runtime before the renderer and the dispatcher. Until then,
 both pass the request on, and the image answers 404.
 
+## Search Engine Visibility
+
+An owner can hide the site's `<slug>.doxa.page` hostname from search engines
+(Site settings → SEO & sharing, or `GET` and `PUT
+/projects/:projectId/search-visibility` with `site.write` to change it). Use it
+while the same docs are live at another address.
+
+- `docs_sites.hidden_from_search_engines` holds the setting. A change commits
+  with a cache invalidation, which rewrites the site's hostname map entries.
+- `resolveDocsHost` adds `hiddenFromSearchEngines: true` only to the generated
+  `doxa.page` hostname. A custom domain and a subpath are never hidden.
+- The gateway adds `X-Robots-Tag: noindex, nofollow` after every cache
+  (`withDocsPreviewSearchPolicy`). `withoutSearchTarget` keeps the field out of
+  the cache keys and the warm job, so the change makes no page cold.
+- `robots.txt` stays open: a crawler must fetch a page to see the header.
+
+## Import Preview Bar
+
+The generation snapshot of an unclaimed docs import (its project belongs to
+`DOCS_IMPORT_PREVIEW_OWNER_ID`) resolves with `importPreview: { repository }`,
+and with nothing after its last visitor's link expires. The dispatcher sends
+the repository to the shared renderer in `x-doxa-internal-import-preview`, and
+the root route renders a bar at the bottom of the page that names the
+repository and says that the site is a copy. Snapshots never use the HTML,
+text or saved-output caches, so the bar cannot reach another site. Like every
+preview, the host answers `noindex`.
+
 ## Deployment Order
 
 `pnpm deploy:docs-template` uses this order:

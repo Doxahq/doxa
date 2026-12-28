@@ -179,7 +179,7 @@ function domainItem({ projectId, domains }: AttentionQueueInput): AttentionItem 
   const unhealthy = domains.filter((domain) => {
     if (!isCustomerDocsDomainKind(domain.kind)) return false
     const { label } = getDocsDomainStatus(domain).overall
-    return label === "Needs attention" || label === "Setting up"
+    return label !== "Ready" && label !== "Disabled"
   })
   const first = unhealthy[0]
   if (!first) return null
@@ -188,7 +188,9 @@ function domainItem({ projectId, domains }: AttentionQueueInput): AttentionItem 
     id: "domain",
     tone: status.overall.tone === "danger" ? "danger" : "warning",
     icon: Globe,
-    title: `${docsDomainAddress(first)} is not ready`,
+    title: status.overall.label === "Ready for the DNS change"
+      ? `${docsDomainAddress(first)} is ready for the DNS change`
+      : `${docsDomainAddress(first)} is not ready`,
     detail: status.summary,
     action: actionLink(
       <Link to="/dashboard/projects/$projectId/site/domains" params={{ projectId }}>

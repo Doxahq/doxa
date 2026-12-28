@@ -74,11 +74,18 @@ See [Protocol](#protocol) for what a client gets when the token lacks a scope.
 
 ## Tools
 
-34 tools in all (`TOOLS` in `apps/mcp/src/tools/index.ts`; the registry test
+38 tools in all (`TOOLS` in `apps/mcp/src/tools/index.ts`; the registry test
 checks the count).
 
 - Account and projects: `get_account`, `list_projects`, `get_project`,
   `list_github_repositories`, `create_project`, `delete_project`.
+- Docs import: `import_docs` creates a project from GitBook or Mintlify docs in
+  one call and waits up to 20 seconds. It takes the address of the live docs or
+  their repository. With the address, Doxa reads the published site and needs
+  `confirmOwnership: true`, which the agent sends only after the user says that
+  they own the docs or may copy them. `get_import` returns the status and the report of a longer
+  one, and the comparison with the live docs. Neither counts against the daily
+  quota. See [docs-import.md](docs-import.md).
 - Docs: `get_docs_structure`, `read_page`, `search_docs`, `write_page`,
   `edit_docs`, `upload_asset`, `create_asset_upload`, `finish_asset_upload`.
 - Branches: `list_branches`, `create_branch`, `get_branch_status`,
@@ -88,7 +95,9 @@ checks the count).
   `restore_publication`.
 - Approval requests: `get_approval_request`, `list_approval_requests`,
   `cancel_approval_request`.
-- Domains: `list_domains`, `add_domain`, `check_domain`, `remove_domain`.
+- Domains: `list_domains`, `add_domain`, `check_domain`, `remove_domain`. The
+  result has `nextStep` in words, and `setupRecords` for a
+  [prepared certificate](custom-domain-certificates.md).
 - Generation: `start_generation`, `get_generation`, `cancel_generation`.
 
 Rules:

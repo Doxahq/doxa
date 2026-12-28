@@ -20,7 +20,7 @@ export function RelatedPageNoteSkeleton() {
 /** The AI assistant page until its overview is there. */
 export function ProjectChatSkeleton() {
   return (
-    <PageBodySkeleton label="Loading AI assistant" className="max-w-4xl">
+    <PageBodySkeleton label="Loading AI assistant">
       <PageHeadingSkeleton label="Project" title="AI assistant" description={CHAT_PAGE_DESCRIPTION} />
       <section className="flex flex-col gap-4">
         <RelatedPageNoteSkeleton />

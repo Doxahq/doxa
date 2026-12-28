@@ -14,7 +14,7 @@ const billingApi = vi.hoisted(() => ({
 vi.mock("~/lib/billing-api", async (importOriginal) => ({ ...(await importOriginal<object>()), ...billingApi }))
 
 import { GenerationWelcome } from "~/components/dashboard/generation-welcome"
-import { StartProjectCard } from "~/components/dashboard/new-project/start-project-card"
+import { StartProjectChoices } from "~/components/dashboard/new-project/start-project-choices"
 import { ApiRequestError } from "~/lib/api-errors"
 import {
   AI_ACCESS_LOADING,
@@ -48,8 +48,8 @@ function withClient(children: ReactNode, client = new QueryClient({ defaultOptio
 }
 
 function renderCard(access: AiGenerationAccess) {
-  const handlers = { onGenerateFromRepository: vi.fn(), onCreateProject: vi.fn() }
-  render(withClient(<StartProjectCard isFirstProject access={access} {...handlers} />))
+  const handlers = { onGenerateFromRepository: vi.fn(), onImportDocs: vi.fn(), onCreateProject: vi.fn() }
+  render(withClient(<StartProjectChoices access={access} {...handlers} />))
   return handlers
 }
 
@@ -149,44 +149,54 @@ describe("Doxa Agent access", () => {
   })
 })
 
-describe("onboarding start card", () => {
-  test("billing inactive, trial or Pro: today's card, generation first", async () => {
+describe("onboarding start choices", () => {
+  test("billing inactive, trial or Pro: three cards, each opens its own dialog", async () => {
     const handlers = renderCard(AI_ACCESS_OPEN)
+    await userEvent.click(screen.getByRole("button", { name: "Import existing docs" }))
     await userEvent.click(screen.getByRole("button", { name: "Generate from a repository" }))
-    await userEvent.click(screen.getByRole("button", { name: "Create project" }))
+    await userEvent.click(screen.getByRole("button", { name: "Start from scratch" }))
+    expect(handlers.onImportDocs).toHaveBeenCalledOnce()
     expect(handlers.onGenerateFromRepository).toHaveBeenCalledOnce()
     expect(handlers.onCreateProject).toHaveBeenCalledOnce()
-    expect(screen.queryByText("You can rename or delete the project later.")).toBeNull()
     expect(screen.queryByText("Pro")).toBeNull()
     expect(screen.queryByRole("button", { name: /Pro trial/ })).toBeNull()
   })
 
-  test("Free: the same buttons in the same order; the note says the generation needs Pro, and no trial shows", async () => {
+  test("each card says when to use it", () => {
+    renderCard(AI_ACCESS_OPEN)
+    const generate = screen.getByRole("button", { name: "Generate from a repository" })
+    expect(generate.getAttribute("aria-haspopup")).toBe("dialog")
+    expect(generate.getAttribute("aria-describedby")).toBeTruthy()
+    expect(within(generate).getByText("Best when you have code and no docs yet.")).toBeTruthy()
+    expect(within(screen.getByRole("button", { name: "Import existing docs" })).getByText(/GitBook or Mintlify/)).toBeTruthy()
+  })
+
+  test("Free: the same cards in the same order; a PRO tag and no trial", async () => {
     const handlers = renderCard(FREE)
 
-    const generate = screen.getByRole("button", { name: "Generate from a repository" })
-    const create = screen.getByRole("button", { name: "Create project" })
-    expect(generate.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(generate.className).toContain("bg-foreground")
-    // A PRO tag on the button, kept out of its name; the reason is the dialog's alone.
+    const cards = ["Import existing docs", "Generate from a repository", "Start from scratch"].map((name) =>
+      screen.getByRole("button", { name }),
+    )
+    expect(screen.getAllByRole("button")).toEqual(cards)
+    const generate = cards[1]!
+    // A PRO tag on the card, kept out of its name; the reason is the dialog's alone.
     expect(within(generate).getByText("Pro").getAttribute("aria-hidden")).toBe("true")
-    expect(screen.queryByText("You can rename or delete the project later.")).toBeNull()
     expect(screen.queryByText(/needs Pro/)).toBeNull()
-    expect(screen.getByText(/Have code on GitHub\? Doxabot reads your repository/)).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Pro trial/ })).toBeNull()
 
     // The card only reports the click; the page decides that it opens the Pro trial dialog.
     await userEvent.click(generate)
     expect(handlers.onGenerateFromRepository).toHaveBeenCalledOnce()
-    await userEvent.click(create)
-    expect(handlers.onCreateProject).toHaveBeenCalledOnce()
     expect(billingApi.listBillingOffers).not.toHaveBeenCalled()
     expect(billingApi.createBillingCheckout).not.toHaveBeenCalled()
   })
 
-  test("loading: no button until the plan is known, so nothing swaps", () => {
+  test("loading: the generate card holds its place and is no button until the plan is known", () => {
     renderCard(AI_ACCESS_LOADING)
-    expect(screen.queryAllByRole("button")).toHaveLength(0)
+    expect(screen.queryByRole("button", { name: "Generate from a repository" })).toBeNull()
+    expect(screen.getByText("Generate from a repository")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Import existing docs" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Start from scratch" })).toBeTruthy()
   })
 })
 

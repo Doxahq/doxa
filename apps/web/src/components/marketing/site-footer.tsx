@@ -29,6 +29,9 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
       { label: "Docs Platform", to: "/" },
       { label: "MCP Server", to: "/mcp" },
       { label: "Pricing", to: "/pricing" },
+      { label: "Import docs", to: "/import" },
+      { label: "Move from GitBook", to: "/migrate/gitbook" },
+      { label: "Move from Mintlify", to: "/migrate/mintlify" },
     ],
   },
   {

@@ -18,6 +18,7 @@ import type {
   NamedDocsBranch,
   SyncDocsBranchInput,
 } from "@doxahq/contracts/docs-branches";
+import type { DocsImportDto } from "@doxahq/contracts/docs-import";
 import type { TeamSummary } from "@doxahq/contracts/teams";
 import type { Env } from "@doxahq/api/env";
 import type { BranchAgentIdentity } from "@doxahq/api/repositories/docs-branch-management";
@@ -52,6 +53,7 @@ import {
   createR2DocsContentStore,
   withRequestReadCache,
 } from "@doxahq/api/services/docs-content/store";
+import { findOwnImport } from "@doxahq/api/services/docs-import/import-reader";
 import { DocsDomainLifecycleService } from "@doxahq/api/services/docs-domain-lifecycle";
 import { TeamService } from "@doxahq/api/services/teams/team-service";
 import { mcpBillingFromEnv, type McpBilling } from "@doxahq/api/services/billing/mcp-billing";
@@ -152,6 +154,10 @@ export interface McpServices {
     ): Promise<DocsDomainCollectionDto | null>;
   };
   readonly generations: GenerationReader;
+  readonly imports: {
+    /** Only an import that this user asked for. */
+    findOwn(input: { id: string; userId: string }): Promise<DocsImportDto | null>;
+  };
   readonly teams: {
     /** The user's teams and roles, for get_account. */
     listForUser(userId: string): Promise<TeamSummary[]>;
@@ -200,6 +206,7 @@ export function createMcpServices(
     publications: { list: (input) => history.list(input) },
     domains: { listForProject: (input) => domains.listForProject(input) },
     generations: createGenerationReader(env),
+    imports: { findOwn: (input) => findOwnImport(env, input) },
     teams: { listForUser: (userId) => TeamService.fromEnv(env).list(userId) },
     billing: createBillingServices(env),
   };

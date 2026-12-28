@@ -19,6 +19,7 @@ import {
   ProjectOverviewSkeleton,
 } from "~/components/dashboard/skeletons/project-skeletons"
 import { ApprovalRequestSkeleton, ProjectRequestsSkeleton } from "~/components/dashboard/skeletons/request-skeletons"
+import { ProjectImportSkeleton } from "~/components/dashboard/skeletons/import-skeletons"
 import { DoxabotInstructionsSkeleton, ProjectDoxabotSkeleton } from "~/components/dashboard/skeletons/doxabot-skeletons"
 import { ProjectChatSkeleton } from "~/components/dashboard/skeletons/chat-skeletons"
 import { ProjectApprovalsSkeleton, ProjectSettingsSkeleton } from "~/components/dashboard/skeletons/settings-skeletons"
@@ -48,6 +49,7 @@ export const DASHBOARD_PENDING_VIEWS = {
   projectApprovals: ProjectApprovalsSkeleton,
   projectChat: ProjectChatSkeleton,
   projectDoxabot: ProjectDoxabotSkeleton,
+  projectImport: ProjectImportSkeleton,
   projectOverview: ProjectOverviewSkeleton,
   projectRequests: ProjectRequestsSkeleton,
   projectSettings: ProjectSettingsSkeleton,

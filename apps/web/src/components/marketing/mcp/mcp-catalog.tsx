@@ -11,7 +11,7 @@ export function McpCatalog() {
     <>
       <SectionHead
         label="Tool catalog"
-        chip="34 tools"
+        chip="38 tools"
         title={
           <>
             Everything your

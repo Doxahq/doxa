@@ -11,7 +11,7 @@ import {
 /** The Agent requests list: its heading, the filter row, and the first rows. */
 export function ProjectRequestsSkeleton() {
   return (
-    <PageBodySkeleton label="Loading requests" className="max-w-4xl">
+    <PageBodySkeleton label="Loading requests">
       <PageHeadingSkeleton
         label="Requests"
         title="Agent requests"
@@ -63,7 +63,7 @@ function FilterSkeleton({ label, width }: { label: string; width: string }): Rea
 /** One request before it loads: heading, what happens, details and the decision card. */
 export function ApprovalRequestSkeleton() {
   return (
-    <PageBodySkeleton label="Loading request" className="max-w-3xl">
+    <PageBodySkeleton label="Loading request">
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex min-w-0 flex-col gap-2">

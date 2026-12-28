@@ -7,6 +7,7 @@ import {
   isRendererApiRoute,
   withoutResponseCaching,
 } from "./cache-policy";
+import { hasOnlyPageDots } from "./page-path-dots";
 import {
   isSiteInRollout,
   parseRolloutMode,
@@ -63,8 +64,9 @@ const TEXT_ROUTE_CONTENT_TYPES: Readonly<Record<DocsTextRoute, string>> = {
 };
 
 const MARKDOWN_SUFFIX = ".md";
-// No dot, `%` or backslash: one `.md` suffix, no encoded or dot segments.
-const MARKDOWN_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
+// No `%` or backslash. `hasOnlyPageDots` checks the dots: one `.md` suffix,
+// and no dot segments.
+const MARKDOWN_SEGMENT_PATTERN = /^[A-Za-z0-9._~-]+$/;
 const REQUEST_DEPENDENT_HEADERS = ["cookie", "authorization", "range"] as const;
 const RESPONSE_CACHE_HEADERS = [
   "cache-control",
@@ -99,7 +101,7 @@ function isMarkdownPagePath(pathname: string): boolean {
     return false;
   }
   const pagePath = pathname.slice(0, -MARKDOWN_SUFFIX.length);
-  if (isRendererApiRoute(pagePath)) return false;
+  if (isRendererApiRoute(pagePath) || !hasOnlyPageDots(pagePath)) return false;
   return pagePath
     .slice(1)
     .split("/")
@@ -200,6 +202,8 @@ export function createCanonicalTextRequest(request: Request): Request {
   return new Request(`${url.origin}${url.pathname}`, {
     method: "GET",
     headers: { accept: "*/*" },
+    // The Markdown URL of a moved page redirects. The visitor follows it.
+    redirect: "manual",
   });
 }
 

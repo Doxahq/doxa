@@ -9,6 +9,7 @@ import {
 } from "@doxahq/contracts";
 import { createDb, schema, type DbEnv } from "@doxahq/db";
 import { and, eq } from "drizzle-orm";
+import { importedProjectSql } from "./docs-imports";
 import { isClearedGenerationBaseline } from "./generation-baseline-reset";
 import {
   repositoryConnectionIssue,
@@ -36,6 +37,8 @@ export interface DoxabotProjectSettingsState {
   projectId: string;
   ownerUserId: string;
   repository: DoxabotProjectRepositoryState;
+  /** The site came from a docs import, so Doxabot must not write to it. */
+  isImported: boolean;
   hasPublishedVersion: boolean;
   storedEnabled: boolean;
   mergeTrigger: DoxabotMergeTrigger;
@@ -80,6 +83,8 @@ export interface DoxabotAutomationContext {
    * the installation is suspended or uninstalled. Null when it can.
    */
   connectionIssue: RepositoryConnectionIssue | null;
+  /** The site came from a docs import, so Doxabot must not write to it. */
+  isImported: boolean;
   /** The site serves a published version. Previews need one to exist. */
   hasPublishedVersion: boolean;
   /**
@@ -173,6 +178,7 @@ export class DoxabotSettingsRepository
         // A left join: null when the project has no repository.
         productionBranch: optionalProductionBranchSql(),
         publishedVersionId: schema.docsSites.publishedVersionId,
+        isImported: importedProjectSql(this.db),
         storedEnabled: schema.doxabotAutomationSettings.enabled,
         mergeTrigger: schema.doxabotAutomationSettings.mergeTrigger,
         batchQuietMinutes: schema.doxabotAutomationSettings.batchQuietMinutes,
@@ -225,6 +231,7 @@ export class DoxabotSettingsRepository
               connectionIssue,
             }
           : { connected: false },
+      isImported: row.isImported,
       hasPublishedVersion: row.publishedVersionId !== null,
       storedEnabled: row.storedEnabled ?? false,
       mergeTrigger: row.mergeTrigger ?? DEFAULT_MERGE_SETTINGS.mergeTrigger,
@@ -301,6 +308,7 @@ export class DoxabotSettingsRepository
         mergeTrigger: schema.doxabotAutomationSettings.mergeTrigger,
         allowedBotLogins: schema.doxabotAutomationSettings.allowedBotLogins,
         publishedVersionId: schema.docsSites.publishedVersionId,
+        isImported: importedProjectSql(this.db),
         publishedSourceRevision: schema.docsVersions.sourceRevision,
         publishedVersionCreatedAt: schema.docsVersions.createdAt,
         generationBaselineResetAt:
@@ -374,6 +382,7 @@ export class DoxabotSettingsRepository
         installationStatus: row.installationStatus,
         disconnectedReason: row.repositoryDisconnectedReason,
       }),
+      isImported: row.isImported,
       hasPublishedVersion: row.publishedVersionId !== null,
       publishedBaseline: toPublishedPreviewBaseline(row),
     };

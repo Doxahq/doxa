@@ -56,6 +56,16 @@ DOCS_PREVIEW_GATE_ENABLED=false
 # CLOUDFLARE_CUSTOM_HOSTNAME_SSL_METHOD=http
 # CLOUDFLARE_CUSTOM_HOSTNAME_MIN_TLS_VERSION=1.2
 
+# Optional: docs search and docs chat on Typesense. Off in local development.
+# Turn it on with SEARCH_TYPESENSE_ENABLED=true and set the cluster: a local
+# container (see "Typesense" in docs/development.md) or a hosted one.
+# The host is a full origin with https://. Only localhost can use http://.
+# With the production cluster, local work reads and writes the live cluster.
+# SEARCH_TYPESENSE_ENABLED=true
+# SEARCH_TYPESENSE_HOST=http://localhost:8108
+# SEARCH_TYPESENSE_WRITE_KEY=local-typesense-key
+# SEARCH_TYPESENSE_SEARCH_KEY=local-typesense-key
+
 # Optional local bypass for local/* installation generation.
 LOCAL_GITHUB_TOKEN=replace-with-local-github-token
 

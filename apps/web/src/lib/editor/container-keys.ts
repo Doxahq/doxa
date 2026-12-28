@@ -4,8 +4,8 @@ import { TextSelection } from "@tiptap/pm/state"
 /**
  * Enter on an empty last line leaves a container, as in a list:
  *
- * - a note, a quote or a tab: the cursor moves to a new line after the note,
- *   the quote or the whole tab set;
+ * - a note, a quote, an accordion or a tab: the cursor moves to a new line
+ *   after the note, the quote, the accordion or the whole tab set;
  * - a step's body: a new step starts, with the cursor in its title;
  * - the empty title of the last, empty step: the step goes away and the
  *   cursor moves to a new line after the steps.
@@ -17,6 +17,7 @@ import { TextSelection } from "@tiptap/pm/state"
 const EXIT_LEVELS: Record<string, number> = {
   callout: 0,
   blockquote: 0,
+  accordionBody: 1,
   // A tab's panel sits in the tab set. The new line goes after the whole set.
   tabItem: 1,
 }

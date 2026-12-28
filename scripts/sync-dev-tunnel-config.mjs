@@ -55,6 +55,8 @@ function createIngressConfig() {
         { hostname, path: "^/me$", service: apiOrigin },
         { hostname, path: "^/github.*$", service: apiOrigin },
         { hostname, path: "^/projects.*$", service: apiOrigin },
+        // `/import/<token>` (one word) is the web page; `/imports` is the API.
+        { hostname, path: "^/imports(?:/.*)?$", service: apiOrigin },
         { hostname, path: "^/jobs.*$", service: apiOrigin },
         { hostname, path: "^/internal.*$", service: apiOrigin },
         { hostname, path: "^/health.*$", service: apiOrigin },

@@ -6,6 +6,7 @@ import {
   type EditableSiteConfig,
   type EditableTheme,
   DEFAULT_LAYOUT,
+  type DocsRedirect,
   type ResolvedLayout,
   type ResolvedTheme,
   type themeFileSchema,
@@ -49,6 +50,15 @@ export function withLayout(
 export function withHomePage(config: EditableSiteConfig, href: string): EditableSiteConfig {
   const { homePage: _previous, ...rest } = config
   return href ? { ...rest, homePage: href } : rest
+}
+
+/** Sets the redirects. An empty list is removed, so the config is as it was before the first one. */
+export function withRedirects(
+  config: EditableSiteConfig,
+  redirects: DocsRedirect[],
+): EditableSiteConfig {
+  const { redirects: _previous, ...rest } = config
+  return redirects.length > 0 ? { ...rest, redirects } : rest
 }
 
 /**

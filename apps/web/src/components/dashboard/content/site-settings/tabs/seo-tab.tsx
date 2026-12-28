@@ -2,6 +2,7 @@ import { AssetUploadField } from "~/components/dashboard/content/site-settings/f
 import { SettingsSection, TextInput } from "~/components/dashboard/content/site-settings/fields/controls"
 import { KeywordInput } from "~/components/dashboard/content/site-settings/fields/keyword-field"
 import { ValidatedField } from "~/components/dashboard/content/site-settings/fields/validated-field"
+import { SearchEngineVisibilitySection } from "~/components/dashboard/content/site-settings/search-engine-visibility-section"
 import { useSiteSettingsContext } from "~/components/dashboard/content/site-settings/site-settings-context"
 
 const KEYWORD_LIMIT = 20
@@ -26,6 +27,8 @@ export function SeoTab() {
           )}
         </ValidatedField>
       </SettingsSection>
+
+      <SearchEngineVisibilitySection />
 
       <SettingsSection title="Social sharing" description="How a link to the docs looks when someone shares it.">
         <AssetUploadField

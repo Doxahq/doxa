@@ -38,6 +38,7 @@ const privateProject: DoxabotProjectSettingsState = {
     productionBranch: "main",
     connectionIssue: null,
   },
+  isImported: false,
   hasPublishedVersion: true,
   storedEnabled: false,
   mergeTrigger: "batched",

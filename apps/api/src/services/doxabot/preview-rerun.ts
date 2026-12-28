@@ -184,10 +184,14 @@ export class PreviewGenerationRerunService {
         visibility: context.repositoryVisibility,
         connectionIssue: context.connectionIssue,
       },
+      isImported: context.isImported,
       hasPublishedVersion: context.hasPublishedVersion,
       storedEnabled: context.storedEnabled,
     });
-    if (!eligibility.available) return { outcome: "blocked", reason: "previews_unavailable" };
+    if (!eligibility.available) {
+      const isImported = eligibility.reason === "import_not_adopted";
+      return { outcome: "blocked", reason: isImported ? "import_not_adopted" : "previews_unavailable" };
+    }
 
     const concurrencyKey = previewConcurrencyKey({
       projectId: previous.projectId,

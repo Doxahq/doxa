@@ -66,6 +66,29 @@ export function describeDocsContentError(error: DocsContentError): ErrorFields {
   };
 }
 
+const IMPORT_HINTS = {
+  import_not_adopted:
+    "Do not start a generation for this project. Change its pages on a branch with write_page or edit_docs.",
+  repository_app_required:
+    "Ask the user to install the Doxa GitHub App on this repository at https://doxa.so/dashboard/projects/new, then call import_docs again.",
+  docs_site_unreadable:
+    "Check the address with the user. If it is right, ask the user for the GitHub repository of the docs, and call import_docs with it.",
+  repository_unknown: "Ask the user for the GitHub repository of the docs, then call import_docs with it.",
+  docs_site_blocked:
+    "Tell the user that the site refused the Doxa reader. If they own it, they can allow DoxaImporter in its bot settings. Or ask for the GitHub repository of the docs and call import_docs with it.",
+  ownership_not_confirmed:
+    "Ask the user whether they own these docs, or have the right to copy them. Only if they say yes, call import_docs again with confirmOwnership true.",
+  site_too_large: "Tell the user that the site has more pages than Doxa reads at once. Ask for the GitHub repository of the docs, and call import_docs with it.",
+} as const;
+
+export type ImportToolErrorCode = keyof typeof IMPORT_HINTS;
+
+/** Null for another code. */
+export function describeImportError(code: string, message: string): ErrorFields | null {
+  const known = Object.keys(IMPORT_HINTS).find((key): key is ImportToolErrorCode => key === code);
+  return known ? { code: known, message, hint: IMPORT_HINTS[known] } : null;
+}
+
 /** Keeps only flat scalar fields, so no nested service data leaks out. */
 export function toDetails(value: unknown): ToolErrorDetails | undefined {
   if (typeof value !== "object" || value === null) return undefined;

@@ -4,6 +4,7 @@ import { BetaTag } from "~/components/dashboard/beta-tag"
 import { PageBody, PageHeading } from "~/components/dashboard/dashboard-header"
 import { AllowedBotsCard } from "~/components/dashboard/doxabot/allowed-bots-card"
 import { DoxabotAutomationWarningBanner } from "~/components/dashboard/doxabot/automation-warning-banner"
+import { DoxabotImportNotice } from "~/components/dashboard/import/doxabot-import-notice"
 import { DoxabotPageActions } from "~/components/dashboard/doxabot/doxabot-page-actions"
 import { DoxabotStatusRow } from "~/components/dashboard/doxabot/doxabot-status-row"
 import { GenerationCacheCard } from "~/components/dashboard/doxabot/generation-cache-card"
@@ -18,6 +19,7 @@ import {
 import { getDoxabotAutomationNotice } from "~/lib/dashboard/doxabot-model"
 import { getDoxabotStatusFacts } from "~/lib/dashboard/doxabot-status-model"
 import { useIsFirstLoad } from "~/lib/dashboard/use-first-load"
+import { useIsDoxabotBlockedByImport } from "~/lib/dashboard/use-doxabot-import-block"
 import { useProjectCapabilities } from "~/lib/dashboard/use-project-capabilities"
 import {
   projectDetailQueryOptions,
@@ -39,9 +41,20 @@ export function ProjectDoxabotPage({ projectId }: { projectId: string }) {
   // page does not wait for it: only the branch picker uses it.
   usePrefetchQuery(projectRepositoryBranchesQueryOptions(projectId))
   const { can } = useProjectCapabilities(projectId)
+  const isBlockedByImport = useIsDoxabotBlockedByImport(projectId)
 
   const isFirstLoad = useIsFirstLoad([detailQuery, doxabotQuery, cacheQuery, instructionsQuery])
   if (isFirstLoad) return <ProjectDoxabotSkeleton />
+
+  // Nothing below has an effect while Doxabot cannot run here.
+  if (isBlockedByImport) {
+    return (
+      <PageBody>
+        <PageHeading label="Project" title="Doxabot" titleTag={<BetaTag />} description={DOXABOT_PAGE_DESCRIPTION} />
+        <DoxabotImportNotice projectId={projectId} />
+      </PageBody>
+    )
+  }
 
   const project = detailQuery.data?.project ?? null
   const instructions = instructionsQuery.data?.current ?? null
@@ -54,7 +67,7 @@ export function ProjectDoxabotPage({ projectId }: { projectId: string }) {
   const automationNotice = getDoxabotAutomationNotice(doxabotQuery.data ?? null)
 
   return (
-    <PageBody className="max-w-4xl">
+    <PageBody>
       <PageHeading label="Project" title="Doxabot" titleTag={<BetaTag />} description={DOXABOT_PAGE_DESCRIPTION} />
       <DoxabotPageActions projectId={projectId} canRun={can("generation.run") && Boolean(project?.repositoryFullName)} />
 

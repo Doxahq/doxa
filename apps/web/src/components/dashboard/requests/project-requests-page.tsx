@@ -42,7 +42,7 @@ export function ProjectRequestsPage({ projectId }: { projectId: string }) {
   if (isFirstLoad) return <ProjectRequestsSkeleton />
 
   return (
-    <PageBody className="max-w-4xl">
+    <PageBody>
       <PageHeading
         label="Requests"
         title="Agent requests"
@@ -65,7 +65,6 @@ export function ProjectRequestsPage({ projectId }: { projectId: string }) {
           isFiltered ? (
             <EmptyState
               icon={<Bot />}
-              className="max-w-none"
               title="No matching requests"
               description="No request matches these filters."
               action={
@@ -83,7 +82,6 @@ export function ProjectRequestsPage({ projectId }: { projectId: string }) {
           ) : (
             <EmptyState
               icon={<Bot />}
-              className="max-w-none"
               title="No requests"
               description="When an agent asks to publish or change this project, the request shows here."
             />

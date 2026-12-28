@@ -397,6 +397,27 @@ describe("bridge", () => {
     await expect(bridgeCall(env, "DOCS_CACHE_INVALIDATOR", "getWarmStatus", [{ siteId: "site-1" }])).rejects.toThrow(/not a method/);
   });
 
+  it("forwards the site reader's calls, with the bytes of a file", async () => {
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    const file = { ok: true, url: "https://docs.acme.com/a.png", finalUrl: "https://docs.acme.com/a.png", contentType: "image/png", bytes };
+    const readBytes = vi.fn(async () => [file]);
+    const readText = vi.fn(async () => [{ ok: false, url: "https://docs.acme.com/x", status: null, reason: "robots" }]);
+    const env = createEnv({ SITE_READER: { readBytes, readText } as unknown as Service });
+
+    await expect(bridgeCall(env, "SITE_READER", "readBytes", [["https://docs.acme.com/a.png"]])).resolves.toEqual([file]);
+    await expect(bridgeCall(env, "SITE_READER", "readText", [["https://docs.acme.com/x"]])).resolves.toEqual([
+      { ok: false, url: "https://docs.acme.com/x", status: null, reason: "robots" },
+    ]);
+    expect(readBytes).toHaveBeenCalledWith(["https://docs.acme.com/a.png"]);
+    await expect(bridgeCall(env, "SITE_READER", "fetch", [])).rejects.toThrow(/HTTP 404/);
+  });
+
+  it("binds the site reader's entrypoint in development and production", () => {
+    const binding = { binding: "SITE_READER", service: "doxa-site-reader", entrypoint: "SiteReader" };
+    expect(wranglerConfig.services).toContainEqual(binding);
+    expect(wranglerConfig.env.production.services).toContainEqual(binding);
+  });
+
   it("forwards a fetch to the agent container at the forward URL", async () => {
     const containerFetch = vi.fn(async (request: Request) => new Response(`${request.method} ${request.url}`));
     const env = createEnv({ AGENT_CONTAINER: { fetch: containerFetch } as unknown as Fetcher });

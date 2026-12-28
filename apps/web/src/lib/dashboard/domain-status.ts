@@ -1,4 +1,8 @@
-import type { DocsDomainDto } from "@doxahq/contracts"
+import {
+  docsDomainPreparationStage,
+  preparesCertificateFirst,
+  type DocsDomainDto,
+} from "@doxahq/contracts"
 
 export type DocsDomainStageState = "ready" | "checking" | "failed"
 export type DocsDomainStatusTone = "muted" | "success" | "warning" | "danger"
@@ -11,7 +15,13 @@ export interface DocsDomainStage {
 
 export interface DocsDomainStatusView {
   overall: {
-    label: "Ready" | "Setting up" | "Needs attention" | "Disabled"
+    label:
+      | "Ready"
+      | "Setting up"
+      | "Ready for the DNS change"
+      | "Waiting for the URL check"
+      | "Needs attention"
+      | "Disabled"
     tone: DocsDomainStatusTone
   }
   stages: DocsDomainStage[]
@@ -95,10 +105,35 @@ function getHostnameStatus(domain: DocsDomainDto): DocsDomainStatusView {
     }
   }
 
+  if (preparesCertificateFirst(domain)) {
+    return { ...getPreparationProgress(domain), stages }
+  }
+
   return {
     overall: { label: "Setting up", tone: "warning" },
     stages,
     summary: "Complete the DNS setup, then check again to validate the hostname, certificate, and delivery.",
+  }
+}
+
+/** The certificate comes before the DNS change, so a waiting domain is not a broken one. */
+function getPreparationProgress(domain: DocsDomainDto): Pick<DocsDomainStatusView, "overall" | "summary"> {
+  switch (docsDomainPreparationStage(domain)) {
+    case "ready_for_dns":
+      return {
+        overall: { label: "Ready for the DNS change", tone: "success" },
+        summary: "The certificate is ready. Change the CNAME record when you want to move your docs to Doxa.",
+      }
+    case "locked":
+      return {
+        overall: { label: "Waiting for the URL check", tone: "warning" },
+        summary: "The certificate is ready. Resolve the old URLs of your import before you move your docs.",
+      }
+    default:
+      return {
+        overall: { label: "Setting up", tone: "warning" },
+        summary: "Your live site stays where it is while Doxa prepares the certificate.",
+      }
   }
 }
 
@@ -158,8 +193,13 @@ function getDeliveryStage(domain: DocsDomainDto): DocsDomainStage {
   return {
     label: "Delivery",
     state: "checking",
-    detail: domain.verificationStatus === "verified" ? "Waiting for check" : "Waiting for TLS",
+    detail: getPendingDeliveryDetail(domain),
   }
+}
+
+function getPendingDeliveryDetail(domain: DocsDomainDto): string {
+  if (domain.providerSslStatus === "active" && preparesCertificateFirst(domain)) return "Waiting for the DNS change"
+  return domain.verificationStatus === "verified" ? "Waiting for check" : "Waiting for TLS"
 }
 
 function isManagedDomainReady(domain: DocsDomainDto): boolean {

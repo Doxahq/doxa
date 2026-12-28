@@ -267,6 +267,11 @@ function createClient(connection: TypesenseConnection) {
 
 /** The host is operator configuration. It still must be a plain origin. */
 function parseOrigin(host: string): string {
+  if (!URL.canParse(host)) {
+    throw new SearchProviderError(
+      "The Typesense host must be a full origin that starts with https://.",
+    );
+  }
   const url = new URL(host);
   const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !(isLocal && url.protocol === "http:")) {

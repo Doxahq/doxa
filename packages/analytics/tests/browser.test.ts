@@ -59,6 +59,8 @@ describe("scrubAnalyticsUrl", () => {
     ["https://doxa.so/email/unsubscribe?token=abc&kind=digest", "https://doxa.so/email/unsubscribe"],
     ["https://doxa.so/invite/inv_secret", "https://doxa.so/invite/:token"],
     ["https://doxa.so/invite/inv_secret/accept", "https://doxa.so/invite/:token/accept"],
+    ["https://doxa.so/import/secret_token", "https://doxa.so/import/:token"],
+    ["https://doxa.so/import?repo=acme/docs", "https://doxa.so/import"],
     ["https://doxa.so/approve/req_123", "https://doxa.so/approve/:requestId"],
     ["https://doxa.so/oauth/consent?client_id=x&code=y", "https://doxa.so/oauth/consent"],
     ["https://doxa.so/?utm_source=x&utm_campaign=launch&ref=y", "https://doxa.so/?utm_source=x&utm_campaign=launch"],

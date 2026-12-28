@@ -65,12 +65,12 @@ describe("page href from slug", () => {
 })
 
 describe("page slug error", () => {
-  test.each(["intro", "getting-started", "guides/setup", "v2"])("accepts %s", (slug) => {
+  test.each(["intro", "getting-started", "guides/setup", "v2", "API/v1.2/my_page", "2024-notes", "a--b"])("accepts %s", (slug) => {
     expect(pageSlugError(slug)).toBeNull()
   })
 
-  test.each(["", "Intro", "two  words", "a--b", "-a", "a/", "/a", "2fa"])("refuses %j", (slug) => {
-    expect(pageSlugError(slug)).toMatch(/lowercase letters/)
+  test.each(["", "two  words", "-a", "a/", "/a", "_a", ".a", "a/../b", "a%2Fb", "guide.mdx"])("refuses %j", (slug) => {
+    expect(pageSlugError(slug)).toMatch(/letters, numbers/)
   })
 })
 

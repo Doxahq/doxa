@@ -12,7 +12,7 @@ vi.mock("cloudflare:workers", () => ({
 const handlers = vi.hoisted(() => ({
   accessGate: vi.fn(async (): Promise<Response | null> => null),
   rawMarkdown: vi.fn(async () => null),
-  redirect: vi.fn(() => null),
+  redirect: vi.fn((): Response | null => null),
   start: vi.fn(async () => new Response("rendered")),
   warmHighlighter: vi.fn(),
   preloadGrammars: vi.fn(),
@@ -91,6 +91,69 @@ describe("docs renderer server", () => {
       "/guide",
       expect.any(Object)
     );
+  });
+
+  test.each([
+    ["acme/docs", { repository: "acme/docs" }],
+    ['acme/"><script>', undefined],
+    [null, undefined],
+  ])("reads the import preview header %s", async (value, importPreview) => {
+    await server.fetch(
+      new Request("https://acme--0123456789ab.doxa.page/guide", {
+        headers: value ? { "x-doxa-internal-import-preview": value } : {},
+      })
+    );
+
+    const [, options] = handlers.start.mock.calls[0] as unknown as [
+      Request,
+      { context: Record<string, unknown> },
+    ];
+    expect(options.context.importPreview).toEqual(importPreview);
+  });
+
+  describe("a path below /docs", () => {
+    const fetchDocsPath = (pathname: string, resolution: unknown) => {
+      const request = vi.fn(async () => ({
+        ok: true as const,
+        data: resolution,
+      }));
+      handlers.redirect.mockReturnValueOnce(
+        new Response(null, { status: 308, headers: { location: "/old" } })
+      );
+      const response = server.fetch(
+        new Request(`https://docs.example.com${pathname}`),
+        {
+          DOXA_DOCS_RUNTIME_SOURCE: "binding",
+          DOXA_DOCS_CONTENT_BINDING: { request },
+          DOXA_DOCS_CONTENT_RESOLUTION: RESOLUTION,
+        }
+      );
+      return { request, response };
+    };
+
+    test.each([
+      { type: "redirect", href: "/new", status: 308 },
+      { type: "page", href: "/docs/old", slug: "docs/old", page: {} },
+    ])("belongs to the site when it has a $type there", async (resolution) => {
+      const { response } = fetchDocsPath("/docs/old", resolution);
+      expect(await (await response).text()).toBe("rendered");
+    });
+
+    test("loses its prefix when the site has nothing there", async () => {
+      const { response } = fetchDocsPath("/docs/old", {
+        type: "not_found",
+        href: "/docs/old",
+        slug: "docs/old",
+      });
+      expect((await response).headers.get("location")).toBe("/old");
+      expect(handlers.start).not.toHaveBeenCalled();
+    });
+
+    test("moves a file below /docs/assets without a content request", async () => {
+      const { request, response } = fetchDocsPath("/docs/assets/a.js", null);
+      expect((await response).status).toBe(308);
+      expect(request).not.toHaveBeenCalled();
+    });
   });
 
   test("renders prepared data through the installed TanStack handler", async () => {

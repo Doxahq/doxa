@@ -2,12 +2,13 @@ import { useCallback, useState } from "react"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 
 import { DashboardHeader, EmptyState, PageBody, PageHeading } from "~/components/dashboard/dashboard-header"
+import { AgentConnectToggle } from "~/components/dashboard/new-project/agent-connect-toggle"
 import { CreateProjectDialog } from "~/components/dashboard/new-project/create-project-dialog"
 import { GenerateFromRepositoryDialog } from "~/components/dashboard/new-project/generate-from-repository-dialog"
+import { ImportDocsDialog } from "~/components/dashboard/new-project/import-docs-dialog"
 import { FreePlanStrip, type ProWorkspaceOffer } from "~/components/dashboard/new-project/free-plan-strip"
-import { McpConnectCard } from "~/components/dashboard/new-project/mcp-connect-card"
 import { NewProjectWorkspaceButton } from "~/components/dashboard/new-project/new-project-workspace-button"
-import { StartProjectCard } from "~/components/dashboard/new-project/start-project-card"
+import { StartProjectChoices } from "~/components/dashboard/new-project/start-project-choices"
 import { TrialStartedNotice } from "~/components/dashboard/new-project/trial-started-notice"
 import { Button } from "~/components/ui/button"
 import { AI_ACCESS_LOADING, PRO_GATE_REPOSITORY, planHasDoxaAgent } from "~/lib/dashboard/ai-access"
@@ -28,10 +29,13 @@ import {
 
 /**
  * The new project page, and the onboarding screen of a user with no project:
- * generate docs from a GitHub repository, create a project from the starter
- * docs or an empty site, or connect an agent through MCP.
+ * three equal cards to import GitBook or Mintlify docs, generate docs from a
+ * GitHub repository, or create a project from the starter docs or an empty
+ * site. The MCP setup stays closed under a toggle, so the cards are the one
+ * clear task of the page.
  *
- * `?start=repository` or `?start=template` opens that dialog on arrival.
+ * `?start=repository`, `?start=template` or `?start=import` opens that dialog
+ * on arrival.
  * `?checkout=<id>` is the return of the Pro trial's Checkout: once the trial
  * is on, that visit shows "Your Pro trial started" above the heading.
  *
@@ -98,19 +102,19 @@ export function NewProjectPage() {
         <PageHeading
           label={isFirstProject ? "Welcome to Doxa" : "New project"}
           title={isFirstProject ? "Create your first docs project" : "Create a docs project"}
-          description="A project is one docs site. It holds your pages, theme, navigation and domain. Create one here, or let your agent create it for you through MCP."
+          description="Pick where your docs start. Each way makes one docs site that you edit, publish and put on your own domain."
         />
         {creation === "denied" && current ? (
           <RoleCannotCreate workspace={current} onSwitchToPersonal={() => switchTo(PERSONAL_WORKSPACE_ID)} />
         ) : (
-          <StartProjectCard
-            isFirstProject={isFirstProject}
+          <StartProjectChoices
             access={aiAccess}
+            onImportDocs={() => openDialog("import")}
             onGenerateFromRepository={generateFromRepository}
             onCreateProject={() => openDialog("template")}
           />
         )}
-        <McpConnectCard />
+        <AgentConnectToggle />
         {aiAccess.kind === "needs_pro" ? <FreePlanStrip proWorkspace={proWorkspace} /> : null}
       </PageBody>
 
@@ -126,6 +130,11 @@ export function NewProjectPage() {
         teamId={teamId}
         onOpenChange={(open) => openDialog(open ? "template" : null)}
         onGenerateFromRepository={aiAccess.kind === "loading" ? null : generateFromRepository}
+      />
+      <ImportDocsDialog
+        open={dialog === "import" && creation === "allowed"}
+        teamId={teamId}
+        onOpenChange={(open) => openDialog(open ? "import" : null)}
       />
     </>
   )

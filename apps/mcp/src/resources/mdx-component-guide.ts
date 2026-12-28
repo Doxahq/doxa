@@ -20,7 +20,8 @@ export const MDX_COMPONENT_GUIDES: readonly MdxComponentGuide[] = [
     names: ["CardGrid", "Card"],
     use: "2 to 6 navigation links at the start or end of a section.",
     props: [
-      "Card: title (string, required), subtitle, description, href, icon (docs icon name), image, variant (\"normal\" | \"small\" | \"image\"), external (boolean)",
+      "CardGrid: columns (\"1\" to \"4\"). Leave it out and the width of the screen decides",
+      "Card: title (string, required), subtitle, description, href, icon (docs icon name), iconImage (address of a logo in place of the icon), image, variant (\"normal\" | \"small\" | \"image\"), external (boolean)",
     ],
     example: `<CardGrid>
   <Card title="Quickstart" description="Install and run it." href="/quickstart" />
@@ -32,7 +33,7 @@ export const MDX_COMPONENT_GUIDES: readonly MdxComponentGuide[] = [
     names: ["Note"],
     use: "Callouts: gotchas, requirements, deprecations, security caveats. There is no Warning, Tip, Callout, or Alert component.",
     props: [
-      'Note: title, type ("note" | "success" | "warning" | "danger")',
+      'Note: title (an empty title="" draws only the text), type ("note" | "success" | "warning" | "danger")',
     ],
     example: `<Note title="Secrets" type="warning">
   Never commit the API key.
@@ -71,6 +72,40 @@ npm install acme
   <TabsContent value="npm">Run \`npm install acme\`.</TabsContent>
   <TabsContent value="pnpm">Run \`pnpm add acme\`.</TabsContent>
 </Tabs>`,
+  },
+  {
+    title: "Accordions",
+    names: ["Accordion"],
+    use: "Optional details that most readers skip, such as FAQ answers. Accordions in a row draw as one group. Never put required steps or warnings in one.",
+    props: ["Accordion: title (string, required), icon (docs icon name), defaultOpen (boolean)"],
+    example: `<Accordion title="Can I change the region later?">
+
+Yes. Open the project settings.
+
+</Accordion>`,
+  },
+  {
+    title: "Columns",
+    names: ["Columns", "Column"],
+    use: "Two to four blocks beside each other, such as a text and its picture. A phone shows them one below the other. Use CardGrid for cards.",
+    props: ['Columns: columns ("1" to "4"). Leave it out and each Column gets its own place', "Column: none"],
+    example: `<Columns>
+  <Column>The app sends each event once.</Column>
+  <Column>The worker reads the events in order.</Column>
+</Columns>`,
+  },
+  {
+    title: "Text details",
+    names: ["Badge", "Icon", "TextStyle", "Tooltip"],
+    use: "Small parts in a line of text: a label, an icon, a color that has a meaning, or a short explanation of a term. Prefer plain Markdown.",
+    props: [
+      'color of Badge, Icon and TextStyle, and background of TextStyle: "gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink"',
+      "Badge: color, icon (docs icon name)",
+      "Icon: icon (docs icon name, required), color",
+      "TextStyle: color, background, underline (boolean)",
+      "Tooltip: tip (plain text, required), title, href, cta (the words of the link)",
+    ],
+    example: `Exports <Badge color="green">New</Badge> need an <Tooltip tip="The key that starts with acme_.">API key</Tooltip>. A <TextStyle color="red">red</TextStyle> row failed. <Icon icon="info" />`,
   },
   {
     title: "File tree",
@@ -131,4 +166,5 @@ export const MDX_AUTHORING_RULES: readonly string[] = [
   "Escape a literal < or { in prose, or put it in inline code.",
   "GitHub-flavored Markdown works: tables, task lists, blockquotes, images, and fenced code with line highlights such as ```ts {2-3}.",
   "Write an image as ![alt text](/assets/name.png) with the path that finish_asset_upload or upload_asset returns, or an https URL. HTML <img> tags and relative paths do not render.",
+  "To set the size or the place of an image, end its address with options: ![Logo](/assets/logo.png#width=240,align=center). Options: width (pixels, a percentage such as 50%25, or auto for the size of the file), align (left, center or right), inline (in the line of text), theme (light or dark: shown only in that mode).",
 ];

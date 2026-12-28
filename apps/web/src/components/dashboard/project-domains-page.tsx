@@ -3,6 +3,7 @@ import { AlertCircle, Globe2, Loader2 } from "lucide-react"
 import { DocsDomainCard } from "~/components/dashboard/docs-domain-card"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
+import { Checkbox } from "~/components/ui/checkbox"
 import { Input } from "~/components/ui/input"
 import { DomainRowsSkeleton } from "~/components/dashboard/skeletons/site-settings-skeletons"
 import { SkeletonRegion } from "~/components/dashboard/skeletons/skeleton-kit"
@@ -93,6 +94,20 @@ function DomainAddForm({ state }: { state: ReturnType<typeof useProjectDomains> 
             {state.isCreating ? "Adding…" : "Add domain"}
           </Button>
         </form>
+        <label className="flex items-start gap-2 text-sm leading-6 text-foreground has-disabled:cursor-default">
+          <Checkbox
+            className="mt-1"
+            checked={state.hasLiveSite}
+            disabled={!state.canAddDomain || state.isCreating}
+            onChange={(event) => state.setHasLiveSite(event.target.checked)}
+          />
+          <span>
+            This address has a live site now
+            <span className="block text-xs leading-5 text-muted-foreground">
+              Doxa prepares the certificate first, so your visitors never see a certificate error when you move.
+            </span>
+          </span>
+        </label>
         {state.isDomainLimitReached ? (
           <p className="text-xs leading-5 text-muted-foreground">
             Custom domain limit reached. Delete a domain, or{" "}

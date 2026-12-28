@@ -1,6 +1,6 @@
 import { memo } from "react"
 import type { DocsContentPageDto } from "@doxahq/contracts"
-import { Loader2 } from "lucide-react"
+import { ChevronRight, Loader2 } from "lucide-react"
 
 import {
   contentRowIndent,
@@ -34,6 +34,8 @@ interface ContentPageRowProps {
   isLocked?: boolean
   /** Opens the settings of this page. */
   onOpenPageSettings?: () => void
+  /** Only on a page with child pages: the button that shows them. */
+  branch?: { regionId: string; isExpanded: boolean; onToggle: () => void }
 }
 
 /** One selectable documentation page in the content sidebar. */
@@ -49,6 +51,7 @@ export const ContentPageRow = memo(function ContentPageRow({
   onSetHome,
   isLocked = false,
   onOpenPageSettings,
+  branch,
 }: ContentPageRowProps) {
   const isHome = page.href === home.href
   // In a review, the dot says what the generation does to the page. It
@@ -115,6 +118,21 @@ export const ContentPageRow = memo(function ContentPageRow({
         />
       ) : null}
       </button>
+      {branch ? (
+        <button
+          type="button"
+          onClick={branch.onToggle}
+          aria-expanded={branch.isExpanded}
+          aria-controls={branch.regionId}
+          aria-label={`Pages under ${page.title}`}
+          className="flex w-6 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className={cn("size-3 transition-transform", branch.isExpanded && "rotate-90")}
+          />
+        </button>
+      ) : null}
       {onRename && onDelete ? (
         <ContentRowActions
           target={`the page ${page.title}`}

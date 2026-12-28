@@ -10,6 +10,7 @@ import { DocsBranchHistory } from "../docs-branches/history";
 import { DocsBranchPublish } from "../docs-branches/publish";
 import { branchMdxIssues } from "../docs-content/page-mdx-issues";
 import { DocsDomainLifecycleService } from "../docs-domain-lifecycle";
+import { ProjectImportsService } from "../docs-import/project-imports";
 import { createExampleProject } from "../example-docs/create-project";
 import type { Defer } from "../generation-dispatch";
 import { cancelGenerationJob } from "../generation-cancellation";
@@ -50,7 +51,7 @@ export function actionServicesFromEnv(
         DocsBranchHistory.fromEnv(env).restore(warmRegion ? { ...input, warmRegion } : input),
     },
     domains: domainsPort(env),
-    projects: projectsPort(env, projects),
+    projects: projectsPort(env, projects, options.defer),
     generation: {
       hasActiveGeneration: (projectId) => new ProjectDeletionRepository(env).hasActiveGeneration(projectId),
       // An agent run counts for the user the agent acts for (the action's target).
@@ -115,11 +116,11 @@ function domainsPort(env: Env): DomainsPort {
     create: (input) =>
       lifecycle().createCustomDomain({ ...input, docsBaseDomain: env.DOCS_BASE_DOMAIN }),
     remove: (input) => lifecycle().deleteForProject(input),
-    refresh: (input) => lifecycle().refreshForProject(input),
+    refresh: (input) => lifecycle().refreshForProject({ ...input, isRequested: true }),
   };
 }
 
-function projectsPort(env: Env, projects: ProjectsRepository): ProjectsPort {
+function projectsPort(env: Env, projects: ProjectsRepository, defer: Defer): ProjectsPort {
   return {
     async find(input) {
       const project = await projects.getForUser(input.userId, input.projectId);
@@ -128,6 +129,7 @@ function projectsPort(env: Env, projects: ProjectsRepository): ProjectsPort {
     // An agent creates personal projects: its payload has no team.
     createExample: (input) => createExampleProject(env, { ...input, team: null, via: "mcp" }),
     createForRepository: (input) => createRepositoryProject(env, { ...input, team: null, via: "mcp" }),
+    importDocs: (input) => new ProjectImportsService(env, { defer }).start({ ...input, team: null, entryPoint: "mcp" }),
     delete: (input) => deleteProject(env, input),
   };
 }

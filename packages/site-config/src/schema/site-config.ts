@@ -9,6 +9,7 @@ import { seoSchema } from "./seo";
 import { featuresSchema } from "./features";
 import { layoutSchema } from "./layout";
 import { homePageSchema } from "./home-page";
+import { redirectsSchema } from "./redirects";
 
 export const siteConfigSchema = z
   .object({
@@ -30,6 +31,8 @@ export const siteConfigSchema = z
     // The href of the page that the site root shows. Optional with no
     // default: without it, the root shows the first page, as before.
     homePage: homePageSchema.optional(),
+    // Old paths and where they lead now. Optional with no default, as above.
+    redirects: redirectsSchema.optional(),
   })
   .strict();
 

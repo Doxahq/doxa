@@ -74,4 +74,17 @@ describe("leaving containers with Enter", () => {
     expect(current.state.doc.child(0).childCount).toBe(1)
     expect(current.state.selection.$from.depth).toBe(1)
   })
+
+  test("Enter in an accordion title moves to the body, and twice at its end leaves it", () => {
+    const current = open('<Accordion title="Why?">\n\nBecause.\n\n</Accordion>\n\nAfter.\n')
+    cursorAtEndOf(current, "accordionTitle")
+    press(current, "Enter")
+    expect(current.state.selection.$from.node(-1).type.name).toBe("accordionBody")
+    cursorAtEndOf(current, "accordionBody")
+    press(current, "Enter")
+    press(current, "Enter")
+    expect(current.state.selection.$from.depth).toBe(1)
+    expect(current.state.selection.$from.index(0)).toBe(1)
+    expect(outline(current)).toEqual(["accordion", "paragraph", "paragraph"])
+  })
 })

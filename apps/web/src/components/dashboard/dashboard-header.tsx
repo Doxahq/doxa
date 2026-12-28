@@ -64,7 +64,12 @@ export function PageTitle({ title, tag }: { title: string; tag?: ReactNode }) {
   )
 }
 
-/** Centered, constrained content column (the e2b General/Members/Billing look). */
+/**
+ * The centered content column of every dashboard page (the e2b
+ * General/Members/Billing look). It has one width for all pages, so the
+ * pages line up when a person moves between them. Do not give a page its
+ * own `max-w-*`: change the width here.
+ */
 export function PageBody({
   children,
   className,
@@ -74,7 +79,7 @@ export function PageBody({
 }) {
   return (
     <div className="flex flex-1 flex-col px-4 py-10 sm:px-6">
-      <div className={cn("mx-auto flex w-full max-w-3xl flex-col gap-8", className)}>
+      <div className={cn("mx-auto flex w-full max-w-6xl flex-col gap-8", className)}>
         {children}
       </div>
     </div>
@@ -201,7 +206,12 @@ export function Toolbar({
   )
 }
 
-/** e2b-style centered empty card: uppercase mono title, description, CTA. */
+/**
+ * e2b-style empty card: uppercase mono title, description, CTA. On a page it
+ * fills the content column, like the cards around it, and the text stays in a
+ * readable line. Inside a larger area (the editor), pass `max-w-md` for a
+ * small centered card.
+ */
 export function EmptyState({
   icon,
   title,
@@ -218,7 +228,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "surface-card mx-auto flex w-full max-w-md flex-col items-center gap-4 px-8 py-12 text-center",
+        "surface-card mx-auto flex w-full flex-col items-center gap-4 px-8 py-12 text-center",
         className,
       )}
     >
@@ -228,7 +238,7 @@ export function EmptyState({
           {title}
         </p>
         {description ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="max-w-md text-sm text-balance text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {action ? <div className="pt-1">{action}</div> : null}

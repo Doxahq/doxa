@@ -4,6 +4,8 @@ import { repositoryVisibilitySchema } from "./source-control";
 
 export const doxabotUnavailableReasonSchema = z.enum([
   "global_disabled",
+  /** The site came from a docs import, and Doxabot would rewrite its pages. */
+  "import_not_adopted",
   "initial_generation_required",
   "public_repository_disabled",
   "repository_not_connected",

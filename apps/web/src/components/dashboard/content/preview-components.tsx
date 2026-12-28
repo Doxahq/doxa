@@ -73,6 +73,7 @@ function ApiParams({
   detail,
   children,
 }: PreviewProps & { title?: string; detail?: string }) {
+  if (!title) return <section className="not-prose my-5">{children}</section>
   return (
     <section className="not-prose mt-10">
       <div className="flex items-baseline justify-between gap-3 border-b pb-2">

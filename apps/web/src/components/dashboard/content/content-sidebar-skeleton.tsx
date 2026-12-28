@@ -13,7 +13,6 @@ import {
   SECTION_LABEL_CLASS,
 } from "~/components/dashboard/content/content-row-classes"
 import {
-  CONTENT_ROW_CHILD_DEPTH,
   contentRowIndent,
   type ContentRowDepth,
 } from "~/components/dashboard/content/content-row-indent"
@@ -51,14 +50,14 @@ export function ContentSidebarSkeleton({ onBack }: { onBack: () => void }) {
         </PageListTop>
         <div aria-hidden="true" className="min-h-0 flex-1 overflow-hidden">
           <SectionSkeleton width="48%">
-            <PageSkeleton depth={CONTENT_ROW_CHILD_DEPTH[0]} width="72%" />
-            <PageSkeleton depth={CONTENT_ROW_CHILD_DEPTH[0]} width="58%" />
-            <GroupSkeleton depth={CONTENT_ROW_CHILD_DEPTH[0]} width="46%">
+            <PageSkeleton depth={1} width="72%" />
+            <PageSkeleton depth={1} width="58%" />
+            <GroupSkeleton depth={1} width="46%">
               <PageSkeleton depth={2} width="76%" />
               <PageSkeleton depth={2} width="62%" />
               <PageSkeleton depth={2} width="70%" />
             </GroupSkeleton>
-            <GroupSkeleton depth={CONTENT_ROW_CHILD_DEPTH[0]} width="34%" />
+            <GroupSkeleton depth={1} width="34%" />
           </SectionSkeleton>
           <SectionSkeleton width="36%" />
           <SectionSkeleton width="28%" />
@@ -98,7 +97,7 @@ function SectionSkeleton({ width, children }: { width: string; children?: ReactN
       </div>
       {children ? (
         <div className="relative">
-          <ContentRowGuide depth={CONTENT_ROW_CHILD_DEPTH[0]} />
+          <ContentRowGuide depth={1} />
           {children}
         </div>
       ) : null}
@@ -125,7 +124,7 @@ function GroupSkeleton({
       </div>
       {children ? (
         <div className="relative">
-          <ContentRowGuide depth={CONTENT_ROW_CHILD_DEPTH[depth]} />
+          <ContentRowGuide depth={depth + 1} />
           {children}
         </div>
       ) : null}

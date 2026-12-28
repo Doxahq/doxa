@@ -49,7 +49,6 @@ export function TeamsPage() {
               icon={<Users />}
               title="No teams yet"
               description="Create a team, then invite members with a link and move projects into it."
-              className="max-w-none"
             />
           ) : (
             <ul className="surface-card">

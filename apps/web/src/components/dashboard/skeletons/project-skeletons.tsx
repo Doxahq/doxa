@@ -15,7 +15,7 @@ const ACTIVITY_ROW_WIDTHS = ["14rem", "11rem", "16rem", "12rem"]
 /** The project Overview while it loads: its heading, the site card and the activity. */
 export function ProjectOverviewSkeleton() {
   return (
-    <PageBodySkeleton label="Loading project" className="max-w-5xl">
+    <PageBodySkeleton label="Loading project">
       <PageHeadingSkeleton
         label="Project"
         titleWidth="10rem"
@@ -65,7 +65,7 @@ export function ProjectOverviewSkeleton() {
 /** The Generations list: its heading and the first rows of the list. */
 export function ProjectGenerationsSkeleton() {
   return (
-    <PageBodySkeleton label="Loading generations" className="max-w-4xl">
+    <PageBodySkeleton label="Loading generations">
       <section className="flex flex-col gap-4">
         <PageHeadingSkeleton
           label="Project"
@@ -105,7 +105,7 @@ export function GenerationRowsSkeleton() {
 /** One generation: the back link, the facts card and the log, before the generation loads. */
 export function ProjectGenerationSkeleton() {
   return (
-    <PageBodySkeleton label="Loading generation" className="max-w-7xl">
+    <PageBodySkeleton label="Loading generation">
       {/* The back link's box: a small text row above the page. */}
       <TextBar width="6.5rem" className="text-sm" />
       <section className="flex flex-col gap-4">

@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button"
 import { useDashboardPageReady } from "~/lib/dashboard/dashboard-boot"
 import { readLastProjectId, resolveLandingProjectId } from "~/lib/dashboard/last-project"
 import { readPendingRepositoryConnect } from "~/lib/dashboard/pending-repository-connect"
+import { readPendingImport } from "~/lib/docs-import/pending-import"
 import { getApiUrl } from "~/lib/platform-api"
 import { cn } from "~/lib/utils"
 import { useProjectsSummary } from "~/lib/dashboard/use-projects-summary"
@@ -25,7 +26,7 @@ import { useProjectsSummary } from "~/lib/dashboard/use-projects-summary"
  * install, which starts from the "Generate from a repository" dialog, so that
  * case reopens it. When the install started from a project without a
  * repository, it returns to that project instead, where the overview finishes
- * the connection.
+ * the connection. When it started from a docs import, it returns to that import.
  *
  * `/dashboard?github=pending&installation_id=…` means GitHub had not yet told
  * Doxa who installed the app on an organization. The page stays and offers to
@@ -48,6 +49,15 @@ export function DashboardLanding() {
 
   useEffect(() => {
     if (isPending || error || pendingInstallationId) return
+    const pendingImport = githubConnected ? readPendingImport() : null
+    if (pendingImport?.kind === "claim") {
+      void navigate({ to: "/import/$token", params: { token: pendingImport.token }, replace: true })
+      return
+    }
+    if (pendingImport?.kind === "new") {
+      void navigate({ to: "/dashboard/projects/new", search: { start: "import" }, replace: true })
+      return
+    }
     const projectId = githubConnected
       ? resolvePendingConnectProjectId(projects)
       : resolveLandingProjectId(projects, readLastProjectId())

@@ -6,6 +6,7 @@ export const SITE_SETTINGS_TABS = [
   "navbar",
   "footer",
   "seo",
+  "redirects",
   "features",
   "ai",
   "json",
@@ -19,6 +20,7 @@ export const SITE_SETTINGS_TAB_LABELS = {
   navbar: "Navbar",
   footer: "Footer",
   seo: "SEO",
+  redirects: "Redirects",
   features: "Features",
   ai: "AI assistant",
   json: "JSON",
@@ -65,6 +67,7 @@ export function tabForPointer(pointer: string): SiteSettingsTab {
     case "navbar":
     case "footer":
     case "seo":
+    case "redirects":
       return head
     default:
       return "json"
@@ -104,6 +107,7 @@ export function countIssuesByTab(
     navbar: empty(),
     footer: empty(),
     seo: empty(),
+    redirects: empty(),
     features: empty(),
     ai: empty(),
     json: empty(),
@@ -202,6 +206,9 @@ const SEGMENT_LABELS: Readonly<Record<string, string>> = {
   seo: "SEO",
   keywords: "Keywords",
   twitterHandle: "X handle",
+  redirects: "Redirects",
+  from: "From",
+  to: "To",
   features: "Features",
 }
 

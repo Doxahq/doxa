@@ -1,0 +1,40 @@
+{
+  "name": "@doxahq/docs-import",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./compare": "./src/compare/index.ts",
+    "./site": "./src/site/index.ts",
+    "./site-address": "./src/compare/site-address.ts",
+    "./types": "./src/types.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@doxahq/contracts": "workspace:*",
+    "@doxahq/mdx-runtime": "workspace:*",
+    "acorn": "8.16.0",
+    "domhandler": "5.0.3",
+    "htmlparser2": "8.0.2",
+    "remark-gfm": "4.0.1",
+    "remark-mdx": "3.1.1",
+    "remark-parse": "11.0.0",
+    "remark-stringify": "11.0.0",
+    "unified": "11.0.5",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/mdast": "4.0.4",
+    "@types/node": "^25.0.3",
+    "mdast-util-mdx": "3.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

@@ -20,6 +20,7 @@ describe("MDX paste", () => {
   test("recognizes Markdown and MDX, and leaves prose alone", () => {
     expect(looksLikeMdx("## Setup\n\nRun it.")).toBe(true)
     expect(looksLikeMdx('<Note type="warning">\n\nCareful.\n\n</Note>')).toBe(true)
+    expect(looksLikeMdx('<Accordion title="Why?">\n\nBecause.\n\n</Accordion>')).toBe(true)
     expect(looksLikeMdx("| a | b |\n| --- | --- |\n| 1 | 2 |")).toBe(true)
     expect(looksLikeMdx("Just a sentence, with a < sign and #hashtag.")).toBe(false)
   })

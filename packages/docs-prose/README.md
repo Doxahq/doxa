@@ -14,7 +14,8 @@ while it is edited as it does after it is published.
 | `RuntimeMdxContent` | Renders a parsed MDX document |
 | `createProseComponents` | Builds the component map |
 | `ARTICLE_PROSE_CLASS` | Typography for an article body |
-| `Note`, `Card`, `CardGrid`, `Step`, `StepItem`, `ProseLink` | The shared components |
+| `Accordion`, `Note`, `Card`, `CardGrid`, `Columns`, `Column`, `TextStyle`, `Step`, `StepItem`, `ProseLink` | The shared components |
+| `createBadge`, `createInlineIcon`, `createTooltip` | `<Badge>`, `<Icon>` and `<Tooltip>`, built around a host's icons and link |
 | `createFileTree` | `<FileTree>` built around a host's icon set |
 | `createPre` | The code fence wrapper (language label, copy button) around a host's icon set |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | The page tab set |

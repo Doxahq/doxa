@@ -53,6 +53,32 @@ describe("getDocsDomainStatus", () => {
   })
 })
 
+describe("the status of a domain that moves a live site", () => {
+  const issued = {
+    certificateMethod: "txt",
+    providerStatus: "active",
+    providerSslStatus: "active",
+    verificationStatus: "verified",
+  } as const
+
+  test.each([
+    ["Setting up", { certificateMethod: "txt" }],
+    ["Ready for the DNS change", issued],
+    // The customer's own zone on Cloudflare: the hostname waits for the change.
+    ["Ready for the DNS change", { ...issued, providerStatus: "pending", verificationStatus: "pending" }],
+    ["Waiting for the URL check", { ...issued, dnsLocked: true }],
+    ["Ready", { ...issued, routingStatus: "healthy" }],
+    ["Needs attention", { ...issued, routingStatus: "failed" }],
+    ["Needs attention", { ...issued, providerSslStatus: "validation_timed_out", verificationStatus: "failed" }],
+  ] as const)("is %s for %j", (label, state) => {
+    expect(getDocsDomainStatus(createDomain(state)).overall.label).toBe(label)
+  })
+
+  test("is not the live address before the DNS change", () => {
+    expect(findLiveDomain([createDomain(issued)])).toBeUndefined()
+  })
+})
+
 describe("the status of a subpath", () => {
   const subpath = (overrides: Partial<DocsDomainDto>) =>
     createDomain({ kind: "subpath", publicUrl: "https://example.com/docs", ...overrides })

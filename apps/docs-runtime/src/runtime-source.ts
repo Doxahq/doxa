@@ -3,6 +3,7 @@ import {
   type DocsHostResolution,
   type InternalApiRpc,
 } from "@doxahq/contracts";
+import { navGroups, navNodeDepth } from "@doxahq/contracts/docs-navigation-tree";
 import type { PublicDocsFeatureConfig } from "@doxahq/contracts/docs-prerender";
 import {
   SUPPORTED_DOCS_ARTIFACT_SCHEMA_VERSIONS,
@@ -16,11 +17,13 @@ import {
 import { z } from "zod";
 import {
   assetUrl,
+  resolveDocsRedirect,
   resolveHomeHref,
   type ResolvedSiteConfig,
 } from "@doxahq/site-config";
 import {
   readSiteConfig,
+  rendererSiteConfig,
   resetSiteConfigCacheForTests,
   runtimeFeatures,
 } from "./site-config";
@@ -119,11 +122,14 @@ interface RuntimeNavPage {
   badge?: string;
   noLink?: true;
   heading?: string;
+  /** Absent in a flat navigation. See `@doxahq/contracts/docs-navigation-tree`. */
+  depth?: number;
   items?: RuntimeNavNode[];
 }
 
 interface RuntimeNavHeading {
   heading: string;
+  depth?: number;
 }
 
 interface RuntimeNavSpacer {
@@ -1099,7 +1105,9 @@ async function runRuntimeOperation(
 ): Promise<unknown> {
   switch (request.operation) {
     case "getResolvedSiteConfig":
-      return readSiteConfig(env, context, runtimeContext);
+      return rendererSiteConfig(
+        await readSiteConfig(env, context, runtimeContext),
+      );
     case "getSiteConfig":
       return getSiteConfig(env, context, runtimeContext);
     case "getCompanyConfig": {
@@ -1356,7 +1364,7 @@ async function getRouteData(
     slug,
     href,
     homeHref,
-    siteConfig,
+    siteConfig: rendererSiteConfig(siteConfig),
     site,
     features,
     sections,
@@ -1445,6 +1453,13 @@ async function resolvePage(
 
   const page = await getPage(env, context, href, runtimeContext);
   if (page) return { type: "page", href: page.href, slug: page.slug, page };
+
+  // The redirects of the site owner. A page always wins, so they come last.
+  const { redirects } = await readSiteConfig(env, context, runtimeContext);
+  const target = resolveDocsRedirect(redirects, href, (candidate) =>
+    hasManifestPage(context, candidate),
+  );
+  if (target) return { type: "redirect", href: target, status: 308 };
 
   return { type: "not_found", href, slug };
 }
@@ -1988,25 +2003,19 @@ function flattenNavigation(
   return flattened;
 }
 
+/** The heading of the nearest group that holds a page. */
 function findSectionHeading(
   navigation: RuntimeNavNode[],
   href: string,
 ): string | undefined {
   const targetHref = normalizeHref(href);
-  let currentHeading: string | undefined;
-
-  for (const node of navigation) {
-    if (isRuntimeNavHeading(node)) {
-      currentHeading = node.heading;
-    } else if (
-      isRuntimeNavPage(node) &&
-      normalizeHref(node.href) === targetHref
-    ) {
-      return currentHeading;
-    }
-  }
-
-  return undefined;
+  const index = navigation.findIndex(
+    (node) =>
+      isRuntimeNavPage(node) && normalizeHref(node.href) === targetHref,
+  );
+  const group = navGroups(navigation)[index] ?? null;
+  const heading = group === null ? undefined : navigation[group];
+  return heading && "heading" in heading ? heading.heading : undefined;
 }
 
 function getPreviousNext(
@@ -2052,7 +2061,8 @@ function isDefaultPrefixedSlug(slug: string): boolean {
   return slug === "default" || slug.startsWith("default/");
 }
 
-function normalizeNavNode(node: RuntimeNavNode): RuntimeNavNode {
+function normalizeNavNode(value: RuntimeNavNode): RuntimeNavNode {
+  const node = withValidDepth(value);
   if (isRuntimeNavPage(node)) {
     return {
       ...node,
@@ -2062,6 +2072,14 @@ function normalizeNavNode(node: RuntimeNavNode): RuntimeNavNode {
   }
 
   return node;
+}
+
+/** Drops a depth that the public contract does not accept. */
+function withValidDepth(node: RuntimeNavNode): RuntimeNavNode {
+  if (!("depth" in node)) return node;
+  const { depth: _depth, ...rest } = node;
+  const depth = isRuntimeNavSpacer(node) ? 0 : navNodeDepth(node);
+  return depth > 0 ? { ...rest, depth } : rest;
 }
 
 function isRuntimeSection(value: unknown): value is RuntimeSection {

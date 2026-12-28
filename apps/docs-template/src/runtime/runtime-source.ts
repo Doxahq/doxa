@@ -67,11 +67,14 @@ export interface RuntimeNavPage {
   badge?: string;
   noLink?: true;
   heading?: string;
+  /** Absent in a flat navigation. See `@doxahq/contracts/docs-navigation-tree`. */
+  depth?: number;
   items?: RuntimeNavNode[];
 }
 
 export interface RuntimeNavHeading {
   heading: string;
+  depth?: number;
 }
 
 export interface RuntimeNavSpacer {

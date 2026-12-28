@@ -25,6 +25,10 @@ export const loadRootSiteConfig = createServerFn({ method: "GET" }).handler(
       configHash: await hashSiteConfig({ ...config, features: client.features }),
       head: siteHead(config, requestSiteUrl(getRequest(), requestContext)),
       delivery: requestContext.delivery ?? null,
+      // Absent on every other host, so its page data keeps its shape.
+      ...(requestContext.importPreview
+        ? { importPreview: requestContext.importPreview }
+        : {}),
     };
   }
 );

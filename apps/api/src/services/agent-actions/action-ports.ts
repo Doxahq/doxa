@@ -1,4 +1,5 @@
 import type {
+  DocsDomainCertificateMethod,
   DocsDomainDto,
   DocsPageMdxIssues,
   ExampleDocsTemplate,
@@ -10,6 +11,7 @@ import type {
   PublishDocsBranchInput,
   PublishDocsBranchResult,
 } from "@doxahq/contracts/docs-branches";
+import type { DocsImportDto } from "@doxahq/contracts/docs-import";
 import type { DeletedProject } from "../../repositories/project-deletion";
 import type { PublicationAttribution } from "../../repositories/docs-publications";
 import type { GenerationStartOutcome } from "../generation-start";
@@ -71,7 +73,9 @@ export interface DomainSummary {
 
 export interface DomainsPort {
   find(input: ProjectScopedInput & { domainId: string }): Promise<DomainSummary | null>;
-  create(input: ProjectScopedInput & { hostname: string }): Promise<DocsDomainDto>;
+  create(
+    input: ProjectScopedInput & { hostname: string; certificateMethod?: DocsDomainCertificateMethod },
+  ): Promise<DocsDomainDto>;
   /** Asks Cloudflare for the verification state again. Null when the domain is gone. */
   refresh(input: ProjectScopedInput & { domainId: string }): Promise<DocsDomainDto | null>;
   remove(input: ProjectScopedInput & { domainId: string }): Promise<boolean>;
@@ -92,6 +96,9 @@ export interface ProjectsPort {
     slug?: string;
     productionBranch?: string;
   }): Promise<ProjectDto>;
+  /** Creates the project and starts its import, which goes on after the answer. */
+  /** `confirmOwnership`: the user confirmed that they own the docs or may copy them. A docs site address needs it. */
+  importDocs(input: { userId: string; link: string; name?: string; confirmOwnership?: boolean }): Promise<DocsImportDto>;
   delete(input: ProjectScopedInput): Promise<DeletedProject>;
 }
 

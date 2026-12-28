@@ -439,6 +439,30 @@ exports[`issue model and schema output > emits stable JSON Schemas 1`] = `
       },
       "type": "object",
     },
+    "redirects": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string",
+          },
+          "to": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string",
+          },
+        },
+        "required": [
+          "from",
+          "to",
+        ],
+        "type": "object",
+      },
+      "maxItems": 1000,
+      "type": "array",
+    },
     "seo": {
       "additionalProperties": false,
       "default": {},

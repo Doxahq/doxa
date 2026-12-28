@@ -8,7 +8,6 @@ import {
   type GenerationJobDto,
   type GenerationStartResultDto,
 } from "@doxahq/contracts";
-import type { ProjectTeam } from "@doxahq/contracts/teams";
 import { createApiRouter } from "../http/app";
 import type { ApiApp, ApiContext } from "../http/app";
 import { withUser } from "../http/auth";
@@ -46,6 +45,7 @@ import {
 import { deleteProject } from "../services/project-deletion";
 import {
   GenerationStartService,
+  IMPORT_NOT_ADOPTED_MESSAGE,
   type GenerationStartOutcome,
 } from "../services/generation-start";
 import { repositoryRequiredMessage } from "../services/repository-required-message";
@@ -66,13 +66,14 @@ import { createPageLockRoutes } from "./page-locks";
 import { createDocsHistoryRoutes } from "./docs-history";
 import { createSiteAssetsRoutes } from "./site-assets";
 import { createDocsExportRoutes } from "./docs-export";
+import { createDocsSearchVisibilityRoutes } from "./docs-search-visibility";
 import { createDocsDomainRoutes } from "./docs-domains";
 import { createProjectApprovalRequestRoutes } from "./approval-requests";
 import { createProjectApprovalSettingsRoutes } from "./approval-settings";
 import { createDoxabotRoutes } from "./doxabot";
 import { createDocsChatRoutes } from "./docs-chat";
-import { createProjectTeamRoutes, teamErrorResponse } from "./teams";
-import { TeamService } from "../services/teams/team-service";
+import { createImportProjectRoutes, createProjectImportRoutes } from "./docs-imports";
+import { authorizeNewProjectTeam, createProjectTeamRoutes } from "./teams";
 import { createCreditEstimateRoutes } from "./billing";
 import { handleProjectShell } from "./project-shell";
 import {
@@ -87,31 +88,6 @@ import {
   withDocsUrl,
   withPreferredDocsUrls,
 } from "../utils/project-docs-urls";
-
-type NewProjectTeam =
-  | { readonly ok: true; readonly team: ProjectTeam | null }
-  | { readonly ok: false; readonly response: Response };
-
-/**
- * The team of a project that the user creates: none for a personal project,
- * else the team, when the user's role there has `project.create`. A team the
- * user is not in answers 404, a role without the capability 403.
- */
-async function authorizeNewProjectTeam(
-  context: ApiContext,
-  userId: string,
-  teamId: string | undefined,
-): Promise<NewProjectTeam> {
-  if (teamId === undefined) return { ok: true, team: null };
-  try {
-    const team = await TeamService.fromEnv(context.env).authorizeProjectCreation(userId, teamId);
-    return { ok: true, team };
-  } catch (cause) {
-    const response = teamErrorResponse(cause);
-    if (response) return { ok: false, response };
-    throw cause;
-  }
-}
 
 export function createProjectRoutes(): ApiApp {
   const app = createApiRouter();
@@ -252,6 +228,8 @@ export function createProjectRoutes(): ApiApp {
     }),
   );
 
+  app.route("/import", createImportProjectRoutes());
+  app.route("/:projectId/import", createProjectImportRoutes());
   app.route("/:projectId/content", createDocsContentRoutes());
   app.route("/:projectId/docs-chat", createDocsChatRoutes());
   app.route("/:projectId/branches", createDocsBranchRoutes());
@@ -263,6 +241,7 @@ export function createProjectRoutes(): ApiApp {
   app.route("/:projectId/warm-status", createDocsWarmStatusRoutes());
   app.route("/:projectId/assets", createSiteAssetsRoutes());
   app.route("/:projectId/export", createDocsExportRoutes());
+  app.route("/:projectId/search-visibility", createDocsSearchVisibilityRoutes());
   app.route("/:projectId/docs-domains", createDocsDomainRoutes());
   app.route("/:projectId/doxabot", createDoxabotRoutes());
   app.route("/:projectId/approval-requests", createProjectApprovalRequestRoutes());
@@ -649,6 +628,7 @@ const BASE_NOT_PRODUCTION_MESSAGE =
   "The pull request does not target the production branch. Change its base, or change the production branch in the Doxabot settings.";
 
 const RESUME_BLOCKED_MESSAGES: Partial<Record<GenerationActionBlockedReason, string>> = {
+  import_not_adopted: IMPORT_NOT_ADOPTED_MESSAGE,
   in_progress: "Another generation of this project is running. Continue this one after it ends.",
   superseded: "A newer run for this pull request replaced this generation.",
   change_not_open: "The pull request is closed, merged, or a draft.",
@@ -656,6 +636,7 @@ const RESUME_BLOCKED_MESSAGES: Partial<Record<GenerationActionBlockedReason, str
 };
 
 const RERUN_BLOCKED_MESSAGES: Partial<Record<GenerationActionBlockedReason, string>> = {
+  import_not_adopted: IMPORT_NOT_ADOPTED_MESSAGE,
   not_finished: "A generation runs again only after it ends.",
   superseded: "A newer run for this pull request replaced this generation.",
   change_not_open: "The pull request is closed, merged, or a draft.",
@@ -671,6 +652,8 @@ function generationStartOutcomeResponse(
   switch (outcome.outcome) {
     case "not_found":
       return notFound();
+    case "import_not_adopted":
+      return error(outcome.message, 409, { code: "import_not_adopted" });
     case "repository_required":
       return error(repositoryRequiredMessage(outcome.reason), 409, {
         code: "repository_required",

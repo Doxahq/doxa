@@ -1,3 +1,4 @@
+import type { DocsImportDto } from "@doxahq/contracts/docs-import";
 import type {
   DocsContentOverviewDto,
   DocsContentPageDetailDto,
@@ -29,6 +30,7 @@ export const PROJECT_B = "22222222-2222-4222-8222-222222222222";
 /** Owned by OTHER. */
 export const PROJECT_OTHER = "33333333-3333-4333-8333-333333333333";
 export const GENERATION_ID = "44444444-4444-4444-8444-444444444444";
+export const IMPORT_ID = "12121212-1212-4212-8212-121212121212";
 export const BRANCH_ID = "55555555-5555-4555-8555-555555555555";
 export const VERSION_ID = "66666666-6666-4666-8666-666666666666";
 export const SITE_ID = "77777777-7777-4777-8777-777777777777";
@@ -71,6 +73,74 @@ export function project(id: string): ProjectDto {
     publishedVersionId: VERSION_ID,
     docsUrl: null,
     team: PROJECT_TEAMS[id] === undefined ? null : { id: TEAM_ID, name: TEAM_NAME },
+  };
+}
+
+/** An import of PROJECT_A with a report that is longer than an agent gets. */
+export function docsImport(status: "queued" | "ready"): DocsImportDto {
+  const list = (count: number) => ({
+    count,
+    items: Array.from({ length: count }, (_, index) => ({
+      sourcePath: `page-${index}.md`,
+      href: `/page-${index}`,
+      detail: "<Frame>",
+      message: "Check this block.",
+    })),
+  });
+  return {
+    id: IMPORT_ID,
+    kind: "project",
+    status,
+    sourceKind: "repository",
+    repository: "acme/docs",
+    ref: null,
+    path: null,
+    commit: null,
+    projectId: PROJECT_A,
+    siteUrl: status === "ready" ? "https://acme.doxa.page" : null,
+    sourceSiteUrl: "https://docs.acme.com/",
+    report:
+      status === "ready"
+        ? {
+            tool: "gitbook",
+            docsPath: "",
+            pageCount: 50,
+            imageCount: 0,
+            redirectCount: 0,
+            pagesToCheck: list(30),
+            brokenLinks: list(0),
+            missingImages: list(0),
+            skipped: list(0),
+          }
+        : null,
+    urlCheck: null,
+    comparison:
+      status === "ready"
+        ? {
+            status: "ready",
+            siteUrl: "https://docs.acme.com/",
+            startedAt: CREATED_AT,
+            updatedAt: CREATED_AT,
+            finishedAt: CREATED_AT,
+            pageCount: 50,
+            matched: 20,
+            different: 30,
+            unreadable: 0,
+            pages: Array.from({ length: 30 }, (_, index) => ({
+              href: `/page-${index}`,
+              liveUrl: `https://docs.acme.com/page-${index}`,
+              differenceCount: 9,
+              differences: Array.from({ length: 9 }, () => ({ kind: "image" as const, side: "live" as const, detail: "a.avif" })),
+            })),
+            unreadablePages: [],
+            onlyLive: null,
+            message: null,
+          }
+        : null,
+    error: null,
+    createdAt: CREATED_AT,
+    finishedAt: status === "ready" ? CREATED_AT : null,
+    expiresAt: null,
   };
 }
 

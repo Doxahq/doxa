@@ -24,6 +24,7 @@ const AGENT_ACTION_TEXT: Record<AgentActionKind, string> = {
   "domain.remove": "removed a domain",
   "domain.check": "checked a domain",
   "project.create": "created this project",
+  "project.import": "imported this project",
   "project.delete": "deleted a project",
   "generation.start": "started a generation",
   "generation.cancel": "cancelled a generation",

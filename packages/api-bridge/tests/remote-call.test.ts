@@ -41,6 +41,24 @@ describe("codec", () => {
 
     expect(decodeValue(encodeValue(value))).toEqual(value);
   });
+
+  it("carries the bytes of a site reader file in a call and in its result", async () => {
+    const image = new Uint8Array(70_000).map((_, index) => index % 256);
+    const target = targetServedBy((args) => {
+      expect(args[0]).toBeInstanceOf(Uint8Array);
+      return [{ ok: true, url: "https://a.com/x.png", finalUrl: "https://a.com/x.png", contentType: "image/png", bytes: args[0] }];
+    });
+
+    await expect(callRemote(target, [image])).resolves.toEqual([
+      { ok: true, url: "https://a.com/x.png", finalUrl: "https://a.com/x.png", contentType: "image/png", bytes: image },
+    ]);
+  });
+
+  it("decodes a view of a larger buffer as the view", () => {
+    const buffer = new Uint8Array([9, 9, 1, 2, 3, 9]);
+    const decoded = decodeValue(encodeValue(buffer.subarray(2, 5)));
+    expect(decoded).toEqual(new Uint8Array([1, 2, 3]));
+  });
 });
 
 describe("callRemote and serveRemoteCall", () => {
@@ -114,6 +132,9 @@ describe("protocol", () => {
     expect(isApiEntrypointMethod("InternalApi", "constructor")).toBe(false);
     expect(isBridgeCallMethod("GENERATION_QUEUE", "send")).toBe(true);
     expect(isBridgeCallMethod("GENERATION_QUEUE", "delete")).toBe(false);
+    expect(isBridgeCallMethod("SITE_READER", "readText")).toBe(true);
+    expect(isBridgeCallMethod("SITE_READER", "readBytes")).toBe(true);
+    expect(isBridgeCallMethod("SITE_READER", "fetch")).toBe(false);
   });
 
   it("lists the 45 RPC methods of the API", () => {

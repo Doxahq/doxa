@@ -22,7 +22,7 @@ export function ApprovalRequestPage({ projectId, requestId }: { projectId: strin
   if (isFirstLoad) return <ApprovalRequestSkeleton />
 
   return (
-    <PageBody className="max-w-3xl">
+    <PageBody>
       {query.error ? (
         <Alert variant="destructive">
           <AlertDescription>{getErrorMessage(query.error, "This request could not be loaded.")}</AlertDescription>

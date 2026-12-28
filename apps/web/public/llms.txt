@@ -17,6 +17,9 @@ Important facts:
 - [Doxabot](https://doxa.so/agent): The agent that writes docs from a repository and updates the affected pages after a merge.
 - [MCP server](https://doxa.so/mcp): How to connect an AI agent to Doxa, what the tools do, and which actions need approval.
 - [Pricing](https://doxa.so/pricing): Free, Pro, and Enterprise plans. Pro costs $129 per month, or $99 per month when billed yearly. These are founder prices for a limited number of early customers, locked in forever. Doxabot needs the Pro plan or the Enterprise plan.
+- [Import docs](https://doxa.so/import): Turns GitBook or Mintlify docs into a Doxa site. Doxa reads the published docs site, with no export and no GitHub step; a public GitHub repository works too. To keep a site that Doxa read from its address, the person confirms that they own the docs or may copy them. It compares each page with the live one. The preview needs no account and stays online for 24 hours. The import uses no AI and is free on every plan.
+- [Move from GitBook](https://doxa.so/migrate/gitbook): What moves from GitBook to Doxa, what does not, and how to switch the domain.
+- [Move from Mintlify](https://doxa.so/migrate/mintlify): What moves from Mintlify to Doxa, what does not, and how to switch the domain.
 
 ## Documentation
 

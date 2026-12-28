@@ -41,9 +41,10 @@ const FORBIDDEN_IN_TOOLS: Array<[string, RegExp]> = [
 
 describe("tool registry", () => {
   // v2 spec section 10: 31 v1 tools, plus delete_branch, get_branch_diff,
-  // and upload_asset; then create_asset_upload and finish_asset_upload.
-  it("registers 36 tools", () => {
-    expect(TOOLS).toHaveLength(36);
+  // and upload_asset; then create_asset_upload and finish_asset_upload;
+  // then import_docs and get_import.
+  it("registers 38 tools", () => {
+    expect(TOOLS).toHaveLength(38);
   });
 
   it("counts every image upload tool as an expensive docs:write tool", () => {

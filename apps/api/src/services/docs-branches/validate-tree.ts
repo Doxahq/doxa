@@ -1,14 +1,15 @@
-import { normalizeHref, sourcePathForHref } from "@doxahq/docs-engine";
+import {
+  findPageCaseConflict,
+  normalizeHref,
+  sourcePathForHref,
+} from "@doxahq/docs-engine";
 import {
   createValidationIssue,
   parseSiteConfigStrict,
   type ValidationIssue,
 } from "@doxahq/site-config";
 import { contentStructureFromArtifacts } from "../docs-content/structure";
-import {
-  readNavigationPlacements,
-  toJsonArtifact,
-} from "../docs-content/artifacts";
+import { readNavigationEntries } from "../docs-content/artifacts";
 import type { EffectiveTree } from "./effective-tree";
 
 /** Checks a merged tree before it becomes a branch base or a live version. */
@@ -30,14 +31,21 @@ export async function validateTree(
     ];
   }
 
+  const caseConflict = findPageCaseConflict(
+    content.manifest.pages.map((page) => page.href),
+  );
+  if (caseConflict) {
+    issues.push(
+      createValidationIssue("page_case_conflict", "/manifest.json", caseConflict),
+    );
+  }
+
   const navigationHrefs = new Set<string>();
   const missingHrefs = new Set<string>();
 
   for (const nodes of content.navigation.documentsBySection.values()) {
-    const placements = readNavigationPlacements(toJsonArtifact(nodes));
-
-    for (const href of placements.keys()) {
-      navigationHrefs.add(normalizeHref(href));
+    for (const entry of readNavigationEntries(nodes)) {
+      if ("href" in entry) navigationHrefs.add(entry.href);
     }
   }
 

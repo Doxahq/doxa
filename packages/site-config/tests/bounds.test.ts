@@ -62,7 +62,7 @@ describe("size and count boundaries", () => {
       );
   });
   it("measures UTF-8 bytes, not characters", () => {
-    expect(validateInputLimits({ name: "é".repeat(33_000) })[0].code).toBe(
+    expect(validateInputLimits({ name: "é".repeat(132_000) })[0].code).toBe(
       "config_too_large",
     );
   });

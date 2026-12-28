@@ -3,7 +3,8 @@ import { createValidationIssue } from "@doxahq/contracts/validation-messages";
 import { isRecord } from "./pointer";
 
 export const SITE_CONFIG_LIMITS = {
-  configBytes: 64 * 1024,
+  // Room for 1,000 redirects with paths of about 100 characters.
+  configBytes: 256 * 1024,
   themeBytes: 32 * 1024,
   nestingDepth: 8,
   lenientPasses: 32,

@@ -12,6 +12,8 @@ interface Page {
   hash?: string;
   /** An element with an id that the TOC does not list. */
   extra?: { id: string; top: number };
+  /** The index of a heading in a closed accordion. */
+  closed?: number;
   /** The router's saved positions, and the history entry key. */
   saved?: Record<string, Record<string, { scrollX: number; scrollY: number }>>;
   historyKey?: string;
@@ -30,11 +32,16 @@ function runScript(page: Page): { scrollTop: number; active: number[] } {
     getBoundingClientRect: () => ({ top: 0 }),
     querySelectorAll: () => links,
   };
-  const element = (id: string, top: number) => ({
+  const accordion = { tagName: "DETAILS", open: false, parentElement: null };
+  const element = (id: string, top: number, parent: typeof accordion | null = null) => ({
     id,
-    getBoundingClientRect: () => ({ top: top - root.scrollTop }),
+    tagName: "H2",
+    parentElement: parent,
+    closest: () => (parent && !parent.open ? parent : null),
+    // An element in a closed accordion has no box.
+    getBoundingClientRect: () => ({ top: parent && !parent.open ? 0 : top - root.scrollTop }),
   });
-  const headings = page.tops.map((top, index) => element(`h${index}`, top));
+  const headings = page.tops.map((top, index) => element(`h${index}`, top, index === page.closed ? accordion : null));
   const links = page.tops.map((_, index) => {
     const attributes: Record<string, string> = { href: `#h${index}` };
     return {
@@ -144,6 +151,17 @@ describe("scroll position and TOC item before the first paint", () => {
       scrollTop: 1800 - 136,
       active: [2],
     });
+  });
+
+  test("opens a closed accordion around the target, and skips other closed headings", () => {
+    const page = { ...tall, closed: 2 };
+    const opened = runScript({ ...page, hash: "#h2" });
+    expect(opened.scrollTop).toBeCloseTo(expected(tall, 2).scrollTop, 6);
+    expect(opened.active).toEqual([2]);
+    expect(runScript({ ...page, hash: "#h3" }).active).toEqual([3]);
+    // At the closed heading's place, the item before it stays marked.
+    const saved = { k1: { [CONTAINER_ENTRY]: { scrollX: 0, scrollY: 1800 } } };
+    expect(runScript({ ...page, historyKey: "k1", saved }).active).toEqual([1]);
   });
 
   test("decodes the hash, and a missing target changes nothing", () => {

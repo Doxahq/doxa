@@ -57,7 +57,7 @@ export const docsPublicationKindSchema = z.enum([
   "restore",
 ]);
 
-const pageSourcePathPattern = /^source\/(?:([a-z0-9/-]+)\/)?index\.mdx$/;
+const pageSourcePathPattern = /^source\/(?:(.+)\/)?index\.mdx$/;
 const sectionDocumentsPathPattern = /^settings\/documents\.([^.]+)\.json$/;
 
 export function relativeNavigationPathForSection(slug: string): string {

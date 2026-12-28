@@ -19,12 +19,14 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as MarketingIndexRouteImport } from './routes/_marketing/index'
 import { Route as MarketingAboutRouteImport } from './routes/_marketing/about'
 import { Route as MarketingAgentRouteImport } from './routes/_marketing/agent'
+import { Route as MarketingImportRouteImport } from './routes/_marketing/import'
 import { Route as MarketingMcpRouteImport } from './routes/_marketing/mcp'
 import { Route as MarketingPricingRouteImport } from './routes/_marketing/pricing'
 import { Route as ApiAnalyticsConfigRouteImport } from './routes/api/analytics-config'
 import { Route as ApproveRequestIdRouteImport } from './routes/approve/$requestId'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
+import { Route as ImportTokenRouteImport } from './routes/import/$token'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as OauthClaimRouteImport } from './routes/oauth/claim'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
@@ -33,6 +35,8 @@ import { Route as MarketingBlogSlugRouteImport } from './routes/_marketing/blog/
 import { Route as MarketingLegalIndexRouteImport } from './routes/_marketing/legal/index'
 import { Route as MarketingLegalPrivacyRouteImport } from './routes/_marketing/legal/privacy'
 import { Route as MarketingLegalTermsRouteImport } from './routes/_marketing/legal/terms'
+import { Route as MarketingMigrateGitbookRouteImport } from './routes/_marketing/migrate/gitbook'
+import { Route as MarketingMigrateMintlifyRouteImport } from './routes/_marketing/migrate/mintlify'
 import { Route as DashboardBillingIndexRouteImport } from './routes/dashboard/billing/index'
 import { Route as DashboardProjectsIndexRouteImport } from './routes/dashboard/projects/index'
 import { Route as DashboardProjectsProjectIdRouteRouteImport } from './routes/dashboard/projects/$projectId/route'
@@ -49,6 +53,7 @@ import { Route as DashboardProjectsProjectIdIndexRouteImport } from './routes/da
 import { Route as DashboardProjectsProjectIdChatRouteImport } from './routes/dashboard/projects/$projectId/chat'
 import { Route as DashboardProjectsProjectIdContentRouteImport } from './routes/dashboard/projects/$projectId/content'
 import { Route as DashboardProjectsProjectIdDomainsRouteImport } from './routes/dashboard/projects/$projectId/domains'
+import { Route as DashboardProjectsProjectIdImportRouteImport } from './routes/dashboard/projects/$projectId/import'
 import { Route as DashboardProjectsProjectIdProjectRouteImport } from './routes/dashboard/projects/$projectId/project'
 import { Route as DashboardProjectsProjectIdReviewRouteImport } from './routes/dashboard/projects/$projectId/review'
 import { Route as DashboardProjectsProjectIdSiteRouteRouteImport } from './routes/dashboard/projects/$projectId/site/route'
@@ -67,6 +72,7 @@ import { Route as DashboardProjectsProjectIdSiteAppearanceRouteImport } from './
 import { Route as DashboardProjectsProjectIdSiteDomainsRouteImport } from './routes/dashboard/projects/$projectId/site/domains'
 import { Route as DashboardProjectsProjectIdSiteFeaturesRouteImport } from './routes/dashboard/projects/$projectId/site/features'
 import { Route as DashboardProjectsProjectIdSiteNavigationRouteImport } from './routes/dashboard/projects/$projectId/site/navigation'
+import { Route as DashboardProjectsProjectIdSiteRedirectsRouteImport } from './routes/dashboard/projects/$projectId/site/redirects'
 import { Route as DashboardProjectsProjectIdSiteSeoRouteImport } from './routes/dashboard/projects/$projectId/site/seo'
 import { Route as DashboardProjectsProjectIdGenerationsGenerationIdChangesRouteImport } from './routes/dashboard/projects/$projectId/generations/$generationId_.changes'
 
@@ -119,6 +125,11 @@ const MarketingAgentRoute = MarketingAgentRouteImport.update({
   path: '/agent',
   getParentRoute: () => MarketingRouteRoute,
 } as any)
+const MarketingImportRoute = MarketingImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
 const MarketingMcpRoute = MarketingMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
@@ -147,6 +158,11 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
 const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
   id: '/email/unsubscribe',
   path: '/email/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImportTokenRoute = ImportTokenRouteImport.update({
+  id: '/import/$token',
+  path: '/import/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
@@ -189,6 +205,17 @@ const MarketingLegalTermsRoute = MarketingLegalTermsRouteImport.update({
   path: '/legal/terms',
   getParentRoute: () => MarketingRouteRoute,
 } as any)
+const MarketingMigrateGitbookRoute = MarketingMigrateGitbookRouteImport.update({
+  id: '/migrate/gitbook',
+  path: '/migrate/gitbook',
+  getParentRoute: () => MarketingRouteRoute,
+} as any)
+const MarketingMigrateMintlifyRoute =
+  MarketingMigrateMintlifyRouteImport.update({
+    id: '/migrate/mintlify',
+    path: '/migrate/mintlify',
+    getParentRoute: () => MarketingRouteRoute,
+  } as any)
 const DashboardBillingIndexRoute = DashboardBillingIndexRouteImport.update({
   id: '/billing/',
   path: '/billing/',
@@ -276,6 +303,12 @@ const DashboardProjectsProjectIdDomainsRoute =
   DashboardProjectsProjectIdDomainsRouteImport.update({
     id: '/domains',
     path: '/domains',
+    getParentRoute: () => DashboardProjectsProjectIdRouteRoute,
+  } as any)
+const DashboardProjectsProjectIdImportRoute =
+  DashboardProjectsProjectIdImportRouteImport.update({
+    id: '/import',
+    path: '/import',
     getParentRoute: () => DashboardProjectsProjectIdRouteRoute,
   } as any)
 const DashboardProjectsProjectIdProjectRoute =
@@ -386,6 +419,12 @@ const DashboardProjectsProjectIdSiteNavigationRoute =
     path: '/navigation',
     getParentRoute: () => DashboardProjectsProjectIdSiteRouteRoute,
   } as any)
+const DashboardProjectsProjectIdSiteRedirectsRoute =
+  DashboardProjectsProjectIdSiteRedirectsRouteImport.update({
+    id: '/redirects',
+    path: '/redirects',
+    getParentRoute: () => DashboardProjectsProjectIdSiteRouteRoute,
+  } as any)
 const DashboardProjectsProjectIdSiteSeoRoute =
   DashboardProjectsProjectIdSiteSeoRouteImport.update({
     id: '/seo',
@@ -409,11 +448,13 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/about': typeof MarketingAboutRoute
   '/agent': typeof MarketingAgentRoute
+  '/import': typeof MarketingImportRoute
   '/mcp': typeof MarketingMcpRoute
   '/pricing': typeof MarketingPricingRoute
   '/api/analytics-config': typeof ApiAnalyticsConfigRoute
   '/approve/$requestId': typeof ApproveRequestIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/import/$token': typeof ImportTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/oauth/claim': typeof OauthClaimRoute
   '/oauth/consent': typeof OauthConsentRoute
@@ -422,6 +463,8 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof MarketingBlogSlugRoute
   '/legal/privacy': typeof MarketingLegalPrivacyRoute
   '/legal/terms': typeof MarketingLegalTermsRoute
+  '/migrate/gitbook': typeof MarketingMigrateGitbookRoute
+  '/migrate/mintlify': typeof MarketingMigrateMintlifyRoute
   '/dashboard/projects/new': typeof DashboardProjectsNewRoute
   '/dashboard/settings/agents': typeof DashboardSettingsAgentsRoute
   '/dashboard/settings/approvals': typeof DashboardSettingsApprovalsRoute
@@ -438,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/projects/$projectId/chat': typeof DashboardProjectsProjectIdChatRoute
   '/dashboard/projects/$projectId/content': typeof DashboardProjectsProjectIdContentRoute
   '/dashboard/projects/$projectId/domains': typeof DashboardProjectsProjectIdDomainsRoute
+  '/dashboard/projects/$projectId/import': typeof DashboardProjectsProjectIdImportRoute
   '/dashboard/projects/$projectId/project': typeof DashboardProjectsProjectIdProjectRoute
   '/dashboard/projects/$projectId/review': typeof DashboardProjectsProjectIdReviewRoute
   '/dashboard/billing/$accountId/': typeof DashboardBillingAccountIdIndexRoute
@@ -452,6 +496,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/projects/$projectId/site/domains': typeof DashboardProjectsProjectIdSiteDomainsRoute
   '/dashboard/projects/$projectId/site/features': typeof DashboardProjectsProjectIdSiteFeaturesRoute
   '/dashboard/projects/$projectId/site/navigation': typeof DashboardProjectsProjectIdSiteNavigationRoute
+  '/dashboard/projects/$projectId/site/redirects': typeof DashboardProjectsProjectIdSiteRedirectsRoute
   '/dashboard/projects/$projectId/site/seo': typeof DashboardProjectsProjectIdSiteSeoRoute
   '/dashboard/projects/$projectId/doxabot/': typeof DashboardProjectsProjectIdDoxabotIndexRoute
   '/dashboard/projects/$projectId/generations/': typeof DashboardProjectsProjectIdGenerationsIndexRoute
@@ -468,11 +513,13 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/about': typeof MarketingAboutRoute
   '/agent': typeof MarketingAgentRoute
+  '/import': typeof MarketingImportRoute
   '/mcp': typeof MarketingMcpRoute
   '/pricing': typeof MarketingPricingRoute
   '/api/analytics-config': typeof ApiAnalyticsConfigRoute
   '/approve/$requestId': typeof ApproveRequestIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/import/$token': typeof ImportTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/oauth/claim': typeof OauthClaimRoute
   '/oauth/consent': typeof OauthConsentRoute
@@ -481,6 +528,8 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof MarketingBlogSlugRoute
   '/legal/privacy': typeof MarketingLegalPrivacyRoute
   '/legal/terms': typeof MarketingLegalTermsRoute
+  '/migrate/gitbook': typeof MarketingMigrateGitbookRoute
+  '/migrate/mintlify': typeof MarketingMigrateMintlifyRoute
   '/dashboard/projects/new': typeof DashboardProjectsNewRoute
   '/dashboard/settings/agents': typeof DashboardSettingsAgentsRoute
   '/dashboard/settings/approvals': typeof DashboardSettingsApprovalsRoute
@@ -496,6 +545,7 @@ export interface FileRoutesByTo {
   '/dashboard/projects/$projectId/chat': typeof DashboardProjectsProjectIdChatRoute
   '/dashboard/projects/$projectId/content': typeof DashboardProjectsProjectIdContentRoute
   '/dashboard/projects/$projectId/domains': typeof DashboardProjectsProjectIdDomainsRoute
+  '/dashboard/projects/$projectId/import': typeof DashboardProjectsProjectIdImportRoute
   '/dashboard/projects/$projectId/project': typeof DashboardProjectsProjectIdProjectRoute
   '/dashboard/projects/$projectId/review': typeof DashboardProjectsProjectIdReviewRoute
   '/dashboard/billing/$accountId': typeof DashboardBillingAccountIdIndexRoute
@@ -510,6 +560,7 @@ export interface FileRoutesByTo {
   '/dashboard/projects/$projectId/site/domains': typeof DashboardProjectsProjectIdSiteDomainsRoute
   '/dashboard/projects/$projectId/site/features': typeof DashboardProjectsProjectIdSiteFeaturesRoute
   '/dashboard/projects/$projectId/site/navigation': typeof DashboardProjectsProjectIdSiteNavigationRoute
+  '/dashboard/projects/$projectId/site/redirects': typeof DashboardProjectsProjectIdSiteRedirectsRoute
   '/dashboard/projects/$projectId/site/seo': typeof DashboardProjectsProjectIdSiteSeoRoute
   '/dashboard/projects/$projectId/doxabot': typeof DashboardProjectsProjectIdDoxabotIndexRoute
   '/dashboard/projects/$projectId/generations': typeof DashboardProjectsProjectIdGenerationsIndexRoute
@@ -529,11 +580,13 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_marketing/about': typeof MarketingAboutRoute
   '/_marketing/agent': typeof MarketingAgentRoute
+  '/_marketing/import': typeof MarketingImportRoute
   '/_marketing/mcp': typeof MarketingMcpRoute
   '/_marketing/pricing': typeof MarketingPricingRoute
   '/api/analytics-config': typeof ApiAnalyticsConfigRoute
   '/approve/$requestId': typeof ApproveRequestIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
+  '/import/$token': typeof ImportTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/oauth/claim': typeof OauthClaimRoute
   '/oauth/consent': typeof OauthConsentRoute
@@ -543,6 +596,8 @@ export interface FileRoutesById {
   '/_marketing/blog/$slug': typeof MarketingBlogSlugRoute
   '/_marketing/legal/privacy': typeof MarketingLegalPrivacyRoute
   '/_marketing/legal/terms': typeof MarketingLegalTermsRoute
+  '/_marketing/migrate/gitbook': typeof MarketingMigrateGitbookRoute
+  '/_marketing/migrate/mintlify': typeof MarketingMigrateMintlifyRoute
   '/dashboard/projects/new': typeof DashboardProjectsNewRoute
   '/dashboard/settings/agents': typeof DashboardSettingsAgentsRoute
   '/dashboard/settings/approvals': typeof DashboardSettingsApprovalsRoute
@@ -559,6 +614,7 @@ export interface FileRoutesById {
   '/dashboard/projects/$projectId/chat': typeof DashboardProjectsProjectIdChatRoute
   '/dashboard/projects/$projectId/content': typeof DashboardProjectsProjectIdContentRoute
   '/dashboard/projects/$projectId/domains': typeof DashboardProjectsProjectIdDomainsRoute
+  '/dashboard/projects/$projectId/import': typeof DashboardProjectsProjectIdImportRoute
   '/dashboard/projects/$projectId/project': typeof DashboardProjectsProjectIdProjectRoute
   '/dashboard/projects/$projectId/review': typeof DashboardProjectsProjectIdReviewRoute
   '/dashboard/billing/$accountId/': typeof DashboardBillingAccountIdIndexRoute
@@ -573,6 +629,7 @@ export interface FileRoutesById {
   '/dashboard/projects/$projectId/site/domains': typeof DashboardProjectsProjectIdSiteDomainsRoute
   '/dashboard/projects/$projectId/site/features': typeof DashboardProjectsProjectIdSiteFeaturesRoute
   '/dashboard/projects/$projectId/site/navigation': typeof DashboardProjectsProjectIdSiteNavigationRoute
+  '/dashboard/projects/$projectId/site/redirects': typeof DashboardProjectsProjectIdSiteRedirectsRoute
   '/dashboard/projects/$projectId/site/seo': typeof DashboardProjectsProjectIdSiteSeoRoute
   '/dashboard/projects/$projectId/doxabot/': typeof DashboardProjectsProjectIdDoxabotIndexRoute
   '/dashboard/projects/$projectId/generations/': typeof DashboardProjectsProjectIdGenerationsIndexRoute
@@ -593,11 +650,13 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/about'
     | '/agent'
+    | '/import'
     | '/mcp'
     | '/pricing'
     | '/api/analytics-config'
     | '/approve/$requestId'
     | '/email/unsubscribe'
+    | '/import/$token'
     | '/invite/$token'
     | '/oauth/claim'
     | '/oauth/consent'
@@ -606,6 +665,8 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/legal/privacy'
     | '/legal/terms'
+    | '/migrate/gitbook'
+    | '/migrate/mintlify'
     | '/dashboard/projects/new'
     | '/dashboard/settings/agents'
     | '/dashboard/settings/approvals'
@@ -622,6 +683,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/chat'
     | '/dashboard/projects/$projectId/content'
     | '/dashboard/projects/$projectId/domains'
+    | '/dashboard/projects/$projectId/import'
     | '/dashboard/projects/$projectId/project'
     | '/dashboard/projects/$projectId/review'
     | '/dashboard/billing/$accountId/'
@@ -636,6 +698,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/site/domains'
     | '/dashboard/projects/$projectId/site/features'
     | '/dashboard/projects/$projectId/site/navigation'
+    | '/dashboard/projects/$projectId/site/redirects'
     | '/dashboard/projects/$projectId/site/seo'
     | '/dashboard/projects/$projectId/doxabot/'
     | '/dashboard/projects/$projectId/generations/'
@@ -652,11 +715,13 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/about'
     | '/agent'
+    | '/import'
     | '/mcp'
     | '/pricing'
     | '/api/analytics-config'
     | '/approve/$requestId'
     | '/email/unsubscribe'
+    | '/import/$token'
     | '/invite/$token'
     | '/oauth/claim'
     | '/oauth/consent'
@@ -665,6 +730,8 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/legal/privacy'
     | '/legal/terms'
+    | '/migrate/gitbook'
+    | '/migrate/mintlify'
     | '/dashboard/projects/new'
     | '/dashboard/settings/agents'
     | '/dashboard/settings/approvals'
@@ -680,6 +747,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/chat'
     | '/dashboard/projects/$projectId/content'
     | '/dashboard/projects/$projectId/domains'
+    | '/dashboard/projects/$projectId/import'
     | '/dashboard/projects/$projectId/project'
     | '/dashboard/projects/$projectId/review'
     | '/dashboard/billing/$accountId'
@@ -694,6 +762,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/site/domains'
     | '/dashboard/projects/$projectId/site/features'
     | '/dashboard/projects/$projectId/site/navigation'
+    | '/dashboard/projects/$projectId/site/redirects'
     | '/dashboard/projects/$projectId/site/seo'
     | '/dashboard/projects/$projectId/doxabot'
     | '/dashboard/projects/$projectId/generations'
@@ -712,11 +781,13 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/_marketing/about'
     | '/_marketing/agent'
+    | '/_marketing/import'
     | '/_marketing/mcp'
     | '/_marketing/pricing'
     | '/api/analytics-config'
     | '/approve/$requestId'
     | '/email/unsubscribe'
+    | '/import/$token'
     | '/invite/$token'
     | '/oauth/claim'
     | '/oauth/consent'
@@ -726,6 +797,8 @@ export interface FileRouteTypes {
     | '/_marketing/blog/$slug'
     | '/_marketing/legal/privacy'
     | '/_marketing/legal/terms'
+    | '/_marketing/migrate/gitbook'
+    | '/_marketing/migrate/mintlify'
     | '/dashboard/projects/new'
     | '/dashboard/settings/agents'
     | '/dashboard/settings/approvals'
@@ -742,6 +815,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/chat'
     | '/dashboard/projects/$projectId/content'
     | '/dashboard/projects/$projectId/domains'
+    | '/dashboard/projects/$projectId/import'
     | '/dashboard/projects/$projectId/project'
     | '/dashboard/projects/$projectId/review'
     | '/dashboard/billing/$accountId/'
@@ -756,6 +830,7 @@ export interface FileRouteTypes {
     | '/dashboard/projects/$projectId/site/domains'
     | '/dashboard/projects/$projectId/site/features'
     | '/dashboard/projects/$projectId/site/navigation'
+    | '/dashboard/projects/$projectId/site/redirects'
     | '/dashboard/projects/$projectId/site/seo'
     | '/dashboard/projects/$projectId/doxabot/'
     | '/dashboard/projects/$projectId/generations/'
@@ -776,6 +851,7 @@ export interface RootRouteChildren {
   ApiAnalyticsConfigRoute: typeof ApiAnalyticsConfigRoute
   ApproveRequestIdRoute: typeof ApproveRequestIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
+  ImportTokenRoute: typeof ImportTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
   OauthClaimRoute: typeof OauthClaimRoute
   OauthConsentRoute: typeof OauthConsentRoute
@@ -853,6 +929,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MarketingAgentRouteImport
       parentRoute: typeof MarketingRouteRoute
     }
+    '/_marketing/import': {
+      id: '/_marketing/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof MarketingImportRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
     '/_marketing/mcp': {
       id: '/_marketing/mcp'
       path: '/mcp'
@@ -893,6 +976,13 @@ declare module '@tanstack/react-router' {
       path: '/email/unsubscribe'
       fullPath: '/email/unsubscribe'
       preLoaderRoute: typeof EmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/import/$token': {
+      id: '/import/$token'
+      path: '/import/$token'
+      fullPath: '/import/$token'
+      preLoaderRoute: typeof ImportTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite/$token': {
@@ -949,6 +1039,20 @@ declare module '@tanstack/react-router' {
       path: '/legal/terms'
       fullPath: '/legal/terms'
       preLoaderRoute: typeof MarketingLegalTermsRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/migrate/gitbook': {
+      id: '/_marketing/migrate/gitbook'
+      path: '/migrate/gitbook'
+      fullPath: '/migrate/gitbook'
+      preLoaderRoute: typeof MarketingMigrateGitbookRouteImport
+      parentRoute: typeof MarketingRouteRoute
+    }
+    '/_marketing/migrate/mintlify': {
+      id: '/_marketing/migrate/mintlify'
+      path: '/migrate/mintlify'
+      fullPath: '/migrate/mintlify'
+      preLoaderRoute: typeof MarketingMigrateMintlifyRouteImport
       parentRoute: typeof MarketingRouteRoute
     }
     '/dashboard/billing/': {
@@ -1061,6 +1165,13 @@ declare module '@tanstack/react-router' {
       path: '/domains'
       fullPath: '/dashboard/projects/$projectId/domains'
       preLoaderRoute: typeof DashboardProjectsProjectIdDomainsRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdRouteRoute
+    }
+    '/dashboard/projects/$projectId/import': {
+      id: '/dashboard/projects/$projectId/import'
+      path: '/import'
+      fullPath: '/dashboard/projects/$projectId/import'
+      preLoaderRoute: typeof DashboardProjectsProjectIdImportRouteImport
       parentRoute: typeof DashboardProjectsProjectIdRouteRoute
     }
     '/dashboard/projects/$projectId/project': {
@@ -1189,6 +1300,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardProjectsProjectIdSiteNavigationRouteImport
       parentRoute: typeof DashboardProjectsProjectIdSiteRouteRoute
     }
+    '/dashboard/projects/$projectId/site/redirects': {
+      id: '/dashboard/projects/$projectId/site/redirects'
+      path: '/redirects'
+      fullPath: '/dashboard/projects/$projectId/site/redirects'
+      preLoaderRoute: typeof DashboardProjectsProjectIdSiteRedirectsRouteImport
+      parentRoute: typeof DashboardProjectsProjectIdSiteRouteRoute
+    }
     '/dashboard/projects/$projectId/site/seo': {
       id: '/dashboard/projects/$projectId/site/seo'
       path: '/seo'
@@ -1209,12 +1327,15 @@ declare module '@tanstack/react-router' {
 interface MarketingRouteRouteChildren {
   MarketingAboutRoute: typeof MarketingAboutRoute
   MarketingAgentRoute: typeof MarketingAgentRoute
+  MarketingImportRoute: typeof MarketingImportRoute
   MarketingMcpRoute: typeof MarketingMcpRoute
   MarketingPricingRoute: typeof MarketingPricingRoute
   MarketingIndexRoute: typeof MarketingIndexRoute
   MarketingBlogSlugRoute: typeof MarketingBlogSlugRoute
   MarketingLegalPrivacyRoute: typeof MarketingLegalPrivacyRoute
   MarketingLegalTermsRoute: typeof MarketingLegalTermsRoute
+  MarketingMigrateGitbookRoute: typeof MarketingMigrateGitbookRoute
+  MarketingMigrateMintlifyRoute: typeof MarketingMigrateMintlifyRoute
   MarketingBlogIndexRoute: typeof MarketingBlogIndexRoute
   MarketingLegalIndexRoute: typeof MarketingLegalIndexRoute
 }
@@ -1222,12 +1343,15 @@ interface MarketingRouteRouteChildren {
 const MarketingRouteRouteChildren: MarketingRouteRouteChildren = {
   MarketingAboutRoute: MarketingAboutRoute,
   MarketingAgentRoute: MarketingAgentRoute,
+  MarketingImportRoute: MarketingImportRoute,
   MarketingMcpRoute: MarketingMcpRoute,
   MarketingPricingRoute: MarketingPricingRoute,
   MarketingIndexRoute: MarketingIndexRoute,
   MarketingBlogSlugRoute: MarketingBlogSlugRoute,
   MarketingLegalPrivacyRoute: MarketingLegalPrivacyRoute,
   MarketingLegalTermsRoute: MarketingLegalTermsRoute,
+  MarketingMigrateGitbookRoute: MarketingMigrateGitbookRoute,
+  MarketingMigrateMintlifyRoute: MarketingMigrateMintlifyRoute,
   MarketingBlogIndexRoute: MarketingBlogIndexRoute,
   MarketingLegalIndexRoute: MarketingLegalIndexRoute,
 }
@@ -1243,6 +1367,7 @@ interface DashboardProjectsProjectIdSiteRouteRouteChildren {
   DashboardProjectsProjectIdSiteDomainsRoute: typeof DashboardProjectsProjectIdSiteDomainsRoute
   DashboardProjectsProjectIdSiteFeaturesRoute: typeof DashboardProjectsProjectIdSiteFeaturesRoute
   DashboardProjectsProjectIdSiteNavigationRoute: typeof DashboardProjectsProjectIdSiteNavigationRoute
+  DashboardProjectsProjectIdSiteRedirectsRoute: typeof DashboardProjectsProjectIdSiteRedirectsRoute
   DashboardProjectsProjectIdSiteSeoRoute: typeof DashboardProjectsProjectIdSiteSeoRoute
   DashboardProjectsProjectIdSiteIndexRoute: typeof DashboardProjectsProjectIdSiteIndexRoute
 }
@@ -1261,6 +1386,8 @@ const DashboardProjectsProjectIdSiteRouteRouteChildren: DashboardProjectsProject
       DashboardProjectsProjectIdSiteFeaturesRoute,
     DashboardProjectsProjectIdSiteNavigationRoute:
       DashboardProjectsProjectIdSiteNavigationRoute,
+    DashboardProjectsProjectIdSiteRedirectsRoute:
+      DashboardProjectsProjectIdSiteRedirectsRoute,
     DashboardProjectsProjectIdSiteSeoRoute:
       DashboardProjectsProjectIdSiteSeoRoute,
     DashboardProjectsProjectIdSiteIndexRoute:
@@ -1277,6 +1404,7 @@ interface DashboardProjectsProjectIdRouteRouteChildren {
   DashboardProjectsProjectIdChatRoute: typeof DashboardProjectsProjectIdChatRoute
   DashboardProjectsProjectIdContentRoute: typeof DashboardProjectsProjectIdContentRoute
   DashboardProjectsProjectIdDomainsRoute: typeof DashboardProjectsProjectIdDomainsRoute
+  DashboardProjectsProjectIdImportRoute: typeof DashboardProjectsProjectIdImportRoute
   DashboardProjectsProjectIdProjectRoute: typeof DashboardProjectsProjectIdProjectRoute
   DashboardProjectsProjectIdReviewRoute: typeof DashboardProjectsProjectIdReviewRoute
   DashboardProjectsProjectIdIndexRoute: typeof DashboardProjectsProjectIdIndexRoute
@@ -1300,6 +1428,8 @@ const DashboardProjectsProjectIdRouteRouteChildren: DashboardProjectsProjectIdRo
       DashboardProjectsProjectIdContentRoute,
     DashboardProjectsProjectIdDomainsRoute:
       DashboardProjectsProjectIdDomainsRoute,
+    DashboardProjectsProjectIdImportRoute:
+      DashboardProjectsProjectIdImportRoute,
     DashboardProjectsProjectIdProjectRoute:
       DashboardProjectsProjectIdProjectRoute,
     DashboardProjectsProjectIdReviewRoute:
@@ -1378,6 +1508,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAnalyticsConfigRoute: ApiAnalyticsConfigRoute,
   ApproveRequestIdRoute: ApproveRequestIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
+  ImportTokenRoute: ImportTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
   OauthClaimRoute: OauthClaimRoute,
   OauthConsentRoute: OauthConsentRoute,

@@ -23,6 +23,7 @@
     "DOXA_WRITER_MODEL_PREVIOUS": "openai/gpt-5.6-luna",
     "DOXA_GENERATION_PROFILE": "full-prod",
     "DOXA_AGENT_PAGE_CONCURRENCY": "6",
+    "SEARCH_TYPESENSE_ENABLED": "false",
     "DOXABOT_ENABLED": "false",
     "DOXABOT_PUBLIC_REPOSITORIES_ENABLED": "false",
     "MAX_REPOSITORY_SIZE_KB": "1048576",
@@ -50,6 +51,11 @@
     {
       "binding": "AGENT_CONTAINER",
       "service": "doxa-agent-container"
+    },
+    {
+      "binding": "SITE_READER",
+      "service": "doxa-site-reader",
+      "entrypoint": "SiteReader"
     }
   ],
   "r2_buckets": [
@@ -128,6 +134,11 @@
           "binding": "PRERENDER_QUEUE",
           "service": "doxa-docs-prerenderer-production",
           "entrypoint": "PrerenderQueue"
+        },
+        {
+          "binding": "SITE_READER",
+          "service": "doxa-site-reader",
+          "entrypoint": "SiteReader"
         }
       ],
       "hyperdrive": [

@@ -1,0 +1,23 @@
+# Nuclear
+
+> Agents can also search and read this documentation through its [MCP server](https://docs.nuclearplayer.com/nuclear/~gitbook/mcp).
+
+## Pages
+
+- [Nuclear Documentation](https://docs.nuclearplayer.com/nuclear/readme.md): Nuclear - Music streaming app for your desktop
+- [User Manual](https://docs.nuclearplayer.com/nuclear/user-manual/llms.txt)
+  - [Getting started](https://docs.nuclearplayer.com/nuclear/user-manual/getting-started.md): Install Nuclear and play your first song
+  - [Installation](https://docs.nuclearplayer.com/nuclear/user-manual/installation.md): Download and install Nuclear on your platform
+- [Core Concepts](https://docs.nuclearplayer.com/nuclear/core-concepts/llms.txt)
+  - [How Nuclear works](https://docs.nuclearplayer.com/nuclear/core-concepts/how-nuclear-works.md): The big picture of how Nuclear is structured and why it works differently from other music players
+  - [Plugins and providers](https://docs.nuclearplayer.com/nuclear/core-concepts/plugins-and-providers.md): What plugins are, what types of providers they offer, and how to manage them
+- [Theming](https://docs.nuclearplayer.com/nuclear/theming/llms.txt)
+  - [Themes](https://docs.nuclearplayer.com/nuclear/theming/themes.md): Overview of theme types in Nuclear.
+  - [Basic themes](https://docs.nuclearplayer.com/nuclear/theming/themes-basic.md): Use built-in presets.
+  - [Advanced themes](https://docs.nuclearplayer.com/nuclear/theming/themes-advanced.md): Create and use custom JSON-based themes.
+  - [Theme store](https://docs.nuclearplayer.com/nuclear/theming/theme-store.md): Browse, install, and manage community themes from the built-in theme store.
+- [Misc](https://docs.nuclearplayer.com/nuclear/misc/llms.txt)
+  - [Platform-specific notes](https://docs.nuclearplayer.com/nuclear/misc/platform-specific.md): Platform specific considerations
+  - [Music discovery](https://docs.nuclearplayer.com/nuclear/misc/discovery.md): Automatic track recommendations
+- [Plugins](https://docs.nuclearplayer.com/nuclear/plugins/llms.txt)
+  - [Plugin system](https://docs.nuclearplayer.com/nuclear/plugins/plugin-system.md): How do plugins work in Nuclear?

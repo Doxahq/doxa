@@ -24,6 +24,7 @@ import {
   readPendingRepositoryConnect,
 } from "~/lib/dashboard/pending-repository-connect"
 import { useGenerationStartFlow } from "~/lib/dashboard/use-generation-start-flow"
+import { useIsDoxabotBlockedByImport } from "~/lib/dashboard/use-doxabot-import-block"
 import { useIsFirstLoad } from "~/lib/dashboard/use-first-load"
 import { useProjectCapabilities } from "~/lib/dashboard/use-project-capabilities"
 import { useProjectGenerations } from "~/lib/dashboard/use-project-generations"
@@ -56,12 +57,14 @@ export function ProjectOverviewPage({ projectId }: { projectId: string }) {
   const mdxQuery = useQuery({ ...projectContentMdxReportQueryOptions(projectId, "main"), enabled: canEdit })
 
   const domains = domainsQuery.data?.domains ?? []
+  const isImported = useIsDoxabotBlockedByImport(projectId)
   const setup = useProjectSetup({
     projectId,
     project: workspace.project,
     generations: generations.generations,
     domains,
     canRun,
+    isImported,
   })
   const { startGeneration, dialogProps } = useGenerationStartFlow(projectId, generations, {
     skipInstructionsOffer: setup.skippedInstructions,
@@ -107,14 +110,14 @@ export function ProjectOverviewPage({ projectId }: { projectId: string }) {
     mdxPageCount: mdxQuery.data?.pages.length ?? 0,
     latestJob,
     domains,
-    onGenerate: canRun ? () => void startGeneration() : null,
+    onGenerate: canRun && !isImported ? () => void startGeneration() : null,
     isGenerating,
   })
   // A new project has nothing to report yet, so the checklist stands alone.
   const showActivity = !setup.isVisible || activity.length > 0 || overviewQuery.isError
 
   return (
-    <PageBody className="max-w-5xl">
+    <PageBody>
       <PageHeading
         label="Project"
         title={project?.name ?? "Overview"}
@@ -147,6 +150,7 @@ export function ProjectOverviewPage({ projectId }: { projectId: string }) {
           project={project}
           latestPublication={overview?.latestPublication ?? null}
           lastSyncedRevision={overview?.lastSyncedRevision ?? null}
+          isImported={isImported}
           productionBranch={doxabotQuery.data?.productionBranch ?? null}
           defaultHostname={domains.find((domain) => domain.kind === "doxa_subdomain")?.hostname ?? null}
         />

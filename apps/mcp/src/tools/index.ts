@@ -27,6 +27,8 @@ import { readPageTool } from "./docs/read-page";
 import { searchDocsTool } from "./docs/search-docs";
 import { uploadAssetTool } from "./docs/upload-asset";
 import { writePageTool } from "./docs/write-page";
+import { getImportTool } from "./imports/get-import";
+import { importDocsTool } from "./imports/import-docs";
 import { listDomainsTool } from "./domains/list-domains";
 import { getGenerationTool } from "./generation/get-generation";
 import { getProjectTool } from "./projects/get-project";
@@ -42,6 +44,8 @@ export const TOOLS: readonly AnyMcpTool[] = [
   getProjectTool,
   listGithubRepositoriesTool,
   createProjectTool,
+  importDocsTool,
+  getImportTool,
   deleteProjectTool,
   getDocsStructureTool,
   readPageTool,

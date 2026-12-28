@@ -1,3 +1,4 @@
+import type { DocsImportPreview } from "@doxahq/contracts/docs-import-preview";
 import type { PublicDocsRouteDataV1 } from "@doxahq/contracts/docs-prerender";
 import type { ResolvedSiteConfig } from "@doxahq/site-config";
 
@@ -20,6 +21,8 @@ export interface DocsRequestContext {
   basePath?: string;
   siteConfig?: ResolvedSiteConfig;
   delivery?: DocsDeliveryCapability;
+  /** Set only on the preview of an unclaimed public import. */
+  importPreview?: DocsImportPreview;
   preparedRoute?: DocsPreparedRoute;
   runtimeSource?: DoxaDocsRuntimeSource;
   runtimeSourceMode?: RuntimeSourceMode;

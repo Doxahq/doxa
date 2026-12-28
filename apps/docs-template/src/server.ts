@@ -28,6 +28,7 @@ import {
   docsAssetNameFromUrlPath,
   docsAssetVersionFromUrl,
 } from "@doxahq/contracts/docs-assets";
+import { readDocsImportPreviewHeader } from "@doxahq/contracts/docs-import-preview";
 import type { PublicDocsRouteDataV1 } from "@doxahq/contracts/docs-prerender";
 import {
   normalizePublicDocsPathname,
@@ -207,7 +208,9 @@ async function handleDocsRequest(
   if (health) return health;
 
   const redirect = getRedirectResponse(request);
-  if (redirect) return redirect;
+  if (redirect && !(await siteAnswersPath(pathname, runtimeSource, host))) {
+    return redirect;
+  }
 
   const gate = await getAccessGateResponse(request);
   if (gate) return gate;
@@ -261,6 +264,9 @@ async function handleDocsRequest(
         ...getTrustedDeliveryContext(request),
       }
     : {};
+  // From the dispatcher only: it removes this header from visitors' requests.
+  const importPreview = readDocsImportPreviewHeader(request.headers);
+  if (importPreview) context.importPreview = importPreview;
   if (
     runtimeSource &&
     request.method === "GET" &&
@@ -313,6 +319,21 @@ function measurePhase<T>(
   operation: () => Promise<T>
 ): Promise<T> {
   return timing ? timing.measure(phase, operation) : operation();
+}
+
+/**
+ * True when the site itself has something at a path below `/docs`: a page, or
+ * a redirect of its owner. It then wins over the rule that drops the prefix.
+ */
+async function siteAnswersPath(
+  pathname: string,
+  runtimeSource: DoxaDocsRuntimeSource | null | undefined,
+  host: string
+): Promise<boolean> {
+  if (pathname.startsWith("/docs/assets/")) return false;
+  const source =
+    runtimeSource ?? (await createConfiguredRuntimeSource(process.env, host));
+  return (await source.resolvePage(pathname)).type !== "not_found";
 }
 
 /**

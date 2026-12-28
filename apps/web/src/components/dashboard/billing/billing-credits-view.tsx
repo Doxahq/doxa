@@ -46,7 +46,6 @@ export function BillingCreditsView({
         <BillingCreditsSection detail={detail} />
       ) : (
         <EmptyState
-          className="max-w-none"
           icon={<Coins />}
           title="No AI credits on this plan"
           description="Full generations and update runs need Pro. A Pro trial comes with credits to start."

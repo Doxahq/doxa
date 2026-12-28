@@ -39,6 +39,7 @@ function service(overrides: {
   admission?: MeterAdmission;
   /** The action of the job's earlier hold, or null when the meter holds nothing for it. */
   heldAction?: "generation.run" | "doxabot.run" | null;
+  isImported?: boolean;
 } = {}) {
   const sent: GenerateJobMessage[] = [];
   const addEvent = vi.fn(async () => undefined);
@@ -59,6 +60,7 @@ function service(overrides: {
       reopenFailedJob: overrides.reopen ?? (async () => true),
       addEvent,
     },
+    isImported: async () => overrides.isImported ?? false,
     queue: { send: async (message) => { sent.push(message); } },
     now: () => now,
     ...(overrides.admission ? { metering } : {}),
@@ -105,6 +107,13 @@ describe("GenerationResumeService", () => {
       userId: "owner-1",
       restartFrom: { name: resumableStep.stepName, count: 1 },
     }]);
+  });
+
+  test("an imported site never continues a run that would rewrite its pages", async () => {
+    const { resume, sent } = service({ isImported: true });
+
+    await expect(resume.resume(input)).resolves.toEqual({ outcome: "blocked", reason: "import_not_adopted" });
+    expect(sent).toEqual([]);
   });
 
   test("does nothing for a run that cannot continue", async () => {

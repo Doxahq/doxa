@@ -4,6 +4,7 @@ import {
   type DocsDomainResolution,
   type DocsHostResolution,
 } from "@doxahq/contracts";
+import { DOCS_INTERNAL_IMPORT_PREVIEW_HEADER } from "@doxahq/contracts/docs-import-preview";
 import {
   DOCS_INTERNAL_SITE_URL_HEADER,
   docsBasePathOf,
@@ -750,10 +751,13 @@ const docsGateway = {
             "doxa_render",
             async () =>
               env.SHARED_RENDERER.fetch(
-                withInternalSiteUrl(
-                  withInternalRenderId(
-                    sharedRequest,
-                    await findDeliveryRenderId(sharedRequest, resolvedHost),
+                withInternalImportPreview(
+                  withInternalSiteUrl(
+                    withInternalRenderId(
+                      sharedRequest,
+                      await findDeliveryRenderId(sharedRequest, resolvedHost),
+                    ),
+                    resolvedHost,
                   ),
                   resolvedHost,
                 ),
@@ -917,6 +921,29 @@ function withInternalSiteUrl(
   if (!resolution?.publicUrl) return request;
   const headers = new Headers(request.headers);
   headers.set(DOCS_INTERNAL_SITE_URL_HEADER, resolution.publicUrl);
+  return new Request(request, { headers });
+}
+
+/**
+ * Tells the shared renderer to show the import preview bar. Only a generation
+ * snapshot has one, and the shared renderer draws every snapshot without a
+ * cache, so the bar never reaches the saved HTML of a site.
+ */
+function withInternalImportPreview(
+  request: Request,
+  resolution: DocsDomainResolution | null | undefined,
+): Request {
+  if (
+    resolution?.renderTarget !== "generation_snapshot" ||
+    !resolution.importPreview
+  ) {
+    return request;
+  }
+  const headers = new Headers(request.headers);
+  headers.set(
+    DOCS_INTERNAL_IMPORT_PREVIEW_HEADER,
+    resolution.importPreview.repository,
+  );
   return new Request(request, { headers });
 }
 

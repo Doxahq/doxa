@@ -28,7 +28,7 @@ export function ProjectApprovalsPage({ projectId }: { projectId: string }) {
   if (isFirstLoad) return <ProjectApprovalsSkeleton />
 
   return (
-    <PageBody className="max-w-3xl">
+    <PageBody>
       <PageBackNavigation>
         <Link to="/dashboard/projects/$projectId/settings" params={{ projectId }}>
           <ArrowLeft aria-hidden="true" />

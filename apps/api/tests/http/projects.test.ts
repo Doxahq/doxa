@@ -14,6 +14,7 @@ import { resolveCompatibleProductionBaseline } from "../../src/repositories/prod
 import { meteredActionOf } from "../../src/services/billing/generation-metering";
 
 const mocks = vi.hoisted(() => ({
+  isImportedSite: vi.fn(async () => false),
   getSessionUser: vi.fn(),
   projectsRepository: {
     listAccessibleForUser: vi.fn(),
@@ -134,6 +135,12 @@ vi.mock("../../src/repositories/github-lifecycle", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/repositories/github-lifecycle")>()),
   findProjectRepositoryIssue: vi.fn(async () => null),
 }));
+vi.mock("../../src/repositories/docs-imports", () => ({
+  DocsImportsRepository: class {
+    isImported = mocks.isImportedSite;
+  },
+}));
+
 vi.mock("../../src/services/container-generation", () => ({
   runContainerGeneration: vi.fn(),
 }));
@@ -499,6 +506,19 @@ describe("project routes docs URLs", () => {
         details: { code: "repository_required" },
       },
     });
+    expect(mocks.productionGenerationAdmission.admit).not.toHaveBeenCalled();
+  });
+
+  test("does not generate over an imported site", async () => {
+    mocks.isImportedSite.mockResolvedValueOnce(true);
+    const response = await worker.fetch(
+      createMutationRequest("/projects/11111111-1111-4111-8111-111111111111/generate"),
+      createEnv({ GENERATION_MODE: "queue", GENERATION_QUEUE: { send: vi.fn() } }),
+      createExecutionContext(),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { details: { code: "import_not_adopted" } } });
     expect(mocks.productionGenerationAdmission.admit).not.toHaveBeenCalled();
   });
 
@@ -2082,6 +2102,7 @@ function createDoxabotProjectState(
       productionBranch: "main",
       connectionIssue: null,
     },
+    isImported: false,
     hasPublishedVersion: true,
     storedEnabled: false,
     mergeTrigger: "batched",

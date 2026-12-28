@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { ROLE_RESTRICTED_MESSAGE, useProjectCapabilities } from "~/lib/dashboard/use-project-capabilities"
 import { useProjectAiAccess } from "~/lib/dashboard/use-ai-access"
+import { useIsDoxabotBlockedByImport } from "~/lib/dashboard/use-doxabot-import-block"
 import { useDoxabotInstructions, type InstructionsWriteError } from "~/lib/dashboard/use-doxabot-instructions"
 import { useIsFirstLoad } from "~/lib/dashboard/use-first-load"
 
@@ -45,7 +46,8 @@ export function DoxabotInstructionsPage({
   // For an account without the Doxa Agent (Free), the start of the bar opens
   // the Pro trial dialog. The plan is part of the first frame, so the bar does not change.
   const aiAccess = useProjectAiAccess(projectId)
-  const startsGeneration = startRequested
+  // The API refuses a generation on a site that an import made.
+  const startsGeneration = startRequested && !useIsDoxabotBlockedByImport(projectId)
   const canConfigure = useProjectCapabilities(projectId).can("instructions.configure")
   const disabled = !canConfigure || editor.isSaving || editor.isRestoring
 
@@ -56,7 +58,7 @@ export function DoxabotInstructionsPage({
   const sectionProps = { instructions: editor.instructions, update: editor.update, disabled }
 
   return (
-    <PageBody className="max-w-6xl">
+    <PageBody>
       <PageBackNavigation>
         <Link to="/dashboard/projects/$projectId/doxabot" params={{ projectId }}>
           <ArrowLeft aria-hidden="true" />

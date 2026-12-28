@@ -12,7 +12,13 @@ import {
   generationOutcome,
   generationRun,
   generationTrigger,
+  importBlocker,
+  importKind,
+  importResult,
+  importTool,
   invoiceKind,
+  missingUrlBand,
+  pageCountBand,
   pageSaveVia,
   planTier,
   projectSource,
@@ -41,9 +47,27 @@ export const PRODUCT_EVENTS = {
   user_signed_in: serverEvent({ method: signInMethod }),
 
   // Activation.
+  /** An answer to "What stops you from switching?" on the Import page. */
+  import_blocker_selected: browserEvent({ blocker: importBlocker }),
   /** The Doxa GitHub App was installed or given new repositories. */
   github_app_installed: serverEvent({ repo_count: count }),
   project_created: serverEvent({ source: projectSource, via: actionVia }),
+  /** A signed-in person or their agent started a docs import. A visitor's preview is not recorded. */
+  import_started: serverEvent({ kind: importKind, via: actionVia }),
+  /** A docs import reached an end state. */
+  import_finished: serverEvent({
+    kind: importKind,
+    via: actionVia,
+    result: importResult,
+    duration_s: durationSeconds,
+    tool: importTool.optional(),
+    page_count_band: pageCountBand.optional(),
+    error_code: codeToken.optional(),
+  }),
+  /** A visitor kept a preview in their account. */
+  import_claimed: serverEvent({ tool: importTool.optional(), entry_point: codeToken.optional() }),
+  /** The old URLs of an imported site were checked. */
+  import_url_check_finished: serverEvent({ missing_count_band: missingUrlBand }),
   /** A generation job was queued. */
   generation_started: serverEvent({
     trigger: generationTrigger,

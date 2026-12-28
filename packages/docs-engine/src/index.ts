@@ -9,6 +9,7 @@ import {
   type SiteConfigArtifactInput,
 } from "./site-config-writer";
 import { type DocsManifest } from "./manifest";
+import { normalizeHref } from "./page-href";
 import { createRuntimeSearchArtifact } from "./search";
 
 export {
@@ -34,6 +35,7 @@ export {
   type DocsManifestParseResult,
 } from "./manifest";
 export { findEmbeddedMetadataArtifact } from "./mdx-source";
+export { findPageCaseConflict, normalizeHref } from "./page-href";
 export {
   SUPPORTED_VERSION_TREE_FORMAT_VERSIONS,
   VERSION_TREE_CONTENT_TYPE,
@@ -148,6 +150,20 @@ export interface RuntimeDocsNavigationInput {
   navTitles?: Record<string, string>;
   navBadges?: Record<string, string>;
   sectionMetadata?: Record<string, RuntimeDocsSectionMetadataInput>;
+}
+
+/** One node of `settings/documents*.json`, with its nesting in `depth`. */
+export type RuntimeNavNode =
+  | RuntimeNavPageNode
+  | { heading: string; depth?: number }
+  | { spacer: true };
+
+/**
+ * A navigation that is already in its stored form. The nodes are written as
+ * they are, so an imported site keeps its order and its nesting.
+ */
+export interface RuntimeDocsNavigationTreeInput {
+  sections: Array<{ slug: string; label: string; nodes: RuntimeNavNode[] }>;
 }
 
 export interface RuntimeDocsFeatureInput {
@@ -304,6 +320,8 @@ export async function createRuntimeDocsArtifacts(
     projectName: string;
     pages: RuntimeDocsPageInput[];
     navigation?: RuntimeDocsNavigationInput | null;
+    /** Replaces `navigation`. */
+    navigationTree?: RuntimeDocsNavigationTreeInput;
     features?: RuntimeDocsFeatureInput;
   },
 ): Promise<RuntimeDocsArtifactBundle> {
@@ -332,13 +350,16 @@ export async function createRuntimeDocsArtifacts(
     content: page.content,
     contentType: "text/plain; charset=utf-8",
   }));
-  const settingsFiles = input.navigation
-    ? createStructuredSettingsFiles(pages, input.navigation)
-    : createFlatSettingsFiles(pages);
+  const settingsFiles = input.navigationTree
+    ? createTreeSettingsFiles(input.navigationTree)
+    : input.navigation
+      ? createStructuredSettingsFiles(pages, input.navigation)
+      : createFlatSettingsFiles(pages);
   const searchArtifact = createRuntimeSearchArtifact({
     contentVersion: input.versionId,
     pages,
     navigation: input.navigation,
+    navigationTree: input.navigationTree,
   });
 
   return {
@@ -371,12 +392,8 @@ interface RuntimeNavPageNode {
   href: string;
   icon?: string;
   badge?: string;
+  depth?: number;
 }
-
-type RuntimeNavNode =
-  | RuntimeNavPageNode
-  | { heading: string }
-  | { spacer: true };
 
 /**
  * The navigation heading over the pages that no group lists, in a section
@@ -395,6 +412,27 @@ function createFlatSettingsFiles(
     jsonArtifact("settings/sections.json", [
       { slug: "default", label: "Docs" },
     ]),
+  ];
+}
+
+function createTreeSettingsFiles(
+  navigation: RuntimeDocsNavigationTreeInput,
+): RuntimeDocsArtifactFile[] {
+  return [
+    ...navigation.sections.map((section) =>
+      jsonArtifact(
+        relativeNavigationPathForSection(section.slug),
+        section.nodes,
+      ),
+    ),
+    jsonArtifact(
+      "settings/sections.json",
+      navigation.sections.map(({ slug, label }) => ({
+        slug,
+        label,
+        ...(slug === "default" ? { default: true as const } : {}),
+      })),
+    ),
   ];
 }
 
@@ -556,15 +594,6 @@ function jsonArtifact(path: string, value: unknown): RuntimeDocsArtifactFile {
   };
 }
 
-export function normalizeHref(value: string): string {
-  const clean = value
-    .replace(/\\/g, "/")
-    .replace(/\.(mdx?|tsx?|jsx?)$/i, "")
-    .replace(/\/index$/i, "")
-    .replace(/^\/+/, "")
-    .replace(/\/+$/, "");
-  return clean ? `/${clean}` : "/";
-}
 export {
   matchPages,
   pageBody,

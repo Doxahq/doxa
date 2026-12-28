@@ -75,6 +75,21 @@ describe("ProjectDomainsPage", () => {
     expect(markup).not.toContain("Custom domain limit reached")
   })
 
+  test.each([
+    [false, false],
+    [true, true],
+  ])("asks if the address has a live site (answer %s)", (hasLiveSite, isChecked) => {
+    mocks.useProjectDomains.mockReturnValue(createState({ hasLiveSite }))
+
+    const markup = renderToStaticMarkup(
+      createElement(ProjectDomainsPage, { projectId: "project-1" }),
+    )
+    const checkbox = markup.match(/<input[^>]+type="checkbox"[^>]*>/)?.[0]
+
+    expect(markup).toContain("This address has a live site now")
+    expect(checkbox?.includes('checked=""')).toBe(isChecked)
+  })
+
   test("does not report a reached limit when the domain request fails", () => {
     mocks.useProjectDomains.mockReturnValue(
       createState({
@@ -128,6 +143,8 @@ function createState(overrides: Record<string, unknown>) {
     isDomainLimitReached: false,
     hostname: "",
     setHostname: vi.fn(),
+    hasLiveSite: false,
+    setHasLiveSite: vi.fn(),
     addDomain: vi.fn(),
     refreshDomain: vi.fn(),
     deleteDomain: vi.fn(),

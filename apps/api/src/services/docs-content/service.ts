@@ -172,8 +172,7 @@ export class DocsContentService {
           ? "edited"
           : "published",
         icon:
-          navigation.placementsByHref.get(normalizeHref(page.href))?.icon ??
-          null,
+          navigation.iconsByHref.get(normalizeHref(page.href)) ?? null,
       }),
     );
     const configChange = changes.find(

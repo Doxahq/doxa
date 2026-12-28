@@ -10,7 +10,7 @@ import { ownedPageFlagNotice } from "~/lib/dashboard/owned-page-flag-text"
 function ReviewNotice(props: { icon: ReactNode; title: string; description: string; action: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto border-t border-border p-6">
-      <EmptyState icon={props.icon} title={props.title} description={props.description} action={props.action} />
+      <EmptyState className="max-w-md" icon={props.icon} title={props.title} description={props.description} action={props.action} />
     </div>
   )
 }

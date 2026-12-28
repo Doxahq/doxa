@@ -4,6 +4,24 @@ import {
   type DocsContentEdit,
 } from "@doxahq/contracts";
 import {
+  DOCS_NAV_MAX_DEPTH,
+  cutNavBranch,
+  insertNavBranch,
+  isNavHeading,
+  navAncestors,
+  navBranchEnd,
+  navGroupEnd,
+  navGroups,
+  navLevels,
+  navNodeDepth,
+  navOwnedEnd,
+  navParents,
+  navPlaceBefore,
+  normalizeNavDepths,
+  removeNavPage,
+  type NavPosition,
+} from "@doxahq/contracts/docs-navigation-tree";
+import {
   normalizeHref,
   sourcePathForHref,
   type DocsManifest,
@@ -23,7 +41,10 @@ export interface ContentStructureSection {
   default: boolean;
   /** Renderer fields that structure editing does not own. */
   attributes: Record<string, unknown>;
-  /** Navigation nodes, including fields that the editor does not model. */
+  /**
+   * Navigation nodes in one flat list, including fields that the editor does
+   * not model. `depth` nests them (see `@doxahq/contracts/docs-navigation-tree`).
+   */
   nodes: unknown[];
 }
 
@@ -52,18 +73,9 @@ export interface ContentStructureArtifacts {
 
 interface NodeLocation {
   section: ContentStructureSection;
-  parent: unknown[];
+  /** The position of the node in `section.nodes`. */
   index: number;
   node: Record<string, unknown>;
-}
-
-interface HeadingLocation extends NodeLocation {
-  groupIndex: number;
-}
-
-interface InsertionAnchor {
-  parent: unknown[];
-  beforeNode: Record<string, unknown> | null;
 }
 
 interface HrefChange {
@@ -98,7 +110,7 @@ export function contentStructureFromArtifacts(
       label,
       default: value.default === true,
       attributes,
-      nodes: flattenNavigationNodes(documentsBySection.get(slug) ?? []),
+      nodes: editableNodes(documentsBySection.get(slug) ?? []),
     } satisfies ContentStructureSection;
   });
   const structure = {
@@ -237,9 +249,8 @@ export function restoreStructurePage(
 
   const page = requireManifestPage(source, normalizedHref);
   const location = requirePageLocation(source, normalizedHref);
-  const heading = headingAbove(location.parent, location.index);
   const section = ensureRestoredSection(next, source, location.section);
-  insertAtSourcePosition(section, location.parent, location.index, heading, cloneValue(location.node));
+  insertAtSourcePosition(section, location.section.nodes, location.index);
   next.pages.push({ ...page });
   validateStructure(next);
   return next;
@@ -303,96 +314,178 @@ function ensureRestoredSection(
 }
 
 /**
- * Inserts a page node at the end of the group under `heading`, or among the
- * ungrouped pages at the top of the section when `heading` is null.
- */
-/**
- * Inserts a restored page node where the source navigation has it: right
- * after the nearest page before it in its source group that the section
- * still holds in that group, else right before the nearest such page after
- * it. A group that holds none of those pages gets the node at its end, and a
- * missing heading comes back with it (see `insertGroup`).
+ * Inserts a restored page node where the source navigation has it (see
+ * `insertBetweenSourceNeighbors`). A group that holds none of its neighbors
+ * gets the node at its end, and a missing group comes back with it.
  */
 function insertAtSourcePosition(
   section: ContentStructureSection,
   sourceNodes: readonly unknown[],
   sourceIndex: number,
-  heading: Record<string, unknown> | null,
-  node: unknown,
 ): void {
-  const headingText = heading === null ? null : heading.heading;
-  const groupStart = heading === null ? 0 : sourceNodes.indexOf(heading) + 1;
-  const groupEnd = nextHeadingIndex(sourceNodes, sourceIndex + 1);
-  const inGroup = (href: string): number => {
-    const index = section.nodes.findIndex(
-      (candidate) => isRecord(candidate) && typeof candidate.href === "string" && normalizeHref(candidate.href) === href,
-    );
-    return index >= 0 && (headingAbove(section.nodes, index)?.heading ?? null) === headingText ? index : -1;
-  };
+  if (!insertBetweenSourceNeighbors(section, sourceNodes, sourceIndex)) {
+    // A nested group needs the groups around it first.
+    const headings = navAncestors(navParents(sourceNodes), sourceIndex)
+      .filter((index) => isNavHeading(sourceNodes[index]))
+      .reverse();
+    for (const index of headings) restoreHeading(section, sourceNodes, index);
+    insertAtSourceGroupEnd(section, sourceNodes, sourceIndex);
+  }
+  nestSourceChildren(section, sourceNodes, sourceIndex);
+}
 
-  for (const href of pageHrefs(sourceNodes.slice(groupStart, sourceIndex)).reverse()) {
-    const index = inGroup(href);
-    if (index >= 0) {
-      section.nodes.splice(index + 1, 0, node);
-      return;
-    }
-  }
-  for (const href of pageHrefs(sourceNodes.slice(sourceIndex + 1, groupEnd))) {
-    const index = inGroup(href);
-    if (index >= 0) {
-      section.nodes.splice(index, 0, node);
-      return;
-    }
-  }
-
-  if (heading === null) {
-    section.nodes.splice(nextHeadingIndex(section.nodes, 0), 0, node);
-    return;
-  }
-  const headingIndex = section.nodes.findIndex(
-    (candidate) => isHeadingNode(candidate) && candidate.heading === headingText,
-  );
-  if (headingIndex >= 0) {
-    section.nodes.splice(nextHeadingIndex(section.nodes, headingIndex + 1), 0, node);
-    return;
-  }
-  insertGroup(section, sourceNodes, heading, node);
+/** Brings back a heading that the section lacks, where the source has it. */
+function restoreHeading(
+  section: ContentStructureSection,
+  sourceNodes: readonly unknown[],
+  sourceIndex: number,
+): void {
+  if (findHeading(section.nodes, headingText(sourceNodes, sourceIndex)) !== null) return;
+  if (insertBetweenSourceNeighbors(section, sourceNodes, sourceIndex)) return;
+  insertAtSourceGroupEnd(section, sourceNodes, sourceIndex);
 }
 
 /**
- * Brings back a heading with its first page, between the groups that
- * surround it in the source navigation: after the group of the nearest
- * source heading before it that the section has, else before the nearest
- * such heading after it, else at the end of the section.
+ * Inserts a copy of a source node right after the nearest node before it in
+ * its source group that the section still holds in that group, else right
+ * before the nearest such node after it. False when the section has neither.
  */
-function insertGroup(
+function insertBetweenSourceNeighbors(
   section: ContentStructureSection,
   sourceNodes: readonly unknown[],
-  heading: Record<string, unknown>,
-  node: unknown,
-): void {
-  const restored = [cloneValue(heading), node];
-  const sourceHeadingIndex = sourceNodes.indexOf(heading);
-  const headingIndexOf = (text: unknown): number =>
-    section.nodes.findIndex((candidate) => isHeadingNode(candidate) && candidate.heading === text);
-  const sourceHeadings = (from: number, to: number) =>
-    sourceNodes.slice(from, to).filter(isHeadingNode).map((candidate) => candidate.heading);
+  sourceIndex: number,
+): boolean {
+  const sourceGroups = navGroups(sourceNodes);
+  const sourceLevels = navLevels(sourceNodes);
+  const sourceGroup = sourceGroups[sourceIndex] ?? null;
+  const sourceLevel = sourceLevels[sourceIndex] ?? 0;
+  const node = cloneValue(sourceNodes[sourceIndex]);
+  const levels = navLevels(section.nodes);
+  const groups = navGroups(section.nodes);
 
-  for (const text of sourceHeadings(0, sourceHeadingIndex).reverse()) {
-    const index = headingIndexOf(text);
-    if (index >= 0) {
-      section.nodes.splice(nextHeadingIndex(section.nodes, index + 1), 0, ...restored);
-      return;
+  const findNeighbor = (indexes: readonly number[]): number | null => {
+    for (const index of indexes) {
+      const isNeighbor =
+        sourceGroups[index] === sourceGroup &&
+        // Top-level groups and the pages above them do not mix.
+        sourceLevels[index]! < 0 === sourceLevel < 0;
+      const found = isNeighbor ? findSameNode(section.nodes, sourceNodes[index]) : null;
+      if (
+        found !== null &&
+        headingText(section.nodes, groups[found] ?? null) === headingText(sourceNodes, sourceGroup)
+      ) {
+        return found;
+      }
     }
+    return null;
+  };
+
+  const before = findNeighbor(range(0, sourceIndex).reverse());
+  if (before !== null) {
+    // The group can sit at another depth than in the source.
+    const shift =
+      childLevel(section.nodes, groups[before] ?? null) - childLevel(sourceNodes, sourceGroup);
+    insertNodes(section, [node], placeAfter(section.nodes, before, sourceLevel + shift));
+    return true;
   }
-  for (const text of sourceHeadings(sourceHeadingIndex + 1, sourceNodes.length)) {
-    const index = headingIndexOf(text);
-    if (index >= 0) {
-      section.nodes.splice(index, 0, ...restored);
-      return;
-    }
+  const after = findNeighbor(range(sourceIndex + 1, sourceNodes.length));
+  if (after === null) return false;
+  insertNodes(section, [node], { index: after, level: levels[after] ?? 0 });
+  return true;
+}
+
+function insertAtSourceGroupEnd(
+  section: ContentStructureSection,
+  sourceNodes: readonly unknown[],
+  sourceIndex: number,
+): void {
+  const sourceGroup = navGroups(sourceNodes)[sourceIndex] ?? null;
+  const isTopLevelGroup = (navLevels(sourceNodes)[sourceIndex] ?? 0) < 0;
+  insertNodes(
+    section,
+    [cloneValue(sourceNodes[sourceIndex])],
+    isTopLevelGroup
+      ? { index: section.nodes.length, level: -1 }
+      : navGroupEnd(
+          section.nodes,
+          sourceGroup === null
+            ? null
+            : findHeading(section.nodes, headingText(sourceNodes, sourceGroup)),
+        ),
+  );
+}
+
+/**
+ * Puts the child pages of a restored page back below it. They sit right
+ * after it at its own level, because deleting the page moved them up.
+ */
+function nestSourceChildren(
+  section: ContentStructureSection,
+  sourceNodes: readonly unknown[],
+  sourceIndex: number,
+): void {
+  const parents = navParents(sourceNodes);
+  const childHrefs = new Set(
+    pageHrefs(sourceNodes.filter((_node, index) => parents[index] === sourceIndex)),
+  );
+  const parent = findSameNode(section.nodes, sourceNodes[sourceIndex]);
+  if (childHrefs.size === 0 || parent === null) return;
+
+  const level = navLevels(section.nodes)[parent]!;
+  let index = navBranchEnd(section.nodes, parent);
+  while (childHrefs.has(hrefOf(section.nodes[index]) ?? "")) {
+    if (navLevels(section.nodes)[index] !== level) return;
+    const { rest, branch } = cutNavBranch(section.nodes, index);
+    section.nodes = rest;
+    insertNodes(section, branch, { index, level: level + 1 });
+    index += branch.length;
   }
-  section.nodes.push(...restored);
+}
+
+/** The index of the page with the same href, or of the heading with the same text. */
+function findSameNode(nodes: readonly unknown[], node: unknown): number | null {
+  if (isHeadingNode(node)) return findHeading(nodes, node.heading);
+  const href = hrefOf(node);
+  const index = href === null ? -1 : nodes.findIndex((candidate) => hrefOf(candidate) === href);
+  return index < 0 ? null : index;
+}
+
+function range(from: number, to: number): number[] {
+  return Array.from({ length: to - from }, (_value, offset) => from + offset);
+}
+
+/**
+ * The place after a node for a new node at `level`: past everything that
+ * would otherwise end up below the new node.
+ */
+function placeAfter(nodes: readonly unknown[], index: number, level: number): NavPosition {
+  const levels = navLevels(nodes);
+  const own = levels[index] ?? 0;
+  if (level > own) {
+    // The first child of a page, or the last one of a group.
+    const end = isNavHeading(nodes[index]) ? navBranchEnd(nodes, index) : index + 1;
+    return { index: end, level: own + 1 };
+  }
+  const sibling =
+    [index, ...navAncestors(navParents(nodes), index)]
+      .filter((candidate) => (levels[candidate] ?? 0) >= level)
+      .at(-1) ?? index;
+  return { index: navOwnedEnd(nodes, sibling), level };
+}
+
+/** The level of the pages directly inside a group. */
+function childLevel(nodes: readonly unknown[], group: number | null): number {
+  return group === null ? 0 : navNodeDepth(nodes[group]);
+}
+
+function headingText(nodes: readonly unknown[], group: number | null): string | null {
+  const node = group === null ? null : nodes[group];
+  return isHeadingNode(node) ? node.heading : null;
+}
+
+function findHeading(nodes: readonly unknown[], text: string | null): number | null {
+  const index = nodes.findIndex((node) => isHeadingNode(node) && node.heading === text);
+  return index < 0 ? null : index;
 }
 
 function createSection(
@@ -480,8 +573,8 @@ function createPage(
   const section = requireSection(structure, sectionSlug);
   const href = buildPageHref(section, slug);
   assertHrefAvailable(structure, href);
-  const anchor = resolveInsertionAnchor(section, groupIndex, null);
-  insertAtAnchor(anchor, [{ title, href }]);
+  const heading = groupIndex === null ? null : requireHeading(section, groupIndex);
+  insertNodes(section, [{ title, href }], navGroupEnd(section.nodes, heading?.index ?? null));
   structure.pages.push(createManifestPage(title, href));
   return [{ type: "create", href, content: createBlankPageBody(title) }];
 }
@@ -497,7 +590,7 @@ function renamePage(
   const page = requireManifestPage(structure, normalizedHref);
   const sourceSection = requirePageSection(structure, normalizedHref);
   const nextHref = buildPageHref(sourceSection, slug);
-  if (nextHref !== normalizedHref) assertHrefAvailable(structure, nextHref);
+  assertHrefAvailable(structure, nextHref, new Set([normalizedHref]));
 
   rewritePage(structure, normalizedHref, nextHref, title);
   page.title = title;
@@ -523,18 +616,12 @@ function setPageIcon(
   const normalizedHref = normalizeHref(href);
   requireManifestPage(structure, normalizedHref);
   let found = false;
-  const visit = (nodes: unknown[]) => {
-    for (const node of nodes) {
-      if (!isRecord(node)) continue;
-      if (typeof node.href === "string" && normalizeHref(node.href) === normalizedHref) {
-        found = true;
-        if (icon === null) delete node.icon;
-        else node.icon = icon;
-      }
-      if (Array.isArray(node.items)) visit(node.items);
-    }
-  };
-  for (const section of structure.sections) visit(section.nodes);
+  for (const node of structure.sections.flatMap((section) => section.nodes)) {
+    if (!isRecord(node) || hrefOf(node) !== normalizedHref) continue;
+    found = true;
+    if (icon === null) delete node.icon;
+    else node.icon = icon;
+  }
   if (!found) invalid(`No navigation entry exists for the page at ${normalizedHref}.`);
 }
 
@@ -565,7 +652,7 @@ function deleteSection(
   return hrefs.map(toBodyRemove);
 }
 
-/** Deletes one group with every page it holds. */
+/** Deletes one group with every page and nested group it holds. */
 function deleteGroup(
   structure: ContentStructure,
   sectionSlug: string,
@@ -573,30 +660,34 @@ function deleteGroup(
 ): StructureBodyWrite[] {
   const section = requireSection(structure, sectionSlug);
   const heading = requireHeading(section, groupIndex);
-  const endIndex = nextHeadingIndex(heading.parent, heading.index + 1);
-  const removedNodes = heading.parent.slice(heading.index, endIndex);
-  const hrefs = pageHrefs(removedNodes);
+  const outerGroup = groupNodeOver(section, heading.index);
+  const { rest, branch } = cutNavBranch(section.nodes, heading.index);
+  const hrefs = pageHrefs(branch);
 
-  heading.parent.splice(heading.index, removedNodes.length);
+  section.nodes = rest;
   removePages(structure, hrefs);
+  dropGroupsIfEmpty(section, outerGroup);
   dropSectionIfEmpty(structure, section);
   assertDocumentationNotEmpty(structure);
   return hrefs.map(toBodyRemove);
 }
 
-/** Deletes one page, and the group or section it leaves empty. */
+/**
+ * Deletes one page, and the group or section it leaves empty. The page's
+ * child pages stay, and move up to its level.
+ */
 function deletePage(
   structure: ContentStructure,
   href: string,
 ): StructureBodyWrite[] {
-  const location = requirePageLocation(structure, normalizeHref(href));
   const deletedHref = normalizeHref(href);
-  const owningHeading = headingAbove(location.parent, location.index);
+  const { section, index } = requirePageLocation(structure, deletedHref);
+  const group = groupNodeOver(section, index);
 
-  location.parent.splice(location.index, 1);
+  section.nodes = removeNavPage(section.nodes, index);
   removePages(structure, [deletedHref]);
-  if (owningHeading) dropHeadingIfEmpty(location.parent, owningHeading);
-  dropSectionIfEmpty(structure, location.section);
+  dropGroupsIfEmpty(section, group);
+  dropSectionIfEmpty(structure, section);
   assertDocumentationNotEmpty(structure);
   return [toBodyRemove(deletedHref)];
 }
@@ -618,27 +709,30 @@ function removePages(
  * section that held the deleted node are checked: an empty group elsewhere,
  * such as one `create_group` just added, stays until a page fills it.
  */
-function headingAbove(
-  nodes: readonly unknown[],
-  index: number,
-): Record<string, unknown> | null {
-  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-    const node = nodes[cursor];
-    if (isHeadingNode(node)) return node;
-  }
-  return null;
+function dropGroupsIfEmpty(
+  section: ContentStructureSection,
+  group: Record<string, unknown> | null,
+): void {
+  if (!group) return;
+  const index = section.nodes.indexOf(group);
+  if (index < 0) return;
+  const { rest, branch } = cutNavBranch(section.nodes, index);
+  if (pageHrefs(branch).length > 0) return;
+
+  // An emptied nested group can leave the group around it empty too.
+  const outerGroup = groupNodeOver(section, index);
+  section.nodes = rest;
+  dropGroupsIfEmpty(section, outerGroup);
 }
 
-function dropHeadingIfEmpty(
-  nodes: unknown[],
-  heading: Record<string, unknown>,
-): void {
-  const index = nodes.indexOf(heading);
-  if (index < 0) return;
-  const endIndex = nextHeadingIndex(nodes, index + 1);
-  if (pageHrefs(nodes.slice(index + 1, endIndex)).length === 0) {
-    nodes.splice(index, endIndex - index);
-  }
+/** The heading of the nearest group that holds a node, or null without one. */
+function groupNodeOver(
+  section: ContentStructureSection,
+  index: number,
+): Record<string, unknown> | null {
+  const group = navGroups(section.nodes)[index] ?? null;
+  const node = group === null ? null : section.nodes[group];
+  return isRecord(node) ? node : null;
 }
 
 /** The default section is never dropped, because the documentation always has one. */
@@ -691,6 +785,10 @@ function moveSection(
   structure.sections.splice(insertionIndex, 0, section);
 }
 
+/**
+ * Moves a group with everything it holds. It becomes a sibling of the group
+ * it goes before, at any depth, and a top-level group at the end of a section.
+ */
 function moveGroup(
   structure: ContentStructure,
   sectionSlug: string,
@@ -712,30 +810,39 @@ function moveGroup(
     beforeGroupIndex === null
       ? null
       : requireHeading(targetSection, beforeGroupIndex);
-  const endIndex = nextHeadingIndex(source.parent, source.index + 1);
-  const movedNodes = source.parent.slice(source.index, endIndex);
-  const hrefs = pageHrefs(movedNodes);
+  const { rest, branch } = cutNavBranch(sourceSection.nodes, source.index);
+  if (targetHeading && branch.includes(targetHeading.node)) {
+    invalid("The target group moved with the source group.");
+  }
+  const hrefs = pageHrefs(branch);
   const changes =
     sourceSection === targetSection
       ? []
       : buildHrefChanges(structure, hrefs, sourceSection, targetSection);
   assertHrefChangesAvailable(structure, changes);
 
-  source.parent.splice(source.index, movedNodes.length);
-  const insertionParent = targetHeading?.parent ?? targetSection.nodes;
-  const insertionIndex = targetHeading
-    ? insertionParent.indexOf(targetHeading.node)
-    : insertionParent.length;
-  if (targetHeading && insertionIndex < 0) {
-    invalid("The target group moved with the source group.");
-  }
-  insertionParent.splice(insertionIndex, 0, ...movedNodes);
+  sourceSection.nodes = rest;
+  insertNodes(
+    targetSection,
+    branch,
+    targetHeading
+      ? navPlaceBefore(
+          targetSection.nodes,
+          targetSection.nodes.indexOf(targetHeading.node),
+        )
+      : { index: targetSection.nodes.length, level: -1 },
+  );
   for (const change of changes) {
     rewritePage(structure, change.fromHref, change.toHref, change.title);
   }
   return changes.map(toBodyCopy);
 }
 
+/**
+ * Moves a page with its child pages. Before another page it becomes a sibling
+ * of that page. Without one it goes to the end of the target group, directly
+ * inside the group.
+ */
 function movePage(
   structure: ContentStructure,
   href: string,
@@ -746,65 +853,68 @@ function movePage(
   const normalizedHref = normalizeHref(href);
   const source = requirePageLocation(structure, normalizedHref);
   const targetSection = requireSection(structure, targetSectionSlug);
-  const anchor = resolveInsertionAnchor(
-    targetSection,
-    targetGroupIndex,
-    beforeHref,
-  );
-  if (anchor.beforeNode === source.node) return [];
+  const heading =
+    targetGroupIndex === null
+      ? null
+      : requireHeading(targetSection, targetGroupIndex);
+  const before = beforeHref
+    ? requirePageInGroup(targetSection, beforeHref, heading)
+    : null;
+  if (before === source.node) return [];
 
-  const movedHrefs = pageHrefs([source.node]);
+  const { rest, branch } = cutNavBranch(source.section.nodes, source.index);
+  if (
+    (before && branch.includes(before)) ||
+    (heading && branch.includes(heading.node))
+  ) {
+    invalid("A page cannot move below itself.");
+  }
+  const movedHrefs = pageHrefs(branch);
   const changes =
     source.section === targetSection
       ? []
       : buildHrefChanges(structure, movedHrefs, source.section, targetSection);
   assertHrefChangesAvailable(structure, changes);
 
-  source.parent.splice(source.index, 1);
-  insertAtAnchor(anchor, [source.node]);
+  source.section.nodes = rest;
+  const nodes = targetSection.nodes;
+  insertNodes(
+    targetSection,
+    branch,
+    before
+      ? navPlaceBefore(nodes, nodes.indexOf(before))
+      : navGroupEnd(nodes, heading ? nodes.indexOf(heading.node) : null),
+  );
   for (const change of changes) {
     rewritePage(structure, change.fromHref, change.toHref, change.title);
   }
   return changes.map(toBodyCopy);
 }
 
-function resolveInsertionAnchor(
+/** The node of a page that must be directly or indirectly in the given group. */
+function requirePageInGroup(
   section: ContentStructureSection,
-  groupIndex: number | null,
-  beforeHref: string | null,
-): InsertionAnchor {
-  if (beforeHref) {
-    const target = findPageLocationInSection(
-      section,
-      normalizeHref(beforeHref),
-    );
-    if (!target)
-      invalid(`No target page exists at ${normalizeHref(beforeHref)}.`);
-    const targetGroupIndex = groupIndexForNode(section, target.node);
-    if (targetGroupIndex !== groupIndex) {
-      invalid("The target page is not inside the selected group.");
-    }
-    return { parent: target.parent, beforeNode: target.node };
+  href: string,
+  heading: NodeLocation | null,
+): Record<string, unknown> {
+  const target = findPageLocationInSection(section, normalizeHref(href));
+  if (!target) invalid(`No target page exists at ${normalizeHref(href)}.`);
+  if (groupNodeOver(section, target.index) !== (heading?.node ?? null)) {
+    invalid("The target page is not inside the selected group.");
   }
-
-  if (groupIndex === null) {
-    const firstHeading = section.nodes.find(isHeadingNode) ?? null;
-    return { parent: section.nodes, beforeNode: firstHeading };
-  }
-
-  const heading = requireHeading(section, groupIndex);
-  const boundary =
-    heading.parent.slice(heading.index + 1).find(isHeadingNode) ?? null;
-  return { parent: heading.parent, beforeNode: boundary };
+  return target.node;
 }
 
-function insertAtAnchor(anchor: InsertionAnchor, nodes: unknown[]): void {
-  const index =
-    anchor.beforeNode === null
-      ? anchor.parent.length
-      : anchor.parent.indexOf(anchor.beforeNode);
-  if (index < 0) invalid("The selected drop target is no longer available.");
-  anchor.parent.splice(index, 0, ...nodes);
+function insertNodes(
+  section: ContentStructureSection,
+  nodes: readonly unknown[],
+  position: NavPosition,
+): void {
+  const next = insertNavBranch(section.nodes, nodes, position);
+  if (!next) {
+    invalid(`Pages and groups can be nested ${DOCS_NAV_MAX_DEPTH} levels deep at most.`);
+  }
+  section.nodes = next;
 }
 
 function buildHrefChanges(
@@ -848,13 +958,9 @@ function rewriteNavigationNodes(
   title: string,
 ): void {
   for (const node of nodes) {
-    if (!isRecord(node)) continue;
-    if (typeof node.href === "string" && normalizeHref(node.href) === oldHref) {
-      node.href = newHref;
-      node.title = title;
-    }
-    if (Array.isArray(node.items))
-      rewriteNavigationNodes(node.items, oldHref, newHref, title);
+    if (!isRecord(node) || hrefOf(node) !== oldHref) continue;
+    node.href = newHref;
+    node.title = title;
   }
 }
 
@@ -868,10 +974,7 @@ function assertHrefChangesAvailable(
     if (nextHrefs.has(change.toHref))
       invalid(`A page already exists at ${change.toHref}.`);
     nextHrefs.add(change.toHref);
-    const conflict = structure.pages.some(
-      (page) => page.href === change.toHref && !movedHrefs.has(page.href),
-    );
-    if (conflict) invalid(`A page already exists at ${change.toHref}.`);
+    assertHrefAvailable(structure, change.toHref, movedHrefs);
   }
 }
 
@@ -934,105 +1037,31 @@ function findPageLocationInSection(
   section: ContentStructureSection,
   href: string,
 ): NodeLocation | null {
-  return findNodeLocation(
-    section,
-    section.nodes,
-    (node) =>
-      typeof node.href === "string" && normalizeHref(node.href) === href,
-  );
-}
-
-function findNodeLocation(
-  section: ContentStructureSection,
-  nodes: unknown[],
-  matches: (node: Record<string, unknown>) => boolean,
-): NodeLocation | null {
-  for (let index = 0; index < nodes.length; index += 1) {
-    const node = nodes[index];
-    if (!isRecord(node)) continue;
-    if (matches(node)) return { section, parent: nodes, index, node };
-    if (Array.isArray(node.items)) {
-      const nested = findNodeLocation(section, node.items, matches);
-      if (nested) return nested;
-    }
-  }
-  return null;
+  const index = section.nodes.findIndex((node) => hrefOf(node) === href);
+  const node = section.nodes[index];
+  return isRecord(node) ? { section, index, node } : null;
 }
 
 function requireHeading(
   section: ContentStructureSection,
   groupIndex: number,
-): HeadingLocation {
-  let currentIndex = 0;
-  let found: HeadingLocation | null = null;
-
-  const visit = (nodes: unknown[]): void => {
-    for (let index = 0; index < nodes.length && !found; index += 1) {
-      const node = nodes[index];
-      if (!isRecord(node)) continue;
-      if (isHeadingNode(node)) {
-        if (currentIndex === groupIndex) {
-          found = { section, parent: nodes, index, node, groupIndex };
-          return;
-        }
-        currentIndex += 1;
-      }
-      if (Array.isArray(node.items)) visit(node.items);
-    }
-  };
-  visit(section.nodes);
-  if (!found)
+): NodeLocation {
+  const node = section.nodes.filter(isHeadingNode)[groupIndex];
+  if (!node)
     invalid(
       `No group exists at index ${groupIndex} in section ${section.slug}.`,
     );
-  return found;
+  return { section, index: section.nodes.indexOf(node), node };
 }
 
-function groupIndexForNode(
-  section: ContentStructureSection,
-  target: Record<string, unknown>,
-): number | null {
-  let nextGroupIndex = 0;
-  let activeGroupIndex: number | null = null;
-  let result: number | null | undefined;
-
-  const visit = (
-    nodes: unknown[],
-    inheritedGroupIndex: number | null,
-  ): void => {
-    let groupIndex = inheritedGroupIndex;
-    for (const value of nodes) {
-      if (result !== undefined || !isRecord(value)) continue;
-      if (isHeadingNode(value)) {
-        groupIndex = nextGroupIndex;
-        nextGroupIndex += 1;
-      }
-      if (value === target) {
-        result = groupIndex;
-        return;
-      }
-      if (Array.isArray(value.items)) visit(value.items, groupIndex);
-    }
-  };
-  visit(section.nodes, activeGroupIndex);
-  return result ?? null;
-}
-
-function nextHeadingIndex(nodes: readonly unknown[], start: number): number {
-  for (let index = start; index < nodes.length; index += 1) {
-    if (isHeadingNode(nodes[index])) return index;
-  }
-  return nodes.length;
+function hrefOf(node: unknown): string | null {
+  return isRecord(node) && typeof node.href === "string"
+    ? normalizeHref(node.href)
+    : null;
 }
 
 function pageHrefs(nodes: readonly unknown[]): string[] {
-  const hrefs: string[] = [];
-  for (const node of nodes) {
-    if (!isRecord(node)) continue;
-    if (typeof node.href === "string") hrefs.push(normalizeHref(node.href));
-    if (Array.isArray(node.items)) hrefs.push(...pageHrefs(node.items));
-  }
-  return hrefs;
+  return nodes.flatMap((node) => hrefOf(node) ?? []);
 }
 
 function buildPageHref(section: ContentStructureSection, slug: string): string {
@@ -1066,7 +1095,11 @@ function uniquePageSlug(
     const slug =
       suffix === 1 ? DEFAULT_PAGE_SLUG : `${DEFAULT_PAGE_SLUG}-${suffix}`;
     const href = buildPageHref(section, slug);
-    if (!structure.pages.some((page) => normalizeHref(page.href) === href))
+    if (
+      !structure.pages.some(
+        (page) => normalizeHref(page.href).toLowerCase() === href.toLowerCase(),
+      )
+    )
       return slug;
     suffix += 1;
   }
@@ -1117,13 +1150,29 @@ function validatePageSlug(slug: string): void {
     invalid(`The page slug ${slug} is invalid.`);
 }
 
-function assertHrefAvailable(structure: ContentStructure, href: string): void {
+/**
+ * Refuses an href that a page already has, also with other letter case: the
+ * two pages would be separate files that read as one address.
+ */
+function assertHrefAvailable(
+  structure: ContentStructure,
+  href: string,
+  leavingHrefs: ReadonlySet<string> = new Set(),
+): void {
   const normalizedHref = normalizeHref(href);
-  if (
-    structure.pages.some((page) => normalizeHref(page.href) === normalizedHref)
-  ) {
-    invalid(`A page already exists at ${normalizedHref}.`);
-  }
+  const existing = structure.pages
+    .map((page) => normalizeHref(page.href))
+    .find(
+      (candidate) =>
+        candidate.toLowerCase() === normalizedHref.toLowerCase() &&
+        !leavingHrefs.has(candidate),
+    );
+  if (existing === undefined) return;
+  invalid(
+    existing === normalizedHref
+      ? `A page already exists at ${normalizedHref}.`
+      : `The page at ${existing} differs from ${normalizedHref} only by letter case.`,
+  );
 }
 
 function firstPathSegment(href: string): string | null {
@@ -1145,7 +1194,7 @@ function cloneStructure(structure: ContentStructure): ContentStructure {
     sections: structure.sections.map((section) => ({
       ...section,
       attributes: { ...section.attributes },
-      nodes: flattenNavigationNodes(section.nodes),
+      nodes: editableNodes(section.nodes),
     })),
   };
 }
@@ -1154,10 +1203,15 @@ function cloneNodes(nodes: readonly unknown[]): unknown[] {
   return nodes.map(cloneValue);
 }
 
+/** A copy of navigation nodes in the one shape that the editor works with. */
+function editableNodes(nodes: readonly unknown[]): unknown[] {
+  return normalizeNavDepths(flattenNavigationNodes(nodes));
+}
+
 /**
- * Converts legacy recursive navigation into the editor's only supported shape:
- * headings and pages are siblings inside a section. Route depth is carried by
- * the href and never means that one page owns another page.
+ * Converts legacy recursive navigation into one flat list. A page of a legacy
+ * `items` list becomes a sibling of the page that held it, as the renderer
+ * shows it. Only `depth` nests nodes.
  */
 function flattenNavigationNodes(nodes: readonly unknown[]): unknown[] {
   const flattened: unknown[] = [];
@@ -1184,8 +1238,10 @@ function cloneValue(value: unknown): unknown {
   );
 }
 
-function isHeadingNode(value: unknown): value is Record<string, unknown> {
-  return isRecord(value) && typeof value.heading === "string";
+function isHeadingNode(
+  value: unknown,
+): value is Record<string, unknown> & { heading: string } {
+  return isNavHeading(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

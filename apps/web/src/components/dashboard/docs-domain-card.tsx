@@ -7,12 +7,20 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react"
-import { isCustomerDocsDomainKind, type DocsDomainDto, type DocsDomainKind } from "@doxahq/contracts"
+import {
+  isCustomerDocsDomainKind,
+  preparesCertificateFirst,
+  type DocsDomainDto,
+  type DocsDomainKind,
+} from "@doxahq/contracts"
 import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 
 import { DomainPill } from "~/components/dashboard/dashboard-status"
 import { DocsDomainDeleteDialog } from "~/components/dashboard/docs-domain-delete-dialog"
 import { DnsSetupGuide } from "~/components/dashboard/dns-setup-guide"
+import { DnsTargetUnavailable } from "~/components/dashboard/dns-target-unavailable"
+import { ImportDomainLockNotice } from "~/components/dashboard/import-domain-lock-notice"
+import { CertificateRenewalHint, PreparedDomainSteps } from "~/components/dashboard/prepared-domain-steps"
 import { SubpathSetupGuidePanel, SubpathSitemapHint } from "~/components/dashboard/subpath-setup-guide"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
@@ -113,6 +121,8 @@ export function DocsDomainCard({
 
       {domain.publicUrl ? (
         <SubpathDetails domain={domain} publicUrl={domain.publicUrl} />
+      ) : preparesCertificateFirst(domain) ? (
+        <PreparedDomainDetails domain={domain} />
       ) : (
         <DomainDetails domain={domain} />
       )}
@@ -160,6 +170,24 @@ function SubpathDetails({ domain, publicUrl }: { domain: DocsDomainDto; publicUr
         <SubpathSetupGuidePanel publicUrl={publicUrl} proxyHostname={domain.hostname} />
       )}
       <LastCheck label="Last proxy check" checkedAt={domain.routingCheckedAt} />
+    </div>
+  )
+}
+
+/** A domain that moves a live site: the certificate first, then the DNS change. */
+function PreparedDomainDetails({ domain }: { domain: DocsDomainDto }) {
+  const isLive = domain.verificationStatus === "verified" && domain.routingStatus === "healthy"
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      {domain.verificationError ? (
+        <DomainError title="Certificate check" message={domain.verificationError} />
+      ) : null}
+      {domain.routingError ? (
+        <DomainError title="Delivery check failed" message={domain.routingError} />
+      ) : null}
+      {isLive ? <CertificateRenewalHint domain={domain} /> : <PreparedDomainSteps domain={domain} />}
+      <LastCheck label="Last delivery check" checkedAt={domain.routingCheckedAt} />
     </div>
   )
 }
@@ -219,14 +247,10 @@ function DnsSetupDetails({ domain }: { domain: DocsDomainDto }) {
             <p>Doxa issues the SSL certificate automatically after the record works.</p>
           </div>
         </>
+      ) : domain.dnsLocked ? (
+        <ImportDomainLockNotice projectId={domain.projectId} />
       ) : (
-        <Alert variant="destructive">
-          <AlertCircle aria-hidden="true" />
-          <AlertTitle>DNS configuration unavailable</AlertTitle>
-          <AlertDescription>
-            Doxa cannot provide the CNAME target for this environment.
-          </AlertDescription>
-        </Alert>
+        <DnsTargetUnavailable />
       )}
     </section>
   )

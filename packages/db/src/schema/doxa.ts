@@ -74,6 +74,7 @@ export const docsPrerenderTaskReason = pgEnum("docs_prerender_task_reason", [
   "hostname_activation",
   "repair",
   "reconciliation",
+  "import_publication",
 ]);
 
 export const storageGcStatus = pgEnum("storage_gc_status", [
@@ -691,6 +692,14 @@ export const docsSites = pgTable(
      */
     chatIndexKey: text("chat_index_key"),
     /**
+     * True hides the site on its doxa.page address from search engines. An
+     * import sets it, so that Google does not find two copies of the same
+     * docs. A custom domain is never hidden.
+     */
+    hiddenFromSearchEngines: boolean("hidden_from_search_engines")
+      .notNull()
+      .default(false),
+    /**
      * Set when an operator clears the generation cache. Versions created at or
      * before this instant are ineligible as generation baselines, so the next
      * run analyzes from scratch. Published docs keep serving throughout.
@@ -1116,6 +1125,11 @@ export const docsDomains = pgTable(
     providerHostnameId: text("provider_hostname_id"),
     providerStatus: text("provider_status"),
     providerSslStatus: text("provider_ssl_status"),
+    /**
+     * How the certificate is validated: `txt` works before the DNS record
+     * moves, `http` only after it. Null uses the platform default.
+     */
+    certificateMethod: text("certificate_method").$type<"txt" | "http">(),
     ownershipVerificationType: text("ownership_verification_type"),
     ownershipVerificationName: text("ownership_verification_name"),
     ownershipVerificationValue: text("ownership_verification_value"),
@@ -1128,6 +1142,8 @@ export const docsDomains = pgTable(
         txtValue: string | null;
         httpUrl: string | null;
         httpBody: string | null;
+        cname?: string | null;
+        cnameTarget?: string | null;
       }>
     >(),
     verificationError: text("verification_error"),
@@ -1977,6 +1993,112 @@ export const docsPrerenderTaskRelations = relations(
       references: [docsVersions.id],
     }),
   }),
+);
+
+/**
+ * One docs import (GitBook or Mintlify to Doxa). A preview belongs to a
+ * project of the `doxa-import-previews` user until a person claims it. See
+ * `docs/current/docs-import.md`.
+ */
+export const docsImports = pgTable(
+  "docs_imports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    kind: text("kind").$type<"preview" | "project" | "sync">().notNull(),
+    status: text("status")
+      .$type<"queued" | "running" | "ready" | "failed">()
+      .notNull()
+      .default("queued"),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "cascade",
+    }),
+    versionId: uuid("version_id").references(() => docsVersions.id, {
+      onDelete: "set null",
+    }),
+    /** Who asked. Null for a visitor without an account. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    /** Set when the GitHub App reads the repository. Null reads it as a public one. */
+    githubRepositoryId: uuid("github_repository_id").references(
+      () => githubRepositories.id,
+      { onDelete: "set null" },
+    ),
+    /** Where the files come from: a GitHub repository, or the published docs site. */
+    sourceKind: text("source_kind").$type<"repository" | "site">().notNull().default("repository"),
+    /**
+     * The source in lowercase, so that a lookup finds each spelling: `owner/name`
+     * of a repository, or `host/path` of a docs site. A preview of the same
+     * source and commit is used again.
+     */
+    sourceRepository: text("source_repository").notNull(),
+    sourceRef: text("source_ref"),
+    sourcePath: text("source_path"),
+    /** The live docs site: the pasted address, or the one that a person gave for the comparison. */
+    sourceSiteUrl: text("source_site_url"),
+    sourceCommit: text("source_commit"),
+    sourceTool: text("source_tool").$type<"gitbook" | "mintlify">(),
+    /** SHA-256 of the private link of a preview. */
+    previewTokenHash: text("preview_token_hash").unique(),
+    clientIpKey: text("client_ip_key"),
+    entryPoint: text("entry_point"),
+    report: jsonb("report"),
+    /**
+     * The SHA-256 of each file that this import wrote, by artifact path.
+     * "Sync again" compares the live files with it to find edited pages.
+     */
+    fileHashes: jsonb("file_hashes").$type<Record<string, string>>(),
+    /** Every URL path that the old site answered. */
+    oldUrls: jsonb("old_urls").$type<string[]>(),
+    urlCheck: jsonb("url_check"),
+    /** The pages compared with `source_site_url`. Null while it waits to start. */
+    comparison: jsonb("comparison"),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    /** A running import whose lease ended was cut off, so the cron starts it again. */
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Only for a preview that no person claimed. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    /** When the person confirmed that they own the docs or may copy them. A site import publishes only after it. */
+    ownershipConfirmedAt: timestamp("ownership_confirmed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("docs_imports_project_created_idx").on(table.projectId, table.createdAt),
+    index("docs_imports_client_ip_created_idx").on(table.clientIpKey, table.createdAt),
+    index("docs_imports_source_idx").on(table.sourceRepository, table.sourceCommit),
+    index("docs_imports_expires_idx")
+      .on(table.expiresAt)
+      .where(sql`${table.expiresAt} IS NOT NULL`),
+    index("docs_imports_open_idx")
+      .on(table.leaseExpiresAt)
+      .where(sql`${table.status} IN ('queued', 'running')`),
+    // One open sync per project, also when two people click at the same time.
+    uniqueIndex("docs_imports_open_sync_idx")
+      .on(table.projectId)
+      .where(sql`${table.kind} = 'sync' AND ${table.status} IN ('queued', 'running')`),
+  ],
+);
+
+/**
+ * "Tell me when it is ready" in the import dialog, for a docs tool that Doxa
+ * does not import yet. One row per person and tool: the counts set the build order.
+ */
+export const docsImportToolRequests = pgTable(
+  "docs_import_tool_requests",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tool: text("tool").$type<"fern" | "readme" | "docusaurus" | "mkdocs">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.tool] })],
 );
 
 /**

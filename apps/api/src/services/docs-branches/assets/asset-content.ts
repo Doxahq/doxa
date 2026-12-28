@@ -5,7 +5,11 @@ import {
   type DocsAssetExtension,
 } from "@doxahq/contracts/docs-assets";
 import { DocsContentError } from "../../docs-content/errors";
-import { compressUploadedImage, type ImageCompressor } from "../../site-assets/image-compression";
+import {
+  compressUploadedImage,
+  MAX_COMPRESSION_INPUT_BYTES,
+  type ImageCompressor,
+} from "../../site-assets/image-compression";
 import {
   checkImage,
   checkImageIsolated,
@@ -14,7 +18,7 @@ import {
   type SvgCleaner,
 } from "../../site-assets/image-content";
 import { imageWorkerBusy } from "../../site-assets/upload-busy-errors";
-import type { RasterImageType } from "../../site-assets/image-type";
+import { sniffRasterImage, type RasterImageType } from "../../site-assets/image-type";
 
 export interface PreparedDocsAsset {
   bytes: Uint8Array;
@@ -113,6 +117,26 @@ export async function compressDocsAsset(
     contentType: compressed.contentType,
     extension: DOCS_ASSET_EXTENSIONS[compressed.contentType],
   };
+}
+
+export type ImportedImageCheck =
+  | { readonly ok: true; readonly asset: PreparedDocsAsset }
+  | { readonly ok: false; readonly reason: "too_large" | "unsupported_type" | "busy" };
+
+/**
+ * Prepares an image of an imported repository. A PNG or JPEG above the asset
+ * limit is accepted when compression makes it small enough.
+ */
+export async function prepareImportedImage(
+  bytes: Uint8Array,
+  tools: { cleaner?: SvgCleaner | null; compressor?: ImageCompressor | null },
+): Promise<ImportedImageCheck> {
+  const isRaster = sniffRasterImage(bytes) !== null;
+  const rules = isRaster ? { ...DOCS_IMAGE_RULES, maxBytes: MAX_COMPRESSION_INPUT_BYTES } : DOCS_IMAGE_RULES;
+  const image = await checkImageIsolated(bytes, rules, tools.cleaner);
+  if (!image.ok) return image;
+  const asset = await compressDocsAsset(toPreparedAsset(image), tools.compressor);
+  return asset.bytes.byteLength > DOCS_ASSET_LIMITS.maxBytes ? { ok: false, reason: "too_large" } : { ok: true, asset };
 }
 
 /**

@@ -160,7 +160,7 @@ export function ProjectGenerationPage({
   if (isFirstLoad) return <ProjectGenerationSkeleton />
 
   return (
-    <PageBody className="max-w-7xl">
+    <PageBody>
       <GenerationsBackNavigation projectId={projectId} />
 
       {state.error ? (

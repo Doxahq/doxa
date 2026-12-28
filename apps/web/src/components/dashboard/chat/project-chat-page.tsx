@@ -30,7 +30,7 @@ export function ProjectChatPage({ projectId }: { projectId: string }) {
   const overview = overviewQuery.data
   if (!overview) {
     return (
-      <PageBody className="max-w-4xl">
+      <PageBody>
         <PageHeading label="Project" title="AI assistant" description={CHAT_PAGE_DESCRIPTION} />
         <p className="text-sm text-destructive">The chat usage could not load. Reload the page to try again.</p>
       </PageBody>
@@ -38,7 +38,7 @@ export function ProjectChatPage({ projectId }: { projectId: string }) {
   }
 
   return (
-    <PageBody className="max-w-4xl">
+    <PageBody>
       <PageHeading label="Project" title="AI assistant" description={CHAT_PAGE_DESCRIPTION} />
       <section className="flex flex-col gap-4">
         <RelatedPageNote

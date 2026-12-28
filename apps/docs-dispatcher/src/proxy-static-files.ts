@@ -1,4 +1,5 @@
 import { isClientAssetFileName } from "./client-asset-fallback";
+import { hasOnlyPageDots } from "./page-path-dots";
 
 /**
  * Workers Assets serves `/assets/index-abc.js` without the Worker. Below a
@@ -15,8 +16,10 @@ export async function serveProxyStaticFile(
   if (innerRequest.method !== "GET" && innerRequest.method !== "HEAD") {
     return null;
   }
-  const file = new URL(innerRequest.url).pathname.split("/").at(-1) ?? "";
-  if (!assets || !file.includes(".")) return null;
+  const { pathname } = new URL(innerRequest.url);
+  const file = pathname.split("/").at(-1) ?? "";
+  // `/guides/v1.2` is a page, not a file.
+  if (!assets || !file.includes(".") || hasOnlyPageDots(pathname)) return null;
 
   const asset = await assets.fetch(innerRequest);
   // 304 answers a conditional request; every other status is not a file.

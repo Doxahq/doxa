@@ -207,6 +207,21 @@ describe("optional ApiParam props", () => {
     });
   });
 
+  test("names a field in a field by its path, for the playground", () => {
+    const field = (props: Record<string, unknown>, children: unknown[] = []) => ({ type: "element", name: "ApiParam", props, children });
+    const list = field({ name: "tags", type: "object[]" }, [field({ name: "label", type: "string" })]);
+    const { parameters } = splitEndpointDocument({
+      frontmatter: {},
+      nodes: [field({ name: "user", type: "object", location: "body" }, [field({ name: "id", type: "string" }), list])],
+    } as never);
+    expect(parameters.map(({ name, location }) => [name, location])).toEqual([
+      ["user", "body"],
+      ["user.id", "body"],
+      ["user.tags", "body"],
+      ["user.tags[].label", "body"],
+    ]);
+  });
+
   // ARTIFACT COMPATIBILITY: a published page never has these props.
   test("leaves a page without them with the old shape", () => {
     const { parameters } = splitEndpointDocument(

@@ -3,6 +3,8 @@ import type {
   DocsContentNavigationSectionDto,
 } from "@doxahq/contracts"
 
+import { groupBranchHrefs } from "~/lib/dashboard/content-tree-nodes"
+
 export type ContentDeleteEdit = Extract<
   DocsContentEdit,
   { type: "delete_page" | "delete_group" | "delete_section" }
@@ -37,9 +39,7 @@ export function contentDeleteIncludesPage(
     return section.groups.some((group) => group.hrefs.includes(selectedHref))
   }
 
-  return section.groups.some(
-    (group) => group.groupIndex === edit.groupIndex && group.hrefs.includes(selectedHref),
-  )
+  return groupBranchHrefs(section, edit.groupIndex).includes(selectedHref)
 }
 
 /** Applies the buffer policy before one destructive structure operation. */

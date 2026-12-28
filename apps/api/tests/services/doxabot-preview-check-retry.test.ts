@@ -43,6 +43,7 @@ const automation: DoxabotAutomationContext = {
   mergeTrigger: "batched",
   allowedBotLogins: [],
   connectionIssue: null,
+  isImported: false,
   hasPublishedVersion: true,
   publishedBaseline: null,
 };

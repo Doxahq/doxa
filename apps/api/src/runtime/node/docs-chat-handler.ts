@@ -15,6 +15,7 @@ import { answerDocsChat, docsChatProblem, type DocsChatServiceDeps } from "../..
 import { DocsChatSiteLoader } from "../../services/docs-chat/site-context";
 import { createVisitorHasher } from "../../services/docs-chat/visitor";
 import { createR2DocsContentStore } from "../../services/docs-content/store";
+import { typesenseHostOf } from "../../services/docs-search/typesense-host";
 
 /** A slow client gets this long to send its question. */
 const BODY_TIMEOUT_MS = 10_000;
@@ -95,7 +96,7 @@ function createServiceDeps(env: Env): Omit<DocsChatServiceDeps, "waitUntil"> {
 }
 
 function createSearchReader(env: Env): SearchReader | null {
-  const host = env.SEARCH_TYPESENSE_HOST?.trim();
+  const host = typesenseHostOf(env);
   const apiKey = env.SEARCH_TYPESENSE_SEARCH_KEY?.trim();
   return host && apiKey ? createTypesenseReader({ host, apiKey }) : null;
 }

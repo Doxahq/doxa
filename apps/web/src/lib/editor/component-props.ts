@@ -100,6 +100,9 @@ export const CARD_PROPS: readonly PropField[] = [
   },
 ]
 
+/** Whether an `<Accordion>` is open when the page loads. */
+export const ACCORDION_OPEN_PROP: PropField = { name: "defaultOpen", label: "Starts open", kind: "boolean" }
+
 /** The link of an `<Embed>`: a YouTube, Vimeo or Loom video. */
 export const EMBED_URL_PROP: PropField = {
   name: "url",

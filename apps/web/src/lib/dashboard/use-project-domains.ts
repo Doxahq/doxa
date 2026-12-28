@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import type { DocsDomainCollectionDto } from "@doxahq/contracts"
+import {
+  docsDomainPreparationStage,
+  preparesCertificateFirst,
+  type CreateDocsDomainInput,
+  type DocsDomainCollectionDto,
+} from "@doxahq/contracts"
 import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 import { toast } from "sonner"
 
@@ -16,19 +21,39 @@ import { countCustomDomains, hasReachedCustomDomainLimit } from "~/lib/dashboard
 import { getPendingMutationId } from "~/lib/dashboard/mutation-state"
 import { getErrorMessage } from "~/lib/errors"
 import { dashboardQueryKeys, docsDomainsQueryOptions } from "~/lib/queries/dashboard"
+import { projectImportQueryOptions } from "~/lib/queries/docs-import"
 import {
   createDocsDomain,
   deleteDocsDomain,
   refreshDocsDomain,
 } from "~/lib/platform-api"
 
+/** The cron finds the records and the DNS change, so the page reads its result. */
+const SETUP_POLL_MS = 30_000
+
+function hasSetupInProgress(collection: DocsDomainCollectionDto | undefined): boolean {
+  return (collection?.domains ?? []).some((domain) => {
+    if (!preparesCertificateFirst(domain)) return false
+    const stage = docsDomainPreparationStage(domain)
+    return stage === "preparing" || stage === "ready_for_dns"
+  })
+}
+
 export function useProjectDomains(projectId: string) {
   const queryClient = useQueryClient()
   const [hostname, setHostname] = useState("")
   const [validationError, setValidationError] = useState<string | null>(null)
-  const domainsQuery = useQuery(docsDomainsQueryOptions(projectId))
+  // Imported docs are live at their old host, so the answer starts as yes for
+  // them. The choice is null until the user answers.
+  const importQuery = useQuery(projectImportQueryOptions(projectId))
+  const [liveSiteChoice, setLiveSiteChoice] = useState<boolean | null>(null)
+  const hasLiveSite = liveSiteChoice ?? Boolean(importQuery.data?.import)
+  const domainsQuery = useQuery({
+    ...docsDomainsQueryOptions(projectId),
+    refetchInterval: (query) => hasSetupInProgress(query.state.data) ? SETUP_POLL_MS : false,
+  })
   const createMutation = useMutation({
-    mutationFn: (value: string) => createDocsDomain(projectId, { hostname: value }),
+    mutationFn: (input: CreateDocsDomainInput) => createDocsDomain(projectId, input),
     onSuccess: (domain) => {
       queryClient.setQueryData(
         dashboardQueryKeys.domains(projectId),
@@ -37,6 +62,7 @@ export function useProjectDomains(projectId: string) {
           : collection,
       )
       setHostname("")
+      setLiveSiteChoice(null)
     },
     onSettled: () => {
       void invalidateProjectDomainQueries(queryClient, projectId)
@@ -86,7 +112,10 @@ export function useProjectDomains(projectId: string) {
     if (createMutation.isPending || !canAddDomain) return
 
     setValidationError(null)
-    await createMutation.mutateAsync(normalizedHostname).catch(() => undefined)
+    await createMutation.mutateAsync({
+      hostname: normalizedHostname,
+      ...(hasLiveSite ? { certificateMethod: "txt" } : {}),
+    }).catch(() => undefined)
   }
 
   async function refreshDomain(domainId: string) {
@@ -136,6 +165,8 @@ export function useProjectDomains(projectId: string) {
     showDomainLimit,
     hostname,
     setHostname,
+    hasLiveSite,
+    setHasLiveSite: setLiveSiteChoice,
     addDomain,
     refreshDomain,
     deleteDomain,

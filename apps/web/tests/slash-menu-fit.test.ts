@@ -38,6 +38,18 @@ describe("the block menu offers what fits", () => {
   })
 })
 
+describe("the Accordion command", () => {
+  test("puts the cursor in the title of the new accordion", () => {
+    const document = parseMdxDocument("Intro.\n\n/\n")
+    editor = new Editor({ extensions: createWriteExtensions(), content: document.content })
+    const slash = editor.state.doc.child(0).nodeSize + 1
+    editor.commands.setTextSelection(slash + 1)
+    BLOCK_COMMANDS.find((command) => command.id === "accordion")!.run(editor, { from: slash, to: slash + 1 })
+    expect(editor.state.doc.child(1).type.name).toBe("accordion")
+    expect(editor.state.selection.$from.parent.type.name).toBe("accordionTitle")
+  })
+})
+
 describe("the Card command", () => {
   test("inserts one card written without a grid", () => {
     const document = parseMdxDocument("Intro.\n\n/\n")

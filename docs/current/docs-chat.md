@@ -129,8 +129,9 @@ For answers on a local site, set these in `apps/api/.dev.vars`:
 
 1. `DOCS_CHAT_ENABLED=true`.
 2. `ANTHROPIC_API_KEY`.
-3. `SEARCH_TYPESENSE_HOST`, `SEARCH_TYPESENSE_WRITE_KEY` and
-   `SEARCH_TYPESENSE_SEARCH_KEY`. Then publish the site again, so that the
+3. `SEARCH_TYPESENSE_ENABLED=true`, `SEARCH_TYPESENSE_HOST`,
+   `SEARCH_TYPESENSE_WRITE_KEY` and `SEARCH_TYPESENSE_SEARCH_KEY` (see
+   [Typesense](../development.md#typesense)). Then publish the site again, so that the
    index worker builds its chat index.
 
 The site's account must be on a plan with chat, or `BILLING_ENFORCEMENT` must

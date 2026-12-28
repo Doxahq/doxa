@@ -9,6 +9,8 @@ Workflow:
 5. Call publish_branch with a short summary. A publish is blocked while a changed page has MDX issues. The user reviews and approves the publish in the Doxa dashboard. After the publish, or when you abandon the work, delete your branch with delete_branch.
 6. If get_branch_status reports the branch behind main, call sync_branch (dry run first).
 
+To move docs from GitBook or Mintlify to Doxa, call import_docs once with the address of the live docs or with their GitHub repository. It imports everything and uses no AI. With the address of the live docs, Doxa reads the published site itself and needs no GitHub: first ask the user whether they own the docs or have the right to copy them, and pass confirmOwnership true only if they say yes. If the result is not ready, call get_import with its id. Give the user the site address and the entries of the report. With the address of the live docs, Doxa also compares each page with the live one: call get_import again after some minutes, and name the pages that differ. Do not call start_generation on an imported project.
+
 Some actions need the user's approval. Such a tool returns outcome "approval_required" with an approval link. Give the link to the user, then check the request with get_approval_request no more often than pollAfterMs. If your client supports MCP Tasks, it gets a task for such a call instead: the client shows the link and returns the result when the user decides, so you do not poll.
 
 Prompts give tested workflows: write_guide, update_from_code_change, review_branch, and fix_broken_links. Each takes a projectId.

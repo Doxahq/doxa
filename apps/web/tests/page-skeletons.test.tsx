@@ -16,6 +16,7 @@ import {
   ProjectOverviewSkeleton,
 } from "~/components/dashboard/skeletons/project-skeletons"
 import { ApprovalRequestSkeleton, ProjectRequestsSkeleton } from "~/components/dashboard/skeletons/request-skeletons"
+import { ProjectImportSkeleton } from "~/components/dashboard/skeletons/import-skeletons"
 import { ProjectApprovalsSkeleton, ProjectSettingsSkeleton } from "~/components/dashboard/skeletons/settings-skeletons"
 import { SiteSettingsPending } from "~/components/dashboard/skeletons/site-settings-skeletons"
 import { AccountSettingsSkeleton, TeamSkeleton, TeamsSkeleton } from "~/components/dashboard/skeletons/account-skeletons"
@@ -42,6 +43,7 @@ const SKELETONS = {
   ProjectGenerationSkeleton,
   ProjectRequestsSkeleton,
   ApprovalRequestSkeleton,
+  ProjectImportSkeleton,
   ProjectSettingsSkeleton,
   ProjectApprovalsSkeleton,
   SiteSettingsPending,

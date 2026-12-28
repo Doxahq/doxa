@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { docsDomainSchema } from "@doxahq/contracts";
 import { ALL_APPROVAL_MODES, DEFAULT_TTL_HOURS } from "../action-definition";
 import { ActionExecutionError } from "../errors";
 import { domainFreshness } from "../freshness";
 import { defineProjectAction } from "../registered-action";
+import { agentDomainSchema, toAgentDomain } from "./domain-result";
 import { emptySchema } from "./shared";
 
 const payloadSchema = z.object({ domainId: z.uuid() }).strict();
@@ -20,7 +20,7 @@ export const domainCheckAction = defineProjectAction({
   capability: "domains.write",
   payloadSchema,
   snapshotSchema: emptySchema,
-  resultSchema: docsDomainSchema,
+  resultSchema: agentDomainSchema,
   approval: { defaultMode: "allow", allowedModes: ALL_APPROVAL_MODES, ttlHours: DEFAULT_TTL_HOURS },
   review: { kind: "approval_page" },
   targetKey: (payload) => `domain:${payload.domainId}`,
@@ -45,6 +45,6 @@ export const domainCheckAction = defineProjectAction({
       domainId: payload.domainId,
     });
     if (domain === null) throw new ActionExecutionError("not_found", "The domain no longer exists.");
-    return domain;
+    return toAgentDomain(domain);
   },
 });

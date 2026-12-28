@@ -127,6 +127,8 @@ export const BRIDGE_CALL_BINDINGS = {
   EMAIL_QUEUE: ["send", "sendBatch"],
   DOCS_CACHE_INVALIDATOR: ["invalidate", "syncHostnames", "getWarmStatus"],
   PRERENDER_QUEUE: ["start", "inspect", "collectRender"],
+  // The doxa-site-reader Worker: the origin never opens a docs site address itself.
+  SITE_READER: ["readText", "readBytes"],
 } as const;
 
 export type BridgeCallBindingName = keyof typeof BRIDGE_CALL_BINDINGS;

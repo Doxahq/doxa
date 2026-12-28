@@ -1,6 +1,7 @@
 import {
   assetUrl,
   parseSiteConfigLenient,
+  resolveDocsRedirect,
   resolveHomeHref,
   type ResolvedSiteConfig,
 } from "@doxahq/site-config";
@@ -231,6 +232,11 @@ async function resolveRuntimePage(
   if (page) {
     return { type: "page", href: page.href, slug: page.slug, page };
   }
+
+  const target = resolveDocsRedirect(siteConfig.redirects, href, (candidate) =>
+    sourceEntries.has(candidate)
+  );
+  if (target) return { type: "redirect", href: target, status: 308 };
 
   return { type: "not_found", href, slug };
 }
@@ -515,7 +521,10 @@ function toRuntimeNavNode(node: Paths): RuntimeNavNode {
   }
 
   if ("heading" in node && !("title" in node)) {
-    return { heading: node.heading };
+    return {
+      heading: node.heading,
+      ...(node.depth ? { depth: node.depth } : {}),
+    };
   }
 
   const page: RuntimeNavPage = {
@@ -525,6 +534,7 @@ function toRuntimeNavNode(node: Paths): RuntimeNavNode {
     ...(node.badge ? { badge: node.badge } : {}),
     ...(node.noLink ? { noLink: true } : {}),
     ...(node.heading ? { heading: node.heading } : {}),
+    ...(node.depth ? { depth: node.depth } : {}),
     ...(node.items ? { items: createRuntimeNavigation(node.items) } : {}),
   };
 

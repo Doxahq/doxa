@@ -14,6 +14,7 @@ const KEPT_QUERY_PARAMETERS: ReadonlySet<string> = new Set([
 /** Routes whose next path segment is a secret or a one-time ID, with the name that replaces it. */
 const SECRET_PATH_SEGMENTS: readonly { readonly prefix: string; readonly placeholder: string }[] = [
   { prefix: "/invite/", placeholder: ":token" },
+  { prefix: "/import/", placeholder: ":token" },
   { prefix: "/approve/", placeholder: ":requestId" },
 ];
 

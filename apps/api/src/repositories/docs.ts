@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { createDb, schema } from "@doxahq/db";
 import { readDocsSearchTarget } from "../services/docs-search/site-provider";
 import type {
@@ -7,6 +7,12 @@ import type {
   DocsDomainResolution,
   DocsHostResolution,
 } from "@doxahq/contracts";
+import type {
+  DocsPublicationKind,
+  DocsPublicationSummary,
+} from "@doxahq/contracts/docs-branches";
+import { DOCS_IMPORT_PREVIEW_OWNER_ID } from "@doxahq/contracts/docs-import";
+import type { DocsImportPreview } from "@doxahq/contracts/docs-import-preview";
 import type { Env } from "../env";
 import { isDocsPreviewGateEnabled } from "../env";
 import { resolveDocsAccessPolicy } from "../services/docs-access";
@@ -24,7 +30,10 @@ import {
   type GenerationPreviewSubdomain,
 } from "../utils/docs-url";
 import { appendJobEvent } from "./job-events";
+import type { DocsMutationTransaction } from "./docs-cache-invalidations";
 import { withDocsPublicationEffects } from "./docs-cache-mutation";
+import { DocsContentVersionConflictError } from "./docs-content";
+import type { EnqueuePublicationTasksInput } from "./docs-prerender-tasks";
 import { recordPublication } from "./docs-publications";
 import { nextDocsVersionNumber } from "./docs-version-numbers";
 import { retireReplacedPreview } from "./docs-version-retirement";
@@ -41,6 +50,14 @@ export type DocsRepositoryEnv = Pick<
   | "PRERENDER_QUEUE"
 >;
 
+/** A committed version folder that no row names yet. */
+export interface WrittenVersion {
+  siteId: string;
+  versionId: string;
+  artifactPrefix: string;
+  manifestPath: string;
+}
+
 export class DocsRepository {
   private readonly db;
   private readonly previewGateEnabled: boolean;
@@ -52,7 +69,16 @@ export class DocsRepository {
     );
   }
 
-  async resolveBySlug(projectSlug: string): Promise<DocsHostResolution | null> {
+  /**
+   * The live site of a slug, for its `<slug>.doxa.page` hostname. Only this
+   * hostname can be hidden from search engines, so only this method reads the
+   * setting.
+   */
+  async resolveBySlug(
+    projectSlug: string,
+  ): Promise<
+    (DocsHostResolution & Pick<DocsDomainResolution, "hiddenFromSearchEngines">) | null
+  > {
     const [row] = await this.db
       .select({
         siteId: schema.docsSites.id,
@@ -63,6 +89,7 @@ export class DocsRepository {
         manifestPath: schema.docsVersions.manifestPath,
         searchProvider: schema.docsSites.searchProvider,
         searchIndexKey: schema.docsSites.searchIndexKey,
+        hiddenFromSearchEngines: schema.docsSites.hiddenFromSearchEngines,
       })
       .from(schema.docsSites)
       .innerJoin(
@@ -86,6 +113,8 @@ export class DocsRepository {
         gateEnabled: this.previewGateEnabled,
       }),
       ...readDocsSearchTarget(row),
+      // Absent while visible, so the resolution of every other site keeps its shape.
+      ...(row.hiddenFromSearchEngines ? { hiddenFromSearchEngines: true } : {}),
     };
   }
 
@@ -163,11 +192,16 @@ export class DocsRepository {
         versionId: schema.docsVersions.id,
         artifactPrefix: schema.docsVersions.artifactPrefix,
         manifestPath: schema.docsVersions.manifestPath,
+        ownerUserId: schema.projects.userId,
       })
       .from(schema.docsVersions)
       .innerJoin(
         schema.docsSites,
         eq(schema.docsVersions.siteId, schema.docsSites.id),
+      )
+      .innerJoin(
+        schema.projects,
+        eq(schema.docsSites.projectId, schema.projects.id),
       )
       .where(
         and(
@@ -180,6 +214,13 @@ export class DocsRepository {
     if (rows.length !== 1) return null;
     const [row] = rows;
     if (!row) return null;
+
+    // A claim gives the project to a person, so its preview has no import then.
+    const isImportPreview = row.ownerUserId === DOCS_IMPORT_PREVIEW_OWNER_ID;
+    const importPreview = isImportPreview
+      ? await this.findOpenImportPreview(row.projectId)
+      : null;
+    if (isImportPreview && !importPreview) return null;
 
     return {
       siteId: row.siteId,
@@ -195,7 +236,34 @@ export class DocsRepository {
       }),
       hostname: preview.hostname,
       domainKind: "doxa_subdomain",
+      ...(importPreview ? { importPreview } : {}),
     };
+  }
+
+  /**
+   * The import behind an unclaimed preview, or null when it expired. Several
+   * visitors can share one preview, so the last one to expire decides.
+   */
+  private async findOpenImportPreview(
+    projectId: string,
+  ): Promise<DocsImportPreview | null> {
+    const [row] = await this.db
+      .select({
+        repository: schema.docsImports.sourceRepository,
+        expiresAt: schema.docsImports.expiresAt,
+      })
+      .from(schema.docsImports)
+      .where(
+        and(
+          eq(schema.docsImports.projectId, projectId),
+          eq(schema.docsImports.kind, "preview"),
+          isNotNull(schema.docsImports.expiresAt),
+        ),
+      )
+      .orderBy(desc(schema.docsImports.expiresAt))
+      .limit(1);
+    if (!row?.expiresAt || row.expiresAt <= new Date()) return null;
+    return { repository: row.repository };
   }
 
   async publishJob(input: {
@@ -299,15 +367,35 @@ export class DocsRepository {
 
   /**
    * Publishes the first version of a site without a generation job, for
-   * projects that start from built-in content. The version has no source
-   * revision, so it never becomes a generation baseline.
+   * projects that start from built-in content.
    */
-  async publishSeedVersion(input: {
-    siteId: string;
-    versionId: string;
-    artifactPrefix: string;
-    manifestPath: string;
-  }) {
+  async publishSeedVersion(input: WrittenVersion) {
+    return this.publishWrittenVersion({
+      ...input,
+      expectedPublishedVersionId: null,
+      kind: "starter",
+      reason: "starter_publication",
+      actorUserId: null,
+      summary: {},
+    });
+  }
+
+  /**
+   * Publishes a version whose files are complete, without a generation job.
+   * The version has no source revision, so it never becomes a generation
+   * baseline. It is refused when the live version is not the expected one.
+   */
+  async publishWrittenVersion(
+    input: WrittenVersion & {
+      expectedPublishedVersionId: string | null;
+      kind: DocsPublicationKind;
+      reason: EnqueuePublicationTasksInput["reason"];
+      actorUserId: string | null;
+      summary: DocsPublicationSummary;
+      /** Commits together with the publication. */
+      afterPublish?: (tx: DocsMutationTransaction) => Promise<void>;
+    },
+  ) {
     return withDocsPublicationEffects(
       this.db,
       this.env,
@@ -320,8 +408,10 @@ export class DocsRepository {
           .limit(1);
 
         if (!site) throw new Error("Docs site not found.");
-        if (site.publishedVersionId) {
-          throw new Error("Docs site already has a published version.");
+        if (site.publishedVersionId !== input.expectedPublishedVersionId) {
+          throw new DocsContentVersionConflictError(
+            "The published documentation changed before this version was ready.",
+          );
         }
 
         const [version] = await tx
@@ -337,6 +427,7 @@ export class DocsRepository {
             channel: "production",
             artifactPrefix: input.artifactPrefix,
             manifestPath: input.manifestPath,
+            baselineVersionId: site.publishedVersionId,
             generationStatePrefix: `${input.artifactPrefix}/generation-state`,
           })
           .returning();
@@ -348,18 +439,19 @@ export class DocsRepository {
         await recordPublication(tx, {
           siteId: site.id,
           versionId: version.id,
-          previousVersionId: null,
-          kind: "starter",
-          actorUserId: null,
+          previousVersionId: site.publishedVersionId,
+          kind: input.kind,
+          actorUserId: input.actorUserId,
           branchName: null,
-          summary: {},
+          summary: input.summary,
         });
         await enqueue({ siteId: site.id });
         await enqueuePrerender({
           siteId: site.id,
           publishedVersionId: version.id,
-          reason: "starter_publication",
+          reason: input.reason,
         });
+        await input.afterPublish?.(tx);
 
         return version;
       },

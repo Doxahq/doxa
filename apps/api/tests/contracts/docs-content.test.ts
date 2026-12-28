@@ -42,6 +42,41 @@ describe("docs content structure edit contract", () => {
   });
 
   test.each([
+    "API/v1.2/my_page",
+    "2024-notes",
+    "integrations/1password",
+    "guides/node.js",
+    "a~b",
+    "a".repeat(400),
+  ])("accepts the page path %s", (slug) => {
+    expect(DOCS_PAGE_SLUG_PATTERN.test(slug)).toBe(true);
+  });
+
+  test.each([
+    "",
+    ".",
+    "..",
+    "a/../b",
+    "a..b",
+    "a//b",
+    "a/",
+    "_doxa/assets",
+    "guides/_draft",
+    ".well-known/x",
+    "a%2e%2e",
+    "a b",
+    "a\\b",
+    "a\n",
+    "guide.md",
+    "guide.MDX",
+    "guide.mdx/intro",
+    "version.",
+    "a".repeat(401),
+  ])("refuses the page path %j", (slug) => {
+    expect(DOCS_PAGE_SLUG_PATTERN.test(slug)).toBe(false);
+  });
+
+  test.each([
     { type: "create_section", slug: "API", label: "API" },
     { type: "create_page", sectionSlug: "default", groupIndex: null, title: "Page", slug: "/page" },
     { type: "rename_group", sectionSlug: "default", groupIndex: -1, heading: "Guides" },

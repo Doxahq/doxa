@@ -27,7 +27,7 @@ const messages = {
   unknown_preset: () =>
     "This theme preset is not available. Choose a preset from the list.",
   config_too_large: (params) =>
-    `These settings exceed the size limit. Reduce the JSON to ${params.max ?? 65536} bytes or fewer.`,
+    `These settings exceed the size limit. Reduce the JSON to ${params.max ?? 262144} bytes or fewer.`,
   too_deep: () =>
     "These settings have too many nested levels. Use no more than 8 levels.",
   link_target_not_found: () =>
@@ -69,8 +69,22 @@ const messages = {
     "The site structure is not valid. Keep exactly one default section.",
   orphan_page: () =>
     "This page is absent from the site structure. Add it to the navigation or remove it.",
+  page_case_conflict: () =>
+    "Two pages have addresses that differ only by letter case. Rename one of them.",
   mdx_invalid: (params) =>
     `This page is not valid MDX${formatSourcePosition(params)}: ${params.reason ?? "the parser rejected it"}. Fix the syntax or use a supported component.`,
+  invalid_redirect_path: () =>
+    "This path is not valid. Use a path on this site that starts with /, without a query or a hash.",
+  invalid_redirect_wildcard: () =>
+    "This wildcard is not valid. Use /* only at the end of a path, and in the target only when the source has it.",
+  duplicate_redirect: () =>
+    "This path already has a redirect. Keep one redirect for each path.",
+  redirect_to_itself: () =>
+    "This redirect points to its own path. Choose a different target.",
+  redirect_loop: () =>
+    "This redirect is part of a loop. Change its target to a documentation page.",
+  redirect_from_page: () =>
+    "A page uses this path, so readers see the page and not the redirect.",
 } satisfies Record<ValidationIssueCode, (params: Params) => string>;
 
 function formatSourcePosition(params: Params): string {

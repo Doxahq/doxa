@@ -1,0 +1,163 @@
+/* Import and migrate pages. Scoped to `.pg--import`; shared rules live in shared.css. */
+.pg--import { margin: 0; background: var(--night); }
+.pg--import { --display: "Geist Mono", ui-monospace, monospace; --sans: "Geist", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace; --col: clamp(1200px, 72vw, 1520px); --gutter: max(20px, calc((100% - var(--col)) / 2)); --dash-x: linear-gradient(90deg, var(--guide) 0 4px, transparent 4px 8px); --dash-y: linear-gradient(180deg, var(--guide) 0 4px, transparent 4px 8px); position: relative; background: var(--night); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.pg--import * { box-sizing: border-box; margin: 0; padding: 0; }
+.pg--import .hr__n { position: absolute; top: 8px; right: calc(100% - var(--gutter) + 14px); font: 400 10px/1 var(--mono); letter-spacing: 0.12em; color: var(--faint); white-space: nowrap; }
+.pg--import .ticks { position: absolute; top: 0; bottom: 0; width: var(--gutter); pointer-events: none; }
+.pg--import .ticks--l { left: 0; }
+.pg--import .ticks--r { right: 0; }
+.pg--import .ticks i { position: absolute; left: 0; right: 0; height: 1px; background-image: var(--dash-x); background-size: 8px 1px; }
+.pg--import .chip { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; border: 1px solid var(--line-strong); font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); background: rgb(var(--hi-rgb) / 0.03); }
+.pg--import .chip b { font-weight: 400; color: var(--on-accent); background: var(--accent); padding: 1px 5px; letter-spacing: 0.1em; }
+.pg--import .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid transparent; font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.pg--import .btn--light { background: var(--text); color: var(--night); }
+.pg--import .btn--light:hover { background: var(--hi); color: var(--night); }
+.pg--import .btn--line { border-color: var(--line-strong); color: var(--text); background: rgb(var(--night-rgb) / 0.4); }
+.pg--import .btn--line:hover { background: rgb(var(--hi-rgb) / 0.07); }
+.pg--import .btn--sm { height: 32px; padding: 0 12px; font-size: 11px; }
+.pg--import code, .pg--import .code { font-family: var(--mono); }
+.pg--import .nav__links { display: flex; gap: 28px; font-size: 14px; color: var(--body); }
+.pg--import .nav__links > a { display: inline-flex; align-items: center; gap: 6px; }
+.pg--import .nav__tag { padding: 2px 4px; font-family: var(--mono); font-size: 9px; line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); }
+.pg--import .nav__links .on { color: var(--hi); }
+.pg--import .nav__actions { display: flex; gap: 8px; }
+
+/* Hero */
+.pg--import .hero { position: relative; overflow: hidden; isolation: isolate; }
+.pg--import .hero__glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(50% 60% at 50% 0%, rgba(61, 123, 255, 0.22) 0%, rgba(61, 123, 255, 0) 70%), radial-gradient(28% 40% at 18% 8%, rgb(var(--lav-rgb) / 0.1) 0%, rgb(var(--lav-rgb) / 0) 70%); }
+.pg--import .hero__inner { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 104px 32px 72px; text-align: center; }
+.pg--import .hero h1 { font-size: 64px; line-height: 1.02; }
+.pg--import .hero p { max-width: 600px; font-size: 18px; line-height: 28px; color: var(--muted); }
+.pg--import .hero .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.pg--import .hero h1 { max-width: 1000px; }
+
+/* The paste box */
+.pg--import .ibox { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 680px; margin-top: 14px; }
+.pg--import .ibox__row { display: flex; align-items: stretch; height: 52px; border: 1px solid var(--line-strong); background: var(--well-2); }
+.pg--import .ibox__row:focus-within { border-color: var(--accent); }
+.pg--import .ibox__k { display: flex; align-items: center; padding: 0 16px; border-right: 1px solid var(--line); font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--dim); }
+.pg--import .ibox__row input { flex: 1; min-width: 0; padding: 0 16px; border: 0; outline: 0; background: transparent; color: var(--heading); font-family: var(--mono); font-size: 14px; }
+.pg--import .ibox__row input::placeholder { color: var(--faint); }
+.pg--import .ibox__row .btn { height: auto; margin: 5px; }
+.pg--import .ibox__row .btn:disabled { opacity: 0.6; cursor: default; }
+.pg--import .ibox__note { min-height: 40px; font-size: 13px; line-height: 20px; color: var(--dim); }
+.pg--import .ibox__error { color: var(--deny); }
+.pg--import .ibox__error a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Section heads */
+.pg--import .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; padding: 88px 32px 40px; }
+.pg--import .head h2 { font-size: 44px; line-height: 1.04; }
+.pg--import .head p { max-width: 440px; font-size: 15px; line-height: 24px; color: var(--muted); }
+.pg--import .stack { display: flex; flex-direction: column; gap: 18px; }
+
+/* Numbered steps */
+.pg--import .steps { display: grid; grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); list-style: none; }
+.pg--import .step { display: flex; flex-direction: column; gap: 12px; padding: 36px 28px 44px 32px; }
+.pg--import .step + .step { background-image: var(--dash-y); background-size: 1px 8px; background-repeat: repeat-y; }
+.pg--import .step__n { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--ice); }
+.pg--import .step h3 { font-size: 16px; line-height: 22px; font-weight: 500; color: var(--heading); }
+.pg--import .step p { font-size: 14px; line-height: 22px; color: var(--muted); }
+
+/* The two docs tools */
+.pg--import .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pg--import .tool { display: flex; flex-direction: column; gap: 16px; padding: 40px 32px 44px; transition: background-color 0.15s ease; }
+.pg--import .tool:hover { background: rgb(var(--hi-rgb) / 0.03); }
+.pg--import .tool + .tool { background-image: var(--dash-y); background-size: 1px 8px; background-repeat: repeat-y; }
+.pg--import .tool .label { text-transform: none; }
+.pg--import .tool h3 { font-size: 32px; line-height: 1.1; }
+.pg--import .tool__go { font-family: var(--mono); font-size: 13px; color: var(--ice); }
+
+/* What moves */
+.pg--import .moves { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.pg--import .moves table { width: 100%; border-collapse: collapse; text-align: left; }
+.pg--import .moves tr { background-image: var(--dash-x); background-size: 8px 1px; background-repeat: repeat-x; background-position: left bottom; }
+.pg--import .moves tbody tr:last-child { background-image: none; }
+.pg--import .moves th, .pg--import .moves td { width: 50%; padding: 15px 32px; font-size: 14px; line-height: 22px; font-weight: 400; vertical-align: top; }
+.pg--import .moves thead th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.pg--import .moves tbody th { font-family: var(--mono); font-size: 13px; color: var(--heading); overflow-wrap: anywhere; }
+.pg--import .moves td { color: var(--muted); }
+.pg--import .moves__out { display: flex; flex-direction: column; gap: 18px; padding: 18px 32px 40px; background-image: var(--dash-y); background-size: 1px 8px; background-repeat: repeat-y; }
+.pg--import .moves__out ul { display: flex; flex-direction: column; gap: 12px; list-style: none; }
+.pg--import .moves__out li { position: relative; padding-left: 20px; font-size: 14px; line-height: 22px; color: var(--muted); }
+.pg--import .moves__out li::before { content: "−"; position: absolute; left: 0; font-family: var(--mono); color: var(--dim); }
+
+/* Prices */
+.pg--import .prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 32px; border: 1px solid var(--line-strong); }
+.pg--import .price { display: flex; flex-direction: column; gap: 14px; padding: 26px 28px 30px; }
+.pg--import .price + .price { border-left: 1px solid var(--line); }
+.pg--import .price p { font-size: 13px; line-height: 20px; color: var(--muted); }
+.pg--import .price .price__n { font-family: var(--display); font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -0.03em; color: var(--heading); }
+.pg--import .price__n span { font-family: var(--sans); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.pg--import .price--other { background: var(--well-4); }
+.pg--import .price--other .price__n { color: var(--ink-8); }
+.pg--import .prices__all { display: inline-block; margin: 24px 32px 72px; font-family: var(--mono); font-size: 13px; color: var(--ice); }
+
+/* FAQ */
+.pg--import .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.pg--import .faq__aside { display: flex; flex-direction: column; gap: 18px; padding: 56px 32px; }
+.pg--import .faq__aside h2 { font-size: 44px; line-height: 1.04; }
+.pg--import .faq__aside p { font-size: 15px; line-height: 24px; color: var(--muted); }
+.pg--import .faq__mail { color: var(--text); }
+.pg--import .faq__mail:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pg--import .faq__list { padding: 40px 32px; background-image: var(--dash-y); background-size: 1px 8px; background-repeat: repeat-y; }
+.pg--import .faq details { background-image: var(--dash-x); background-size: 8px 1px; background-repeat: repeat-x; background-position: left bottom; }
+.pg--import .faq summary { display: flex; align-items: center; gap: 12px; min-height: 60px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 500; color: var(--heading); }
+.pg--import .faq summary::-webkit-details-marker { display: none; }
+.pg--import .faq summary::before { content: "+"; flex-shrink: 0; width: 20px; font-family: var(--mono); color: var(--ice); }
+.pg--import .faq details[open] summary::before { content: "−"; }
+.pg--import .faq summary:hover { color: var(--hi); }
+.pg--import .faq details p { padding: 0 0 20px 32px; max-width: 640px; font-size: 14px; line-height: 23px; color: var(--muted); }
+.pg--import .faq details code { color: var(--ice); font-size: 13px; }
+
+/* CTA */
+.pg--import .cta { display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 96px 32px; text-align: center; }
+.pg--import .cta h2 { font-size: 56px; line-height: 1.02; max-width: 960px; }
+.pg--import .cta .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+@media (max-width: 1300px) {
+  .pg--import .ticks, .pg--import .hr__n { display: none; }
+}
+@media (max-width: 1100px) {
+  .pg--import .head { flex-direction: column; align-items: flex-start; }
+  .pg--import .steps, .pg--import .moves, .pg--import .faq { grid-template-columns: minmax(0, 1fr); }
+  .pg--import .step { padding: 24px 32px; }
+  .pg--import .step + .step, .pg--import .moves__out { background-image: var(--dash-x); background-size: 8px 1px; background-repeat: repeat-x; background-position: left top; }
+  .pg--import .moves__out { padding-top: 28px; }
+  .pg--import .faq__aside { padding-bottom: 8px; }
+  .pg--import .faq__list { background-image: none; padding-top: 8px; }
+}
+@media (max-width: 760px) {
+  .pg--import { --gutter: 16px; }
+  .pg--import .nav__links { display: none; }
+  .pg--import .nav__actions .btn--line { display: none; }
+  .pg--import .hero__inner { padding: 64px 16px 48px; }
+  .pg--import .hero h1 { font-size: 32px; }
+  .pg--import .hero p { font-size: 16px; line-height: 25px; }
+  .pg--import .ibox__row { flex-direction: column; height: auto; }
+  .pg--import .ibox__k { display: none; }
+  .pg--import .ibox__row input { height: 48px; flex: none; }
+  .pg--import .ibox__row .btn { height: 42px; margin: 0 5px 5px; }
+  .pg--import .head, .pg--import .step, .pg--import .tool, .pg--import .moves th, .pg--import .moves td, .pg--import .moves__out, .pg--import .faq__aside, .pg--import .faq__list, .pg--import .cta { padding-left: 16px; padding-right: 16px; }
+  .pg--import .head h2, .pg--import .faq__aside h2 { font-size: 30px; }
+  .pg--import .cta h2 { font-size: 30px; }
+  .pg--import .tools, .pg--import .prices { grid-template-columns: minmax(0, 1fr); }
+  .pg--import .tool + .tool { background-image: var(--dash-x); background-size: 8px 1px; background-repeat: repeat-x; background-position: left top; }
+  .pg--import .prices { margin: 0 16px; }
+  .pg--import .prices__all { margin-left: 16px; }
+  .pg--import .price + .price { border-left: 0; border-top: 1px solid var(--line); }
+}
+
+/* The docs tools above the paste box: name-only tiles, ready tools first */
+.pg--import .ibox__tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--line); background: var(--line); }
+.pg--import .ibox__tool { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 14px; border: 0; background: var(--well-2); color: var(--text); font: inherit; text-align: left; }
+.pg--import .ibox__mark { width: 20px; height: 20px; margin-bottom: 2px; color: var(--heading); }
+.pg--import .ibox__tool b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--heading); }
+.pg--import .ibox__tool span { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.pg--import .ibox__tool--ready { cursor: pointer; transition: background-color 0.15s ease; }
+.pg--import .ibox__tool--ready span { color: var(--ok); }
+.pg--import .ibox__tool--ready:hover { background: rgb(var(--hi-rgb) / 0.05); }
+.pg--import .ibox__tool--ready[aria-pressed="true"] { background: rgb(var(--hi-rgb) / 0.08); box-shadow: inset 0 0 0 1px var(--accent); }
+.pg--import .ibox__found { color: var(--text); }
+.pg--import .ibox__warn b { font-weight: 500; color: var(--text); }
+@media (max-width: 760px) {
+  .pg--import .ibox__tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

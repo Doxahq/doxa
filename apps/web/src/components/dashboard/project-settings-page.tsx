@@ -50,7 +50,7 @@ export function ProjectSettingsPage({ projectId }: { projectId: string }) {
   if (isFirstLoad) return <ProjectSettingsSkeleton />
 
   return (
-    <PageBody className="max-w-4xl">
+    <PageBody>
       <PageHeading
         label="Project"
         title="Settings"

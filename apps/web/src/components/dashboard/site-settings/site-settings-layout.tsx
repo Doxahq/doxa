@@ -52,7 +52,6 @@ import { useRenderedPathname } from "~/lib/dashboard/use-rendered-pathname"
 import { sameSiteConfig, useSiteSettings } from "~/lib/dashboard/use-site-settings"
 import { getErrorMessage } from "~/lib/errors"
 import { projectContentQueryOptions, projectDetailQueryOptions } from "~/lib/queries/dashboard"
-import { cn } from "~/lib/utils"
 
 const NO_SERVER_ISSUES = [] as const
 
@@ -63,6 +62,7 @@ const SECTION_FOR_TAB: Record<SiteSettingsTab, SiteSettingsSection> = {
   navbar: "navigation",
   footer: "navigation",
   seo: "seo",
+  redirects: "redirects",
   features: "features",
   ai: "ai-assistant",
   json: "advanced",
@@ -126,7 +126,7 @@ export function SiteSettingsLayout({ projectId }: { projectId: string }) {
       {section !== "domains" && content.isPending ? (
         <SiteSettingsPending />
       ) : (
-        <PageBody className="max-w-4xl">
+        <PageBody>
           {section === "domains" ? (
             <Outlet />
           ) : (
@@ -320,7 +320,7 @@ function SiteSettingsWorkspace({
         <TooltipProvider delayDuration={200}>
           <div onKeyDown={onKeyDown} className="flex flex-1 flex-col">
             {/* The JSON editor uses the full page height. */}
-            <PageBody className={cn("max-w-4xl", section === "advanced" && "flex-1")}>
+            <PageBody className={section === "advanced" ? "flex-1" : undefined}>
               {visibleIssues.length > 0 ? (
                 <IssueSummary
                   issues={visibleIssues}

@@ -28,6 +28,8 @@ export function useProjectSetup(input: {
   generations: readonly GenerationJobDto[]
   domains: readonly DocsDomainDto[]
   canRun: boolean
+  /** The site came from a docs import, so it needs no first generation. */
+  isImported: boolean
 }): ProjectSetup {
   const { projectId, canRun } = input
   const { skipped, hidden, skip, hide } = useProjectSetupPreferences(projectId)
@@ -42,6 +44,7 @@ export function useProjectSetup(input: {
       hasFinishedGeneration: input.generations.some((generation) => generation.status === "succeeded"),
       hasAgentAccess: (grants.data?.grants ?? []).some((grant) => grantCoversProject(grant, projectId)),
       hasCustomDomain: countCustomDomains(input.domains) > 0,
+      isImported: input.isImported,
     },
     skipped,
   )

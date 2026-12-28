@@ -11,6 +11,7 @@ import {
 import type { DocsCacheInvalidationRpc, GenerateJobMessage } from "@doxahq/contracts";
 import type { PrerenderQueueRpc } from "@doxahq/contracts/docs-prerender-tasks";
 import type { DocsWarmStatus } from "@doxahq/contracts/docs-warm-job";
+import type { SiteBytesResult, SiteReaderRpc, SiteTextResult } from "@doxahq/docs-import/site";
 import type { EmailQueueMessage } from "@doxahq/email";
 import type { AgentContainerBinding } from "@doxahq/generation";
 
@@ -23,8 +24,9 @@ export interface BridgeClientConfig {
 
 /**
  * Calls Cloudflare bindings that only the edge Worker has: Queues, the
- * renderer cache, the prerender queue and the agent container. The edge
- * serves these calls at `/__bridge/*` and checks the bridge key.
+ * renderer cache, the prerender queue, the site reader and the agent
+ * container. The edge serves these calls at `/__bridge/*` and checks the
+ * bridge key.
  */
 export class BridgeClient {
   private readonly fetchImpl: typeof fetch;
@@ -96,6 +98,7 @@ export interface BridgedBindings {
   DOCS_CACHE_INVALIDATOR: DocsCacheInvalidationRpc;
   PRERENDER_QUEUE: PrerenderQueueRpc;
   AGENT_CONTAINER: AgentContainerBinding;
+  SITE_READER: SiteReaderRpc;
 }
 
 /** Every binding that the Node server reaches through the edge Worker. */
@@ -117,6 +120,11 @@ export function createBridgedBindings(bridge: BridgeClient): BridgedBindings {
     },
     AGENT_CONTAINER: {
       fetch: (request) => bridge.fetchBinding("AGENT_CONTAINER", request),
+    },
+    // The origin on ECS never opens a docs site address: doxa-site-reader does, behind the edge.
+    SITE_READER: {
+      readText: (urls) => bridge.call<SiteTextResult[], "SITE_READER">("SITE_READER", "readText", [urls]),
+      readBytes: (urls) => bridge.call<SiteBytesResult[], "SITE_READER">("SITE_READER", "readBytes", [urls]),
     },
   };
 }

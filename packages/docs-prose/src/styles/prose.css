@@ -66,6 +66,18 @@
   padding-inline-start: 0;
 }
 
+/* A task list shows its check boxes in the place of the bullets. */
+.prose :where(li.task-list-item):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  margin-inline-start: -1.375em;
+  list-style: none;
+}
+
+.prose :where(li.task-list-item input) {
+  margin-inline-end: 0.25em;
+  accent-color: var(--primary);
+  vertical-align: -0.1em;
+}
+
 /* Table columns share the width by their content, and no column gets so
  * narrow that its text wraps one word per line.
  *

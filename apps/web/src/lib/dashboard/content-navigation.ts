@@ -22,12 +22,16 @@ export interface ContentTreeGroup {
   groupIndex: number | null
   pages: DocsContentPageDto[]
   editedCount: number
+  /** The nesting of the group and its pages, when the site has any. */
+  depth?: number
+  pageDepths?: Record<string, number>
 }
 
 export interface ContentTreeSection {
   slug: string
   label: string
   isDefault: boolean
+  /** In navigation order. `contentTreeNodes` turns them into nested rows. */
   groups: ContentTreeGroup[]
   editedCount: number
 }
@@ -49,6 +53,7 @@ export function buildContentTree(
   for (const section of navigation) {
     const groups: ContentTreeGroup[] = []
     const headingCounts = new Map<string, number>()
+    const occurrences = new Map<number, number>()
 
     for (const group of section.groups) {
       const groupPages: DocsContentPageDto[] = []
@@ -61,17 +66,22 @@ export function buildContentTree(
       // A heading with no page yet stays visible, so its "New page" action can fill it.
       if (groupPages.length === 0 && !isEmptyHeadingGroup(group)) continue
 
-      const occurrence = headingCounts.get(group.heading ?? "") ?? 0
-      headingCounts.set(group.heading ?? "", occurrence + 1)
-      groups.push(
-        createTreeGroup(
+      // A group that goes on after a nested one is listed again, and keeps its id.
+      const known = group.groupIndex === null ? undefined : occurrences.get(group.groupIndex)
+      const occurrence = known ?? headingCounts.get(group.heading ?? "") ?? 0
+      if (known === undefined) headingCounts.set(group.heading ?? "", occurrence + 1)
+      if (group.groupIndex !== null) occurrences.set(group.groupIndex, occurrence)
+      groups.push({
+        ...createTreeGroup(
           section.slug,
           occurrence,
           group.groupIndex,
           group.heading,
           groupPages,
         ),
-      )
+        ...(group.depth ? { depth: group.depth } : {}),
+        ...(group.pageDepths ? { pageDepths: group.pageDepths } : {}),
+      })
     }
     if (groups.length === 0) continue
 
@@ -103,7 +113,7 @@ function isEmptyHeadingGroup(group: DocsContentNavigationGroupDto): boolean {
   return group.heading !== null && group.hrefs.length === 0
 }
 
-/** Section and group ids that must be open for this page to be visible. */
+/** The section and the nearest group of a page. */
 export function findPagePath(
   tree: readonly ContentTreeSection[],
   href: string | null,

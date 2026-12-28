@@ -12,6 +12,7 @@ import {
   findProjectRepositoryIssue,
   type RepositoryConnectionIssue,
 } from "../repositories/github-lifecycle";
+import { DocsImportsRepository } from "../repositories/docs-imports";
 import type { RepositoryTooLarge } from "./repository-size";
 import {
   ActiveGenerationConflictError,
@@ -29,6 +30,9 @@ import {
   type ProductionGenerationAdmission,
 } from "./production-generation-admission";
 
+export const IMPORT_NOT_ADOPTED_MESSAGE =
+  "Doxabot does not work on an imported site yet. It would rewrite your pages.";
+
 export interface GenerationStartInput {
   userId: string;
   projectId: string;
@@ -43,6 +47,8 @@ export interface GenerationStartInput {
 
 export type GenerationStartOutcome =
   | { outcome: "not_found" }
+  /** The site came from a docs import. A generation would rewrite its pages. */
+  | { outcome: "import_not_adopted"; message: string }
   /**
    * No repository, or GitHub took it away (`reason`): the app lost it, or the
    * installation is suspended or uninstalled. The site stays live.
@@ -82,6 +88,8 @@ export interface GenerationAdmission {
 
 export interface GenerationStartServiceDependencies {
   projects: GenerationStartProjectsStore;
+  /** Absent: the site is taken as not imported. */
+  isImported?: (projectId: string) => Promise<boolean>;
   /** Absent: the repository is taken as usable. */
   repositoryIssue?: (projectId: string) => Promise<RepositoryConnectionIssue | null>;
   jobs: GenerationStartJobsStore;
@@ -100,6 +108,7 @@ export class GenerationStartService {
     const jobs = new JobsRepository(env);
     return new GenerationStartService({
       projects: new ProjectsRepository(env),
+      isImported: (projectId) => new DocsImportsRepository(env).isImported(projectId),
       repositoryIssue: (projectId) => findProjectRepositoryIssue(env, projectId),
       jobs,
       // Built on first use: its GitHub source and baselines store are only
@@ -118,6 +127,9 @@ export class GenerationStartService {
       input.projectId,
     );
     if (!project) return { outcome: "not_found" };
+    if (await this.deps.isImported?.(project.id)) {
+      return { outcome: "import_not_adopted", message: IMPORT_NOT_ADOPTED_MESSAGE };
+    }
     if (!project.githubRepositoryId) return { outcome: "repository_required" };
     const repositoryIssue = await this.deps.repositoryIssue?.(project.id);
     if (repositoryIssue) return { outcome: "repository_required", reason: repositoryIssue };

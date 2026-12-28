@@ -19,6 +19,7 @@ section 8.
 | `domain.add` | `require_approval` | all | approval page |
 | `domain.remove` | `require_approval` | all | approval page |
 | `project.create` | `allow` | all | approval page |
+| `project.import` | `allow` | all | approval page |
 | `project.delete` | `require_approval` | `require_approval`, `deny` | approval page |
 | `generation.start` | `require_approval` | all | approval page |
 
@@ -40,7 +41,8 @@ The sources, in order (`policy/policy-sources.ts`):
    `policy/platform-overrides.ts`, which is empty.
 2. `project_setting`: `ProjectSettingSource` reads the project row of
    `agent_action_policies`. It applies to every agent in the project.
-   `project.create` has no project, so this source never answers for it.
+   `project.create` and `project.import` have no project, so this source never
+   answers for them.
 3. `user_setting`: `UserSettingSource` reads the user row of the user whose
    agent asks. It applies in every project where the project has no setting.
 4. `action_default`: the `defaultMode` of the action module.
@@ -62,7 +64,7 @@ A person sets the modes on two dashboard pages:
   see the page read only. The page also sets `require_other_decider`
   (default `false`); see [teams.md](teams.md).
 - Account → Agents → Agent approvals (`/dashboard/settings/approvals`): the user's
-  defaults, `project.create` included.
+  defaults, `project.create` and `project.import` included.
 
 Rules (v2 spec §4):
 

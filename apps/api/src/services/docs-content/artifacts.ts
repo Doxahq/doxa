@@ -1,3 +1,4 @@
+import { navNodeDepth } from "@doxahq/contracts/docs-navigation-tree";
 import {
   createRuntimeSearchDocument,
   normalizeHref,
@@ -205,16 +206,10 @@ export function parseJsonArrayArtifact(raw: string): unknown[] | null {
   return Array.isArray(parsed) ? parsed : null;
 }
 
-/** One page's place in a section's navigation. */
-export interface NavigationPlacement {
-  icon: string | null;
-  /** The heading that opens this page's group, or null when the page is ungrouped. */
-  group: string | null;
-  /** Position of the heading in the artifact, or null when the page is ungrouped. */
-  groupIndex: number | null;
-  /** Position in the section's navigation, so the editor can match the site order. */
-  order: number;
-}
+/** One heading or page of a section's navigation. */
+export type NavigationEntry =
+  | { heading: string; groupIndex: number; depth?: number }
+  | { href: string; icon: string | null; depth?: number };
 
 /** One visible section from `settings/sections.json`. */
 export interface DocsNavigationSection {
@@ -224,120 +219,37 @@ export interface DocsNavigationSection {
 }
 
 /**
- * Reads every page's placement from one `settings/documents*.json`.
+ * Reads the headings and pages of one `settings/documents*.json`, in order.
  *
- * A `heading` node opens a group, and the pages after it belong to that group
- * until the next heading. A page before the first heading has no group. Nodes
- * are walked recursively, because a navigation entry can nest pages under
- * `items`, and a nested page inherits the group of its parent.
- *
- * The icon comes from the same walk. The generation agent assigns one icon per
- * page, the docs sidebar draws it, and the editor page list draws it too.
+ * A heading opens a group, and `groupIndex` counts the headings from zero.
+ * Legacy pages that sit under the `items` of another page are read in place,
+ * as the renderer shows them.
  */
-export function readNavigationPlacements(
-  raw: string,
-): Map<string, NavigationPlacement> {
-  const placements = new Map<string, NavigationPlacement>();
-  walkNavigation(raw, (entry) => {
-    if (entry.kind !== "page") return;
-    const existingIcon = placements.get(entry.href)?.icon ?? null;
-    placements.set(entry.href, {
-      icon: entry.icon ?? existingIcon,
-      group: entry.group,
-      groupIndex: entry.groupIndex,
-      order: entry.order,
-    });
-  });
-  return placements;
-}
-
-/** One group heading in a section's navigation. */
-export interface NavigationHeading {
-  heading: string;
-  /** Position of the heading in the artifact, from zero. */
-  groupIndex: number;
-  /** How many pages come before the heading in the section's navigation. */
-  order: number;
-}
-
-/**
- * Reads every group heading from one `settings/documents*.json`, in order.
- * The walk is the one `readNavigationPlacements` makes, so the group indexes
- * match. It finds the groups that hold no page yet.
- */
-export function readNavigationHeadings(raw: string): NavigationHeading[] {
-  const headings: NavigationHeading[] = [];
-  walkNavigation(raw, (entry) => {
-    if (entry.kind === "heading") {
-      headings.push({
-        heading: entry.heading,
-        groupIndex: entry.groupIndex,
-        order: entry.order,
-      });
-    }
-  });
-  return headings;
-}
-
-type NavigationEntry =
-  | { kind: "heading"; heading: string; groupIndex: number; order: number }
-  | {
-      kind: "page";
-      href: string;
-      icon: string | null;
-      group: string | null;
-      groupIndex: number | null;
-      order: number;
-    };
-
-function walkNavigation(
-  raw: string,
-  onEntry: (entry: NavigationEntry) => void,
-): void {
-  const parsed = parseJsonArrayArtifact(raw);
-  if (!parsed) return;
-
-  let order = 0;
+export function readNavigationEntries(
+  nodes: readonly unknown[],
+): NavigationEntry[] {
   let nextGroupIndex = 0;
 
-  const visit = (
-    nodes: readonly unknown[],
-    inheritedGroup: string | null,
-    inheritedGroupIndex: number | null,
-  ): void => {
-    let group = inheritedGroup;
-    let groupIndex = inheritedGroupIndex;
-
-    for (const node of nodes) {
-      if (!isRecord(node)) continue;
+  const read = (values: readonly unknown[]): NavigationEntry[] =>
+    values.flatMap((node): NavigationEntry[] => {
+      if (!isRecord(node)) return [];
+      const depth = navNodeDepth(node);
+      const nesting = depth > 0 ? { depth } : {};
 
       if (typeof node.heading === "string" && node.heading.trim()) {
-        group = node.heading.trim();
-        groupIndex = nextGroupIndex;
+        const groupIndex = nextGroupIndex;
         nextGroupIndex += 1;
-        onEntry({ kind: "heading", heading: group, groupIndex, order });
-        continue;
+        return [{ heading: node.heading.trim(), groupIndex, ...nesting }];
       }
 
-      if (typeof node.href === "string" && node.href.trim()) {
-        onEntry({
-          kind: "page",
-          href: normalizeHref(node.href),
-          icon:
-            typeof node.icon === "string" && node.icon.trim()
-              ? node.icon
-              : null,
-          group,
-          groupIndex,
-          order,
-        });
-        order += 1;
-      }
+      const nested = Array.isArray(node.items) ? read(node.items) : [];
+      if (typeof node.href !== "string" || !node.href.trim()) return nested;
+      const icon =
+        typeof node.icon === "string" && node.icon.trim() ? node.icon : null;
+      return [{ href: normalizeHref(node.href), icon, ...nesting }, ...nested];
+    });
 
-      if (Array.isArray(node.items)) visit(node.items, group, groupIndex);
-    }
-  };
-  visit(parsed, null, null);
+  return read(nodes);
 }
 
 /** Reads the ordered visible sections from `settings/sections.json`. */

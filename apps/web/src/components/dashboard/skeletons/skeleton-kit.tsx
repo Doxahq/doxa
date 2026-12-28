@@ -45,7 +45,7 @@ export function PageBodySkeleton({
   children,
 }: {
   label: string
-  /** The page's own `PageBody` class, for example a wider column. */
+  /** The page's own `PageBody` class, for example `flex-1`. */
   className?: string
   children: ReactNode
 }) {

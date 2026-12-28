@@ -47,7 +47,7 @@ const DEFAULT_CTA: Cta = { id: "get_started", label: "Get started ›", href: GE
  * Stay static for every visitor, so they show only the light button. The sign-up
  * page sends a signed-in visitor on to the dashboard.
  */
-const STATIC_PAGES: ReadonlySet<MarketingPage> = new Set(["agent", "about", "blog", "legal", "mcp"])
+const STATIC_PAGES: ReadonlySet<MarketingPage> = new Set(["agent", "about", "blog", "import", "legal", "mcp"])
 
 /**
  * The top bar of every marketing page. `current` marks the page in view;

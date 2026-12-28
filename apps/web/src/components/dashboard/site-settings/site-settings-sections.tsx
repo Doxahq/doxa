@@ -8,6 +8,7 @@ import { FooterTab } from "~/components/dashboard/content/site-settings/tabs/foo
 import { HomePageTab } from "~/components/dashboard/content/site-settings/tabs/home-page-tab"
 import { LayoutTab } from "~/components/dashboard/content/site-settings/tabs/layout-tab"
 import { NavbarTab } from "~/components/dashboard/content/site-settings/tabs/navbar-tab"
+import { RedirectsTab } from "~/components/dashboard/content/site-settings/tabs/redirects-tab"
 import { SeoTab } from "~/components/dashboard/content/site-settings/tabs/seo-tab"
 import { ThemeTab } from "~/components/dashboard/content/site-settings/tabs/theme-tab"
 import { PageHeading } from "~/components/dashboard/dashboard-header"
@@ -69,6 +70,19 @@ export function SeoSettingsPage() {
         description="How search engines and social previews describe the site."
       />
       <SeoTab />
+    </>
+  )
+}
+
+export function RedirectsSettingsPage() {
+  return (
+    <>
+      <PageHeading
+        label="Site settings"
+        title="Redirects"
+        description="Old links that must keep working. Each one sends readers to a page of this site."
+      />
+      <RedirectsTab />
     </>
   )
 }

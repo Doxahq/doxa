@@ -19,7 +19,7 @@ export const getDocsStructureTool = defineMcpTool({
   name: "get_docs_structure",
   title: "Get docs structure",
   description:
-    'Returns the pages and navigation of a project\'s docs: each page\'s href, title, and status, plus the branch revision. "main" shows the live, published site (revision 0); a branch shows its unpublished changes. Page content is not included; call read_page for one page.',
+    'Returns the pages and navigation of a project\'s docs: each page\'s href, title, and status, plus the branch revision. "main" shows the live, published site (revision 0); a branch shows its unpublished changes. Groups and pages can be nested: a group with depth 1 sits inside the group before it, and pageDepths lists the pages below another page; a group that continues after a nested one is listed again with the same groupIndex. Page content is not included; call read_page for one page.',
   scope: "docs:read",
   cost: "read",
   annotations: READ_ONLY_ANNOTATIONS,

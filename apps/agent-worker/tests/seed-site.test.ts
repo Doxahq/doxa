@@ -75,6 +75,39 @@ describe("loadSeedSite", () => {
     expect(Object.keys(seed.bodies)).toEqual(["/", "/install", "/faq/questions"]);
   });
 
+  test("repeats the heading of a group that goes on after a nested group", async () => {
+    const seed = await loadSeedSite(
+      files({
+        "manifest.json": {
+          siteId: "site-1",
+          versionId: "editor-1",
+          projectSlug: "example",
+          generatedAt: "2026-10-11T00:00:00.000Z",
+          pages: [{ title: "Intro", href: "/", sourcePath: "source/index.mdx" }],
+        },
+        "settings/documents.json": [
+          { heading: "Guides" },
+          { title: "Setup", href: "/setup" },
+          { title: "Mac", href: "/setup/mac", depth: 1 },
+          { heading: "Cloud", depth: 1 },
+          { title: "AWS", href: "/aws", depth: 1 },
+          { title: "Tips", href: "/tips" },
+        ],
+      }),
+      prefix,
+    );
+
+    expect(seed.site.sections[0]?.nodes).toEqual([
+      { heading: "Guides" },
+      { title: "Setup", href: "/setup" },
+      { title: "Mac", href: "/setup/mac" },
+      { heading: "Cloud" },
+      { title: "AWS", href: "/aws" },
+      { heading: "Guides" },
+      { title: "Tips", href: "/tips" },
+    ]);
+  });
+
   test("rejects a version without a manifest", async () => {
     await expect(loadSeedSite(files({}), prefix)).rejects.toThrow(
       "The seed version has no valid manifest.",

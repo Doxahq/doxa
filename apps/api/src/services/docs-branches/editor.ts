@@ -21,6 +21,7 @@ import {
   type StructureBodyWrite,
 } from "../docs-content/structure";
 import {
+  parseDocsManifest,
   rewriteFrontmatterTitle,
   toJsonArtifact,
 } from "../docs-content/artifacts";
@@ -32,6 +33,7 @@ import {
   validateConfigForSite,
 } from "../docs-content/site-config";
 import { EffectiveTree } from "./effective-tree";
+import { redirectsAfterPageMoves } from "./page-redirects";
 import { prepareWorkingChanges, type DesiredChange } from "./working-changes";
 
 const SITE_CONFIG_PATH = "settings/site.json";
@@ -61,13 +63,16 @@ export async function buildEditWrites(input: {
   const desired = new Map<string, DesiredChange>();
   const hrefMoves = new HrefMoves();
   let structureChanged = false;
-  // The working site config, loaded only when an edit touches the home page.
+  // The working site config, loaded only when an edit can change it.
   // Null means "read it again", for example after a whole-config edit.
   let siteConfig: JsonObject | null = null;
   const loadSiteConfig = async () =>
     (siteConfig ??= await readWorkingSiteConfig(input, desired));
   const saveSiteConfig = (config: JsonObject) =>
     desired.set(SITE_CONFIG_PATH, canonicalJson(config));
+  let publishedHrefs: string[] | null = null;
+  const readPublishedHrefs = async () =>
+    (publishedHrefs ??= await readBaseHrefs(input.tree));
 
   for (const edit of input.edits) {
     if (edit.type === "set_home_page") {
@@ -168,8 +173,9 @@ export async function buildEditWrites(input: {
     hrefMoves.follow(result.bodyWrites);
 
     // A renamed or moved home page keeps its place. A deleted one is
-    // dropped, so the site root shows the first page again.
-    if (result.bodyWrites.some((write) => write.type !== "create")) {
+    // dropped, so the site root shows the first page again. The old path of a
+    // moved page redirects to its new one.
+    if (result.bodyWrites.length > 0) {
       const config = await loadSiteConfig();
       const homePage = followHomePage(
         config.homePage,
@@ -179,6 +185,18 @@ export async function buildEditWrites(input: {
       if (homePage !== config.homePage) {
         if (homePage === undefined) delete config.homePage;
         else config.homePage = homePage;
+        saveSiteConfig(config);
+      }
+      const moves = pageMovesOf(result.bodyWrites);
+      const redirects = redirectsAfterPageMoves({
+        config,
+        moves,
+        pageHrefs: structure.pages.map((page) => page.href),
+        publishedHrefs: moves.length > 0 ? await readPublishedHrefs() : [],
+      });
+      if (redirects) {
+        if (redirects.length === 0) delete config.redirects;
+        else config.redirects = redirects.map(({ from, to }) => ({ from, to }));
         saveSiteConfig(config);
       }
     }
@@ -220,6 +238,23 @@ export async function buildEditWrites(input: {
   };
 }
 
+/** The pages that one structure edit moved to another href. */
+function pageMovesOf(bodyWrites: readonly StructureBodyWrite[]): PageHrefMove[] {
+  return bodyWrites.flatMap((write) => {
+    if (write.type !== "copy") return [];
+    const from = normalizeHref(write.fromHref);
+    const to = normalizeHref(write.toHref);
+    return from === to ? [] : [{ from, to }];
+  });
+}
+
+/** The pages of the published version that the branch starts from. */
+async function readBaseHrefs(tree: EffectiveTree): Promise<string[]> {
+  const raw = await tree.readBase(`${tree.basePrefix}/manifest.json`);
+  const manifest = raw === null ? null : parseDocsManifest(raw);
+  return manifest?.pages.map((page) => page.href) ?? [];
+}
+
 /**
  * Follows each page through the edits of one save, so a page renamed twice
  * moves once, from its first href to its last.
@@ -229,11 +264,7 @@ class HrefMoves {
   private readonly current = new Map<string, string>();
 
   follow(bodyWrites: readonly StructureBodyWrite[]): void {
-    for (const write of bodyWrites) {
-      if (write.type !== "copy") continue;
-      const from = normalizeHref(write.fromHref);
-      const to = normalizeHref(write.toHref);
-      if (from === to) continue;
+    for (const { from, to } of pageMovesOf(bodyWrites)) {
       const first =
         [...this.current].find(([, href]) => href === from)?.[0] ?? from;
       this.current.set(first, to);

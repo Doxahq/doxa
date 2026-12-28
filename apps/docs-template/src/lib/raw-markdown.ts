@@ -20,7 +20,10 @@ const MD_SUFFIX = ".md";
  */
 export async function tryRawMarkdownResponse(
   pathname: string,
-  runtimeSource?: Pick<DoxaDocsRuntimeSource, "getRawPage" | "getFeatureConfig">
+  runtimeSource?: Pick<
+    DoxaDocsRuntimeSource,
+    "getRawPage" | "getFeatureConfig" | "resolvePage"
+  >
 ): Promise<Response | null> {
   if (!pathname.endsWith(MD_SUFFIX)) return null;
 
@@ -31,6 +34,14 @@ export async function tryRawMarkdownResponse(
 
   const raw = (await source.getRawPage(slug))?.body ?? null;
   if (!raw) {
+    // A moved page keeps its Markdown URL too.
+    const resolution = await source.resolvePage(`/${slug}`);
+    if (resolution.type === "redirect" && resolution.href !== "/") {
+      return new Response(null, {
+        status: resolution.status,
+        headers: { location: encodeURI(resolution.href) + MD_SUFFIX },
+      });
+    }
     return new Response("Not found", {
       status: 404,
       headers: { "Content-Type": "text/plain; charset=utf-8" },

@@ -867,6 +867,8 @@ export class JobsRepository
               kind: schema.docsDomains.kind,
               status: schema.docsDomains.status,
               verificationStatus: schema.docsDomains.verificationStatus,
+              certificateMethod: schema.docsDomains.certificateMethod,
+              routingStatus: schema.docsDomains.routingStatus,
             })
             .from(schema.docsDomains)
             .where(

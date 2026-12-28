@@ -4,7 +4,7 @@ import type { AgentLiveEventKind } from "@doxahq/contracts/agent-live-activity";
 import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import type { PerformActionRpcOutput } from "@doxahq/api/services/agent-actions/rpc-contract";
-import { defineMcpTool, type McpToolDefinition, type ToolInputSchema } from "../tool-definition";
+import { defineMcpTool, type McpToolDefinition, type ToolContext, type ToolInputSchema } from "../tool-definition";
 
 export interface ActionCall {
   readonly projectId: string | null;
@@ -26,6 +26,8 @@ export interface ActionToolSpec<TInput extends ToolInputSchema, TResult extends 
   /** Shows the action in the live activity. Without it the tool is silent. */
   readonly liveActivityKind?: AgentLiveEventKind;
   toCall(input: z.infer<TInput>): ActionCall;
+  /** For an action that starts longer work: waits a little and returns its newer state. */
+  follow?(context: ToolContext, result: z.output<TResult>): Promise<z.output<TResult>>;
 }
 
 const APPROVAL_NOTE =
@@ -65,7 +67,10 @@ export function defineActionTool<TInput extends ToolInputSchema, TResult extends
         payload: call.payload,
         summary: call.summary ?? null,
       });
-      return toToolOutput(outcome, spec.result);
+      const answer = toToolOutput(outcome, spec.result);
+      return answer.outcome === "completed" && spec.follow
+        ? { ...answer, result: await spec.follow(context, answer.result) }
+        : answer;
     },
   };
   return defineMcpTool(tool);

@@ -30,6 +30,7 @@ import { generationCancelAction } from "./actions/generation-cancel";
 import { generationStartAction } from "./actions/generation-start";
 import { projectCreateAction } from "./actions/project-create";
 import { projectDeleteAction } from "./actions/project-delete";
+import { projectImportAction } from "./actions/project-import";
 import type { RegisteredAction } from "./registered-action";
 
 export type { AgentActionKind };
@@ -68,6 +69,7 @@ export const ACTION_DEFINITIONS = [
   domainAddAction,
   domainRemoveAction,
   projectCreateAction,
+  projectImportAction,
   projectDeleteAction,
   generationStartAction,
   generationCancelAction,

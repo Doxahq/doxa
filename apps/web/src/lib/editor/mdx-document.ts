@@ -219,7 +219,7 @@ function toEditorBlock(node: RootContent): JSONContent | null {
       if (image) return image
       const content = toEditorInline(node.children, [])
       if (content) return { type: "paragraph", ...(content.length > 0 ? { content } : {}) }
-      return toEditorLooseCards(node.children)
+      return toEditorLooseCards(node.children) ?? toEditorInlineAccordion(node.children)
     }
     case "heading": {
       const content = toEditorInline(node.children, [])
@@ -312,6 +312,7 @@ function toEditorComponent(node: MdxJsxFlowElement): JSONContent | null {
 
   if (node.name === "Step") return toEditorSteps(node, attributes)
   if (node.name === "Tabs") return toEditorTabs(node, attributes)
+  if (node.name === "Accordion") return toEditorAccordion(node, attributes)
   if (node.name === "FileTree") {
     const items = toFileTreeItems(node.children)
     return items ? { type: "fileTree", attrs: { attributes, items } } : null
@@ -406,6 +407,29 @@ function toEditorSteps(node: MdxJsxFlowElement, attributes: MdxAttribute[]): JSO
     })
   }
   return { type: "steps", attrs: { attributes }, content: items }
+}
+
+/** An accordion: its title as a line of its own, then its body. */
+function toEditorAccordion(element: JsxElement, attributes: MdxAttribute[]): JSONContent | null {
+  const body = toEditorBody(element)
+  if (!body) return null
+  const title = attributes.find(({ name }) => name === "title")?.value ?? ""
+  return {
+    type: "accordion",
+    attrs: { attributes, inline: element.type === "mdxJsxTextElement" },
+    content: [
+      { type: "accordionTitle", ...(title ? { content: [{ type: "text", text: title }] } : {}) },
+      { type: "accordionBody", content: body },
+    ],
+  }
+}
+
+/** `<Accordion title="…">text</Accordion>` alone on its line, which MDX reads as inline JSX. */
+function toEditorInlineAccordion(children: readonly PhrasingContent[]): JSONContent | null {
+  const [element, ...rest] = children.filter((child) => !(child.type === "text" && child.value.trim() === ""))
+  if (rest.length > 0 || element?.type !== "mdxJsxTextElement" || element.name !== "Accordion") return null
+  const attributes = plainAttributes(element)
+  return attributes ? toEditorAccordion(element, attributes) : null
 }
 
 /**
@@ -737,6 +761,17 @@ function fromEditorBlock(node: JSONContent): RootContent | null {
         attributes: toMdxAttributes(node.attrs?.attributes),
         children: placeElements(children.map(stepItemElement)),
       }
+    case "accordion": {
+      const { attributes, blocks } = titledElement(node)
+      // A one-line accordion stays one line while its body is one paragraph.
+      if (node.attrs?.inline && blocks.length === 1 && blocks[0].type === "paragraph") {
+        return {
+          type: "paragraph",
+          children: [{ type: "mdxJsxTextElement", name: "Accordion", attributes, children: blocks[0].children }],
+        }
+      }
+      return { type: "mdxJsxFlowElement", name: "Accordion", attributes, children: blocks }
+    }
     case "tabs":
       return tabsElement(node)
     case "fileTree":
@@ -834,12 +869,17 @@ function withAttribute(attributes: readonly MdxAttribute[], name: string, value:
   return attributes.map((attribute, position) => (position === index ? { name, value } : attribute))
 }
 
-function stepItemElement(item: JSONContent): PlacedElement {
+/** A step or an accordion: the title typed in place goes back to the `title` attribute. */
+function titledElement(item: JSONContent): { attributes: MdxJsxAttribute[]; blocks: BlockContent[] } {
   const [title, body] = item.content ?? []
   const attributes = toMdxAttributes(
     withAttribute((item.attrs?.attributes ?? []) as MdxAttribute[], "title", (title?.content ?? []).map((part) => part.text ?? "").join("").trim()),
   )
-  const blocks = blocksOf(body?.content ?? [])
+  return { attributes, blocks: blocksOf(body?.content ?? []) }
+}
+
+function stepItemElement(item: JSONContent): PlacedElement {
+  const { attributes, blocks } = titledElement(item)
   const line = item.attrs?.line
   // A one-line step stays one line while its body is one paragraph.
   if (typeof line === "number" && blocks.length === 1 && blocks[0].type === "paragraph") {

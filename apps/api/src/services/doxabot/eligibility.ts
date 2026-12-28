@@ -26,6 +26,8 @@ export type DoxabotRepositoryState =
 export interface EvaluateDoxabotEligibilityInput {
   deploymentPolicy: DoxabotDeploymentPolicy;
   repository: DoxabotRepositoryState;
+  /** The site came from a docs import. Doxabot would rewrite its pages. */
+  isImported: boolean;
   hasPublishedVersion: boolean;
   storedEnabled: boolean;
 }
@@ -49,6 +51,10 @@ export function resolveDoxabotDeploymentPolicy(
 export function evaluateDoxabotEligibility(
   input: EvaluateDoxabotEligibilityInput,
 ): DoxabotEligibility {
+  // First, because the dashboard also learns from it that the site is imported.
+  if (input.isImported) {
+    return unavailable("import_not_adopted");
+  }
   if (!input.deploymentPolicy.enabled) {
     return unavailable("global_disabled");
   }

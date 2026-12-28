@@ -79,7 +79,7 @@ Preview the templates with `pnpm --filter @doxahq/email email:dev`
 | `approval-requested` | approvals | An agent action needs approval (a new request, not a reused one) | Members with `approvals.decide` and the action's capability; not the requester when `require_other_decider` is on. `project.create`: the requester |
 | `approval-decided` | approvals | A member approves or rejects | The requester, unless they decided |
 | `generation-finished` | generations | A job succeeds (`completeJobOutput`, `publishJobOutput`) or fails (`markJobFailed` that changed the row) | `generation_jobs.requested_by_user_id`; nothing for a Doxabot run without a linked author |
-| `domain-status-changed` | domains | A refresh (a person, an agent, or the cron domain check) moves `verificationStatus` to `verified` or `failed` | Members with `domains.write` |
+| `domain-status-changed` | domains | A refresh (a person, an agent, or the cron domain check) moves `verificationStatus` to `verified` or `failed`. A domain with a [prepared certificate](custom-domain-certificates.md) sends "active" only when its address first reaches Doxa | Members with `domains.write` |
 | `credits-low` | billing | A settle leaves 80% or more of the monthly allowance used, before any debt in the window | Personal: the owner. Team: members with `billing.manage` (owner, admins) |
 | `payg-started` | billing | A settle leaves debt in the allowance window (pay-as-you-go started) | Same as `credits-low` |
 | `payg-limit` | billing | A settle brings the window's debt to 50%, 80% or 100% of the monthly limit (the highest step reached) | Same as `credits-low` |
@@ -106,6 +106,7 @@ without a person looking.
 |---|---|
 | `pending`, created less than 24 hours ago | every run (5 minutes) |
 | `pending`, older | hourly |
+| waits for its DNS change, with a [prepared certificate](custom-domain-certificates.md) | every run for 30 days after it was added, then hourly |
 | `verified` | daily |
 | `failed`, disabled, Doxa subdomains, not provisioned | never by the cron |
 

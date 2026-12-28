@@ -23,6 +23,7 @@ import { FeaturesTab } from "~/components/dashboard/content/site-settings/tabs/f
 import { FooterTab } from "~/components/dashboard/content/site-settings/tabs/footer-tab"
 import type { JsonRevealRequest } from "~/components/dashboard/content/site-settings/tabs/json-tab"
 import { NavbarTab } from "~/components/dashboard/content/site-settings/tabs/navbar-tab"
+import { RedirectsTab } from "~/components/dashboard/content/site-settings/tabs/redirects-tab"
 import { SeoTab } from "~/components/dashboard/content/site-settings/tabs/seo-tab"
 import { ThemeTab } from "~/components/dashboard/content/site-settings/tabs/theme-tab"
 import {
@@ -51,6 +52,7 @@ const TAB_CONTENT: Record<Exclude<SiteSettingsTab, "json">, () => ReactNode> = {
   navbar: () => <NavbarTab />,
   footer: () => <FooterTab />,
   seo: () => <SeoTab />,
+  redirects: () => <RedirectsTab />,
   features: () => <FeaturesTab />,
   ai: () => <AiAssistantTab />,
 }

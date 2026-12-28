@@ -54,26 +54,25 @@ const CAPABILITIES = [
  * can do. The clients, their snippets and the picker state are the ones the
  * MCP page uses (`lib/mcp`), so both stay the same.
  */
-export function McpConnectCard({ insideDialog = false }: { insideDialog?: boolean }) {
+export function McpConnectCard({
+  insideDialog = false,
+  showHeading = true,
+}: {
+  insideDialog?: boolean
+  /** False under a control that already names the setup, such as the toggle of the new project page. */
+  showHeading?: boolean
+}) {
   const copyState = useCopied()
   const picker = useMcpClientPicker(copyState.reset)
   const { active } = picker
 
   return (
-    <section aria-labelledby="mcp-connect-title" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2.5">
-          <SectionLabel>
-            <span id="mcp-connect-title">Connect your agent</span>
-          </SectionLabel>
-          <span className="inline-flex h-5 items-center rounded-sm border border-primary/35 bg-primary-wash px-1.5 font-mono text-[10px] font-medium tracking-[0.14em] text-primary-text">
-            MCP
-          </span>
-        </div>
-        <SectionDescription>
-          Add Doxa to your agent once. Then ask it to handle your docs, right from your editor or chat.
-        </SectionDescription>
-      </div>
+    <section
+      aria-labelledby={showHeading ? "mcp-connect-title" : undefined}
+      aria-label={showHeading ? undefined : "Connect your agent"}
+      className="flex flex-col gap-4"
+    >
+      {showHeading ? <McpConnectHeading /> : null}
 
       <div className="surface-card flex flex-col">
         <ClientTabs picker={picker} insideDialog={insideDialog} />
@@ -143,6 +142,24 @@ export function McpConnectCard({ insideDialog = false }: { insideDialog?: boolea
         </div>
       </div>
     </section>
+  )
+}
+
+function McpConnectHeading() {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2.5">
+        <SectionLabel>
+          <span id="mcp-connect-title">Connect your agent</span>
+        </SectionLabel>
+        <span className="inline-flex h-5 items-center rounded-sm border border-primary/35 bg-primary-wash px-1.5 font-mono text-[10px] font-medium tracking-[0.14em] text-primary-text">
+          MCP
+        </span>
+      </div>
+      <SectionDescription>
+        Add Doxa to your agent once. Then ask it to handle your docs, right from your editor or chat.
+      </SectionDescription>
+    </div>
   )
 }
 

@@ -1,10 +1,13 @@
 import type {
+  AlignType,
   Code,
   Heading,
   Image,
+  ListItem,
   Literal,
   Parent,
   RootContent,
+  Table,
 } from "mdast";
 import type {
   MdxJsxAttribute,
@@ -21,6 +24,7 @@ import { assignRuntimeMdxHeadingIds } from "./headings";
 import { hastToRuntimeMdx, isHastNode } from "./highlight/hast-to-runtime";
 import { getDocsCodeBlockTransformers } from "./highlight/code-block-transformer";
 import { resolveFenceLanguage } from "./highlight/fence-languages";
+import { imageOptionProps, splitImageOptions } from "./image-options";
 import {
   isRuntimeMdxComponentName,
   type RuntimeMdxCodeBlockOptions,
@@ -137,6 +141,8 @@ export function toRuntimeMdxNode(
         {},
         toRuntimeMdxNodes(node.children, options),
       );
+    case "delete":
+      return createElement("del", {}, toRuntimeMdxNodes(node.children, options));
     case "inlineCode":
       return createElement("code", {}, [createText(node.value)]);
     case "break":
@@ -152,11 +158,14 @@ export function toRuntimeMdxNode(
     case "list":
       return createElement(
         node.ordered ? "ol" : "ul",
-        {},
+        // A list that goes on after a code block starts at its own number.
+        node.ordered && typeof node.start === "number" && node.start !== 1
+          ? { start: node.start }
+          : {},
         toRuntimeMdxNodes(node.children, options),
       );
     case "listItem":
-      return createElement("li", {}, toRuntimeMdxNodes(node.children, options));
+      return createListItem(node, options);
     case "blockquote":
       return createElement(
         "blockquote",
@@ -284,17 +293,42 @@ function createPlainCodeBlock(node: Code): RuntimeMdxElementNode {
   ]);
 }
 
+/** A list item. An item of a task list (`- [x]`) starts with its check box. */
+function createListItem(
+  node: ListItem,
+  options: RuntimeMdxParseOptions,
+): RuntimeMdxElementNode {
+  const children = toRuntimeMdxNodes(node.children, options);
+  if (typeof node.checked !== "boolean") return createElement("li", {}, children);
+
+  const checkbox = createElement("input", {
+    type: "checkbox",
+    checked: node.checked,
+    disabled: true,
+  });
+  const [first, ...rest] = children;
+  const body: RuntimeMdxNode[] =
+    first?.type === "element" && first.name === "p"
+      ? [
+          { ...first, children: [checkbox, createText(" "), ...(first.children ?? [])] },
+          ...rest,
+        ]
+      : [checkbox, createText(" "), ...children];
+  return createElement("li", { className: "task-list-item" }, body);
+}
+
 function createTableNode(
-  node: Parent,
+  node: Table,
   options: RuntimeMdxParseOptions,
 ): RuntimeMdxElementNode {
   const [headRow, ...bodyRows] = node.children;
+  const align = node.align ?? [];
   const children: RuntimeMdxNode[] = [];
 
   if (headRow) {
     children.push(
       createElement("thead", {}, [
-        createElement("tr", {}, createTableCells(headRow, "th", options)),
+        createElement("tr", {}, createTableCells(headRow, "th", align, options)),
       ]),
     );
   }
@@ -304,7 +338,7 @@ function createTableNode(
       "tbody",
       {},
       bodyRows.map((row) =>
-        createElement("tr", {}, createTableCells(row, "td", options)),
+        createElement("tr", {}, createTableCells(row, "td", align, options)),
       ),
     ),
   );
@@ -315,11 +349,17 @@ function createTableNode(
 function createTableCells(
   row: RuntimeMdastNode,
   tag: "td" | "th",
+  align: readonly AlignType[],
   options: RuntimeMdxParseOptions,
 ): RuntimeMdxNode[] {
-  return readNodeChildren(row).map((cell) =>
-    createElement(tag, {}, toRuntimeMdxNodes(readNodeChildren(cell), options)),
-  );
+  return readNodeChildren(row).map((cell, column) => {
+    const textAlign = align[column];
+    return createElement(
+      tag,
+      textAlign ? { style: { textAlign } } : {},
+      toRuntimeMdxNodes(readNodeChildren(cell), options),
+    );
+  });
 }
 
 function createMdxComponentNode(
@@ -333,9 +373,12 @@ function createMdxComponentNode(
   const name = readComponentName(node.name);
   const props = readMdxAttributes(node.attributes);
   if (typeof props.href === "string") props.href = sanitizeComponentHref(props.href);
-  // A card picture can point at an uploaded image, like a markdown image.
-  if (name === "Card" && typeof props.image === "string") {
-    props.image = resolveAssetUrl(props.image, options);
+  // The pictures of a card can point at an uploaded image, like a markdown image.
+  if (name === "Card") {
+    for (const prop of ["image", "iconImage"]) {
+      const url = props[prop];
+      if (typeof url === "string") props[prop] = resolveAssetUrl(url, options);
+    }
   }
 
   return createElement(
@@ -356,11 +399,13 @@ function createImage(
 ): RuntimeMdxElementNode | null {
   if (!isRenderableImageSource(node.url)) return null;
 
+  const { url, options: imageOptions } = splitImageOptions(node.url);
   const props: Record<string, RuntimeMdxPropValue> = {
-    src: resolveAssetUrl(node.url, options),
+    src: resolveAssetUrl(url, options),
     alt: node.alt ?? "",
     loading: "lazy",
     decoding: "async",
+    ...imageOptionProps(imageOptions),
   };
   if (node.title) props.title = node.title;
   return createElement("img", props);

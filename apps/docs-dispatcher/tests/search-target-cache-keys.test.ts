@@ -23,6 +23,7 @@ import { resolution } from "./fixtures/simulated-cache";
 const withSearchTarget: DocsDomainResolution = {
   ...resolution,
   searchProvider: "typesense",
+  hiddenFromSearchEngines: true,
   searchIndexKey: `s_${"1".repeat(32)}_${"2".repeat(32)}_abcdef01abcdef01abcdef01abcdef01`,
 };
 

@@ -23,7 +23,7 @@ Billing does not store a plan yet. `DOXA_PROD_SEARCH_PAID_PROJECT_IDS` lists the
 
 `docs_sites.search_provider` and `docs_sites.search_index_key` say what serves searches now. They change only when the index worker finishes for the live version, in one transaction with a cache purge, so the hostname map carries the new values. A restore of a version with a finished result sets them in the publish transaction.
 
-A site with browser search adds no field to its resolution. The resolution is part of every public page cache key, and the warm job starts when it changes, so `withoutSearchTarget` removes these fields from both. A search change never makes pages cold and never starts a warm job.
+A site with browser search adds no field to its resolution. The resolution is part of every public page cache key, and the warm job starts when it changes, so `withoutSearchTarget` removes these fields from both (and `hiddenFromSearchEngines`, which only sets a response header). A search change never makes pages cold and never starts a warm job.
 
 ## The Docs Chat Index
 
@@ -207,6 +207,7 @@ Measured on a 0.5 GB Typesense node on 2026-11-05, with synthetic pages of 3.05 
 | `DOXA_PROD_SEARCH_MODE` | Dispatcher | `on` moves search from the renderer to the browser and the gateway. Off by default |
 | `SEARCH_GATEWAY_ORIGIN` | Dispatcher | The gateway origin, for example `https://lexis.doxa.so` |
 | `DOXA_PROD_SEARCH_GATEWAY_MODE` | Gateway | `on` lets the gateway answer. Off by default |
+| `SEARCH_TYPESENSE_ENABLED` | API | Optional. Unset means on, so production does not set it. When set, only `true` turns Typesense on. `apps/api/wrangler.json` sets `false` for local development |
 | `SEARCH_TYPESENSE_HOST` | Gateway, API | The cluster's HTTPS origin |
 | `SEARCH_TYPESENSE_SEARCH_KEY` | Gateway secret, API secret | Search-only key. The API uses it for the docs chat only |
 | `SEARCH_TYPESENSE_WRITE_KEY` | API secret | Index key |

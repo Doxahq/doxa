@@ -20,7 +20,7 @@ const BLOCK_SIGNALS = [
   /^\s*\d+[.)]\s+\S/m, // numbered list
   /^>\s?\S/m, // quote
   /^\|.*\|\s*$\n^\|?\s*:?-{3,}/m, // table header and delimiter row
-  /<(Note|CardGrid|Card|Step|StepItem|Tabs|TabsList|TabsTrigger|TabsContent|FileTree|Folder|File|Mermaid|Api[A-Z]\w*)\b/,
+  /<(Accordion|Note|CardGrid|Card|Step|StepItem|Tabs|TabsList|TabsTrigger|TabsContent|FileTree|Folder|File|Mermaid|Api[A-Z]\w*)\b/,
 ]
 
 const INLINE_SIGNALS = [/\*\*[^*\n]+\*\*/, /\[[^\]\n]+\]\([^)\s]+\)/, /`[^`\n]+`/, /(^|\s)_[^_\n]+_(\s|$)/]

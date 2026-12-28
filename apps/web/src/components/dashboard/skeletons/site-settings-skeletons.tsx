@@ -9,7 +9,7 @@ import {
 } from "~/components/dashboard/skeletons/skeleton-kit"
 import { RelatedPageNoteSkeleton } from "~/components/dashboard/skeletons/chat-skeletons"
 
-type Section = "appearance" | "navigation" | "domains" | "seo" | "features" | "ai-assistant" | "advanced"
+type Section = "appearance" | "navigation" | "domains" | "seo" | "redirects" | "features" | "ai-assistant" | "advanced"
 
 interface CardShape {
   title: string
@@ -37,7 +37,12 @@ const SECTIONS: Record<Section, { title: string; description: string; cards: Car
   seo: {
     title: "SEO & sharing",
     description: "How search engines and social previews describe the site.",
-    cards: [{ title: "Search", rows: 2 }, { title: "Social sharing", rows: 2 }],
+    cards: [{ title: "Search", rows: 1 }, { title: "Search engines", rows: 1 }, { title: "Social sharing", rows: 2 }],
+  },
+  redirects: {
+    title: "Redirects",
+    description: "Old links that must keep working. Each one sends readers to a page of this site.",
+    cards: [{ title: "Redirects", rows: 1 }],
   },
   features: {
     title: "Features",
@@ -75,7 +80,7 @@ function useLoadingSection(): Section {
 export function SiteSettingsPending() {
   const section = useLoadingSection()
   return (
-    <PageBodySkeleton label="Loading site settings" className="max-w-4xl">
+    <PageBodySkeleton label="Loading site settings">
       <SiteSettingsSectionContent section={section} />
     </PageBodySkeleton>
   )

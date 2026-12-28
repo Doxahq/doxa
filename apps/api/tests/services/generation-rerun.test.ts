@@ -94,6 +94,7 @@ function automationContext(overrides: Partial<DoxabotAutomationContext> = {}): D
     mergeTrigger: "batched",
     allowedBotLogins: [],
     connectionIssue: null,
+    isImported: false,
     hasPublishedVersion: true,
     publishedBaseline: { versionId: "version-live", sourceRevision: "a".repeat(40) },
     ...overrides,
@@ -208,6 +209,14 @@ describe("preview generation re-run", () => {
     await service.rerun(failedRun());
 
     expect(admitted[0]?.idempotencyKey).not.toBe(admitted[1]?.idempotencyKey);
+  });
+
+  test("refuses a preview of an imported site", async () => {
+    const { service, admitted, queue } = previewSetup({ context: { isImported: true } });
+
+    await expect(service.rerun(failedRun())).resolves.toEqual({ outcome: "blocked", reason: "import_not_adopted" });
+    expect(admitted).toHaveLength(0);
+    expect(queue.send).not.toHaveBeenCalled();
   });
 
   test("refuses a pull request that is no longer open", async () => {

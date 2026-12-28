@@ -62,6 +62,17 @@ export function readSiteConfig(
 }
 
 /**
+ * The config that the renderer receives. The runtime applies the redirects
+ * itself, so a list of 1,000 does not travel with every page.
+ */
+export function rendererSiteConfig(
+  config: ResolvedSiteConfig,
+): ResolvedSiteConfig {
+  const { redirects: _redirects, ...rest } = config;
+  return rest;
+}
+
+/**
  * The feature flags that the renderer receives. Only the keys of the public
  * route-data contract pass: site config also holds flags that only the
  * platform reads (`AgressiveNavPrefetch`, `searchProvider`), and the

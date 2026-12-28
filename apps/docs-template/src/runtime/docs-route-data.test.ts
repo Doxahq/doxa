@@ -5,7 +5,6 @@ import type {
 import { getDocsHighlighter } from "@doxahq/mdx-runtime/highlight";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { getDemoRedirectSearch } from "./demo-search";
 import {
   findSectionHeadingFromRuntimeNavigation,
   getDocsRouteDataFromMatches,
@@ -66,13 +65,6 @@ describe("docs route data", () => {
       type: "page",
       canonicalUrl: "https://docs.example.com/",
     });
-  });
-
-  test("preserves demo search payload for redirects", () => {
-    expect(getDemoRedirectSearch({ demo: "" })).toEqual({
-      search: { demo: true },
-    });
-    expect(getDemoRedirectSearch({ demo: "false" })).toEqual({});
   });
 
   test("marks default-prefixed pages for router notFound", async () => {
@@ -733,6 +725,22 @@ apiPath: /v1/users/{userId}
       previous: { href: "/overview" },
       next: { href: "/advanced" },
     });
+  });
+
+  test("takes the section heading from the nearest group of a nested page", () => {
+    const navigation: RuntimeNavNode[] = [
+      { heading: "Guides" },
+      { title: "Setup", href: "/setup" },
+      { heading: "Cloud", depth: 1 },
+      { title: "AWS", href: "/aws", depth: 1 },
+      { title: "Regions", href: "/aws/regions", depth: 2 },
+      { title: "FAQ", href: "/faq" },
+    ];
+    expect(
+      ["/setup", "/aws", "/aws/regions", "/faq"].map((href) =>
+        findSectionHeadingFromRuntimeNavigation(navigation, href)
+      )
+    ).toEqual(["Guides", "Cloud", "Cloud", "Guides"]);
   });
 
   test("returns runtime-source section-root redirects", async () => {

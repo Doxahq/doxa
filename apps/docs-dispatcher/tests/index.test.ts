@@ -647,6 +647,56 @@ describe("inbound x-doxa-* headers", () => {
     );
   });
 
+  test("only an import preview tells the renderer which repository it copies", async () => {
+    const importPreview = { repository: "acme/docs" };
+    const render = async (resolution: Record<string, unknown>) => {
+      const env = createEnv("all");
+      env.DOCS_RESOLVER.fetch.mockImplementation(async () =>
+        Response.json({ resolution }),
+      );
+      const response = await worker.fetch(
+        new Request(`https://${String(resolution.hostname)}/guide`, {
+          headers: {
+            accept: "text/html",
+            "x-doxa-internal-import-preview": "evil/repo",
+          },
+        }),
+        env as never,
+        {
+          exports: {
+            DocsHostCache: ({ props }: { props: { hostname: string } }) =>
+              new DocsHostCache({ props } as never, env as never),
+            DocsHtmlCache: () => ({
+              fetch: async (request: Request) => {
+                expect(internalHeaders(request)).toEqual([]);
+                return new Response("cached");
+              },
+            }),
+          },
+        } as never,
+      );
+      return { env, response };
+    };
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    const preview = await render({
+      ...publicResolution,
+      hostname: "acme--0123456789ab.doxa.page",
+      domainKind: "doxa_subdomain",
+      renderTarget: "generation_snapshot",
+      importPreview,
+    });
+    const sent = preview.env.SHARED_RENDERER.fetch.mock.calls[0]?.[0];
+    expect(sent?.headers.get("x-doxa-internal-import-preview")).toBe("acme/docs");
+    expect(preview.response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(preview.response.headers.get("cache-control")).toContain("no-store");
+
+    // A resolver that sent the field for another host still shows no bar.
+    const live = await render({ ...publicResolution, importPreview });
+    expect(await live.response.text()).toBe("cached");
+    expect(live.env.SHARED_RENDERER.fetch).not.toHaveBeenCalled();
+  });
+
   test("never reach the HTML cache entrypoint", async () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const env = createEnv("all");

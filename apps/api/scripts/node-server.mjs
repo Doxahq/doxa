@@ -30,6 +30,9 @@ const buildOptions = {
   entryPoints: {
     server: path.join(appRoot, "src/runtime/node/main.ts"),
     "image-worker-child": path.join(appRoot, "src/runtime/node/image-processing/child.ts"),
+    // In their own folder: these children may read that folder and nothing else.
+    "docs-import/converter-child": path.join(appRoot, "src/runtime/node/docs-import/converter-child.ts"),
+    "docs-import/compare-child": path.join(appRoot, "src/runtime/node/docs-import/compare-child.ts"),
   },
   outdir,
   outExtension: { ".js": ".mjs" },

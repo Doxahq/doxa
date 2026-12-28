@@ -154,6 +154,25 @@ describe("GenerationStartService", () => {
     },
   );
 
+  test("never rewrites an imported site, also when a repository is connected", async () => {
+    const { admission } = setup();
+    const isImported = vi.fn(async () => true);
+    const service = new GenerationStartService({
+      projects: new InMemoryProjects([project()]),
+      isImported,
+      jobs: new InMemoryJobs(),
+      admission,
+      dispatcher: new RecordingDispatcher(),
+    });
+
+    await expect(service.start(START)).resolves.toEqual({
+      outcome: "import_not_adopted",
+      message: "Doxabot does not work on an imported site yet. It would rewrite your pages.",
+    });
+    expect(isImported).toHaveBeenCalledWith("project-1");
+    expect(admission.calls).toEqual([]);
+  });
+
   test("gives each lost-repository reason its own message", () => {
     expect(repositoryRequiredMessage()).toBe(REPOSITORY_REQUIRED_MESSAGE);
     const messages = (["repository_removed", "repository_deleted", "installation_suspended", "installation_deleted"] as const)

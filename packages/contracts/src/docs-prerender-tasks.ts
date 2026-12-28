@@ -15,6 +15,7 @@ export const docsPrerenderTaskReasonSchema = z.enum([
   "restore",
   "editor_publication",
   "starter_publication",
+  "import_publication",
   "hostname_activation",
   "repair",
   "reconciliation",

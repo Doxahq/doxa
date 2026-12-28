@@ -15,6 +15,7 @@ import {
   toClientSiteConfig,
   type ClientSiteConfig,
 } from "@doxahq/site-config";
+import type { DocsImportPreview } from "@doxahq/contracts/docs-import-preview";
 import {
   createRootRoute,
   HeadContent,
@@ -46,6 +47,7 @@ import {
   useChatPanelPreload,
 } from "@/src/components/chat/chat-panel";
 import { FloatingChatBar } from "@/src/components/chat/floating-chat-bar";
+import { ImportPreviewBar } from "@/src/components/import-preview-bar";
 import { Navbar } from "@/src/components/navigation/navbar";
 import { NavigationProgress } from "@/src/components/navigation/navigation-progress";
 import globalsCss from "@/src/styles/globals.css?url";
@@ -80,13 +82,14 @@ export const Route = createRootRoute({
 function RootComponent() {
   useDocsScrollReset();
   const { demo = false } = Route.useSearch();
-  const { delivery, config, configHash } = Route.useLoaderData();
+  const { delivery, config, configHash, importPreview } = Route.useLoaderData();
   return (
     <RootDocument
       delivery={delivery}
       config={config}
       configHash={configHash}
       isDemoMode={demo}
+      importPreview={importPreview}
     >
       <Outlet />
     </RootDocument>
@@ -99,12 +102,14 @@ function RootDocument({
   config = fallbackConfig,
   configHash = "default",
   isDemoMode = false,
+  importPreview,
 }: Readonly<{
   children: ReactNode;
   delivery?: DocsDeliveryCapability | null;
   config?: ClientSiteConfig;
   configHash?: string;
   isDemoMode?: boolean;
+  importPreview?: DocsImportPreview | undefined;
 }>) {
   const scriptMark = useRouter().options.ssr?.nonce;
   const appScrollStyle = {
@@ -128,6 +133,8 @@ function RootDocument({
       </head>
       <body
         className="font-regular"
+        // Sets the height of the bar, which every full-height part leaves free.
+        data-import-preview={importPreview ? "" : undefined}
         style={{ height: "100%", margin: 0, overflow: "hidden" }}
       >
         <SiteConfigProvider config={config}>
@@ -136,8 +143,11 @@ function RootDocument({
             <DemoModeProvider value={isDemoMode}>
               <ChatProvider>
                 <div
-                  className="flex h-screen"
-                  style={{ display: "flex", height: "100vh" }}
+                  className="flex h-[calc(100vh-var(--docs-preview-bar-h))]"
+                  style={{
+                    display: "flex",
+                    height: "calc(100vh - var(--docs-preview-bar-h, 0px))",
+                  }}
                 >
                   {/* Keep this id, and keep this shell a direct child of <body>:
                       the dispatcher's preview banner
@@ -165,6 +175,9 @@ function RootDocument({
                   />
                   <ChatInterface isDemoMode={isDemoMode} />
                 </div>
+                {importPreview && (
+                  <ImportPreviewBar repository={importPreview.repository} />
+                )}
               </ChatProvider>
             </DemoModeProvider>
           </Providers>

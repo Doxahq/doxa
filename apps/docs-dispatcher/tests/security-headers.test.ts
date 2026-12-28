@@ -64,6 +64,29 @@ describe("documentation response headers", () => {
     await expect(response.text()).resolves.toBe("asset");
   });
 
+  test("hides a production doxa.page host, without the preview referrer policy", () => {
+    const response = withDocsPreviewSearchPolicy(new Response("page", { status: 404 }), {
+      ...resolution,
+      renderTarget: "production",
+      hiddenFromSearchEngines: true,
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(response.headers.has("referrer-policy")).toBe(false);
+  });
+
+  test.each(["custom_domain", "subpath"] as const)("never hides a %s host", (domainKind) => {
+    const response = withDocsPreviewSearchPolicy(new Response(), {
+      ...resolution,
+      domainKind,
+      renderTarget: "production",
+      hiddenFromSearchEngines: true,
+    });
+
+    expect(response.headers.has("x-robots-tag")).toBe(false);
+  });
+
   test("does not add a robots policy to production", () => {
     const response = withDocsPreviewSearchPolicy(new Response(), {
       ...resolution,

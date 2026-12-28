@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DOCS_NAV_MAX_DEPTH } from "./docs-navigation-tree";
 import { docsSearchProviderSchema } from "./docs-search";
 import { siteConfigSchema } from "@doxahq/site-config";
 import { projectEntitlementsSchema } from "./entitlements";
@@ -35,6 +36,8 @@ export const docsContentPageSchema = z
   })
   .strict();
 
+const navDepthSchema = z.number().int().min(1).max(DOCS_NAV_MAX_DEPTH);
+
 export const docsContentNavigationGroupSchema = z
   .object({
     /** The group heading, or null for pages that sit above the first heading. */
@@ -47,6 +50,15 @@ export const docsContentNavigationGroupSchema = z
     groupIndex: z.number().int().nonnegative().nullable(),
     /** Page hrefs, in published navigation order. */
     hrefs: z.array(z.string().min(1)),
+    /**
+     * The `depth` of a nested group's heading. Absent for a top-level group.
+     *
+     * A group whose pages go on after a nested group appears again after it,
+     * with the same `groupIndex`.
+     */
+    depth: navDepthSchema.optional(),
+    /** The level of each child page inside its top-level group. Pages at level 0 are left out. */
+    pageDepths: z.record(z.string().min(1), navDepthSchema).optional(),
   })
   .strict();
 
@@ -165,9 +177,18 @@ export const docsContentMdxReportSchema = z
 /** Matches the section slug rule that the docs renderer enforces. */
 export const DOCS_SECTION_SLUG_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-/** Matches one or more renderer-compatible page path segments. */
+/**
+ * Matches a page path without its first slash: one or more segments of
+ * letters, digits and `. _ ~ -`, such as `API/v1.2/my_page`.
+ *
+ * A segment starts with a letter or a digit, so `.`, `..`, `.well-known` and
+ * the renderer's own `_` paths never match. `..` and a source extension are
+ * refused anywhere: the first is path traversal, and the second is the address
+ * of a page's raw Markdown. The length leaves room for `source/`, `/index.mdx`
+ * and a section slug in the 512 characters of an artifact path.
+ */
 export const DOCS_PAGE_SLUG_PATTERN =
-  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$/;
+  /^(?=.{1,400}$)(?!.*\.\.)(?!.*\.[mM][dD][xX]?(?:\/|$))[A-Za-z0-9](?:[A-Za-z0-9._~-]*[A-Za-z0-9_~-])?(?:\/[A-Za-z0-9](?:[A-Za-z0-9._~-]*[A-Za-z0-9_~-])?)*$/;
 
 const structureNameSchema = z.string().trim().min(1).max(120);
 const sectionSlugSchema = z.string().trim().regex(DOCS_SECTION_SLUG_PATTERN);

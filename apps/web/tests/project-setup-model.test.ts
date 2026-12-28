@@ -42,6 +42,10 @@ describe("the setup checklist", () => {
     })
   })
 
+  test("a site from a docs import has no Doxabot steps", () => {
+    expect(statuses({ repositoryFullName: "acme/docs", isImported: true })).toEqual({ agent: "current", domain: "upcoming" })
+  })
+
   test("instructions stop being a step once the first generation finished", () => {
     expect(statuses({ repositoryFullName: "acme/api", hasFinishedGeneration: true })).toMatchObject({
       instructions: "done",

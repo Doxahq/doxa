@@ -16,6 +16,8 @@
      the docs layout only when the section tabs actually render. */
   --docs-navbar-h: 4rem;
   --docs-tabs-h: 0rem;
+  /* Only an import preview has the bar at the bottom of the window. */
+  --docs-preview-bar-h: 0rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -54,6 +56,15 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+/* The bar has two lines of text on a phone. */
+body[data-import-preview] {
+  --docs-preview-bar-h: 3.5rem;
+
+  @media (width >= 40rem) {
+    --docs-preview-bar-h: 3rem;
+  }
 }
 
 .dark {

@@ -28,7 +28,7 @@ import {
 } from "~/lib/dashboard/workspace-model"
 
 const MENU_HINT = "Workspaces, new project, billing"
-const MENU_WIDTH_PX = 288
+export const WORKSPACE_MENU_WIDTH_PX = 288
 
 /**
  * The Doxa logo in the sidebar header. It opens the workspace menu: switch
@@ -64,7 +64,7 @@ export function WorkspaceMenu() {
           </TooltipContent>
         </Tooltip>
       </WorkspaceMenuTip>
-      <DropdownMenuContent align="start" sideOffset={6} style={{ width: MENU_WIDTH_PX }} {...menuFocus}>
+      <DropdownMenuContent align="start" sideOffset={6} style={{ width: WORKSPACE_MENU_WIDTH_PX }} {...menuFocus}>
         <WorkspaceMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -124,6 +124,27 @@ function useLogoFocus(isMenuOpen: boolean) {
 }
 
 function WorkspaceMenuItems() {
+  const { current } = useWorkspace()
+
+  return (
+    <>
+      <WorkspaceSwitchItems />
+      {current ? (
+        <>
+          <DropdownMenuSeparator />
+          <CurrentWorkspaceItems workspace={current} />
+        </>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * The workspaces to switch between and Create team. The logo menu shows them
+ * above the actions of the current workspace; the new project page shows
+ * them alone, under its "Creating in" button.
+ */
+export function WorkspaceSwitchItems() {
   const { current, workspaces, isTeamsPending, switchTo, preloadSwitch } = useWorkspace()
 
   return (
@@ -145,12 +166,6 @@ function WorkspaceMenuItems() {
           Create team
         </Link>
       </DropdownMenuItem>
-      {current ? (
-        <>
-          <DropdownMenuSeparator />
-          <CurrentWorkspaceItems workspace={current} />
-        </>
-      ) : null}
     </>
   )
 }

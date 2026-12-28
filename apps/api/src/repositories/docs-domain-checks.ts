@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, lte, gt, or, sql, type SQL } from "drizzle-orm";
 import { createDb, schema, type DbEnv, type DoxaDb } from "@doxahq/db";
+import { waitsForDnsChangeRow } from "./docs-canonical-domain";
 
 const { docsDomains, projects } = schema;
 
@@ -17,6 +18,11 @@ export interface DueDomainWindows {
   readonly newPendingCreatedAfter: Date;
   readonly newPendingCheckedBefore: Date;
   readonly oldPendingCheckedBefore: Date;
+  /**
+   * A domain that waits for its CNAME change and was created after this time
+   * is checked like a new pending one, else like an old pending one.
+   */
+  readonly newPreparedCreatedAfter: Date;
   readonly verifiedCheckedBefore: Date;
   readonly limit: number;
 }
@@ -73,6 +79,20 @@ export function dueDomainCondition(windows: DueDomainWindows): SQL | undefined {
           neverChecked,
           and(
             gt(docsDomains.createdAt, windows.newPendingCreatedAfter),
+            lte(docsDomains.lastCheckedAt, windows.newPendingCheckedBefore),
+          ),
+          lte(docsDomains.lastCheckedAt, windows.oldPendingCheckedBefore),
+        ),
+      ),
+      and(
+        inArray(docsDomains.verificationStatus, ["pending", "verified"]),
+        // Not only `verified`: with the customer's zone on Cloudflare, the
+        // hostname can become active only after the CNAME change.
+        eq(docsDomains.providerSslStatus, "active"),
+        waitsForDnsChangeRow(),
+        or(
+          and(
+            gt(docsDomains.createdAt, windows.newPreparedCreatedAfter),
             lte(docsDomains.lastCheckedAt, windows.newPendingCheckedBefore),
           ),
           lte(docsDomains.lastCheckedAt, windows.oldPendingCheckedBefore),

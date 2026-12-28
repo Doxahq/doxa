@@ -62,6 +62,7 @@ describe("PRODUCT_EVENTS", () => {
       .filter((name: ProductEventName) => PRODUCT_EVENTS[name].source === "browser");
     expect(browserEvents.sort()).toEqual([
       "cta_clicked",
+      "import_blocker_selected",
       "pro_trial_dialog_opened",
       "signup_form_submitted",
       "upgrade_clicked",

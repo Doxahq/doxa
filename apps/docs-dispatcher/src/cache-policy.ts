@@ -4,6 +4,7 @@ import {
   type DocsCacheInvalidation,
   type DocsDomainResolution,
 } from "@doxahq/contracts";
+import { hasOnlyPageDots } from "./page-path-dots";
 
 // The hostname TTL is a freshness trade-off, not an invalidation guarantee.
 // Versioned output never changes under its key: only a new key (site version,
@@ -129,13 +130,12 @@ export function isPrerenderableDocsRequest(request: Request): boolean {
   } catch {
     return false;
   }
-  if (isRendererApiRoute(pathname)) return false;
+  if (isRendererApiRoute(pathname) || !hasOnlyPageDots(pathname)) return false;
   return !pathname
     .split("/")
     .some(
       (segment) =>
         segment.startsWith("_") ||
-        segment.includes(".") ||
         segment.includes("%") ||
         segment.includes("\\"),
     );

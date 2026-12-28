@@ -48,6 +48,21 @@ describe("action tools", () => {
     ]);
   });
 
+  it("passes the certificate method of a live site, and leaves it out by default", async () => {
+    const harness = createHarness();
+    const client = await harness.connect("modern");
+    await callTool(client, "add_domain", { projectId: PROJECT_A, hostname: "docs.example.com" });
+    await callTool(client, "add_domain", {
+      projectId: PROJECT_A,
+      hostname: "docs.example.com",
+      certificateMethod: "txt",
+    });
+    expect(harness.actionCalls.map((call) => call.payload)).toEqual([
+      { hostname: "docs.example.com" },
+      { hostname: "docs.example.com", certificateMethod: "txt" },
+    ]);
+  });
+
   it("records approval_required with the request in the activity log", async () => {
     const harness = createHarness();
     const client = await harness.connect("modern");

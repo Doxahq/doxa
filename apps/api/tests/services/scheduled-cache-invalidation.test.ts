@@ -44,6 +44,10 @@ vi.mock("../../src/services/storage-gc", () => ({
   createStorageGarbageCollector: () => ({ run: pending.collections }),
 }));
 
+vi.mock("../../src/services/docs-import/import-maintenance", () => ({
+  runDocsImportMaintenance: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("../../src/services/docs-domain-status-checks", () => ({
   DocsDomainStatusChecks: {
     fromEnv: () => ({ run: pending.domainChecks }),
@@ -94,6 +98,7 @@ describe("scheduled cache invalidation", () => {
       { status: "fulfilled", value: { dispatched: 2 } },
       { status: "fulfilled", value: { processed: 0 } },
       { status: "fulfilled", value: { collected: 1 } },
+      { status: "fulfilled", value: undefined },
       { status: "fulfilled", value: { checked: 3, failed: 0 } },
       {
         status: "fulfilled",

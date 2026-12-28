@@ -5,6 +5,7 @@ import {
 } from "@doxahq/docs-search/providers";
 
 import type { Env } from "../../env";
+import { typesenseHostOf, type TypesenseHostEnv } from "./typesense-host";
 
 export type DocsSearchWriters = Partial<
   Record<DocsSearchRemoteProvider, SearchIndexWriter>
@@ -12,12 +13,13 @@ export type DocsSearchWriters = Partial<
 
 /** The writers this deployment has credentials for. */
 export function createDocsSearchWriters(
-  env: Pick<Env, "SEARCH_TYPESENSE_HOST" | "SEARCH_TYPESENSE_WRITE_KEY">,
+  env: TypesenseHostEnv & Pick<Env, "SEARCH_TYPESENSE_WRITE_KEY">,
 ): DocsSearchWriters {
   const writers: DocsSearchWriters = {};
-  if (env.SEARCH_TYPESENSE_HOST && env.SEARCH_TYPESENSE_WRITE_KEY) {
+  const host = typesenseHostOf(env);
+  if (host && env.SEARCH_TYPESENSE_WRITE_KEY) {
     writers.typesense = createTypesenseWriter({
-      host: env.SEARCH_TYPESENSE_HOST,
+      host,
       apiKey: env.SEARCH_TYPESENSE_WRITE_KEY,
     });
   }

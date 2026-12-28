@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { BetaTag } from "~/components/dashboard/beta-tag"
-import { Activity, Bot, ChevronRight, Info, MessagesSquare, PenLine, Settings } from "lucide-react"
+import { Activity, Bot, ChevronRight, FileInput, Info, MessagesSquare, PenLine, Settings } from "lucide-react"
 import type { GenerationJobDto } from "@doxahq/contracts"
 
 import { DoxabotIcon } from "~/components/dashboard/doxabot/doxabot-icon"
@@ -8,6 +8,7 @@ import { ProjectTitleSelect } from "~/components/dashboard/shell/project-title-s
 import { EditedPill, SidebarNavHint, SidebarNavLink } from "~/components/dashboard/shell/sidebar-nav"
 import { isProjectPublished } from "~/lib/dashboard/model"
 import { useOptionalProjectBranch } from "~/lib/dashboard/project-branch-context"
+import { useIsDoxabotBlockedByImport } from "~/lib/dashboard/use-doxabot-import-block"
 import { useShell } from "~/lib/dashboard/shell-context"
 import { usePageSettled } from "~/lib/dashboard/use-page-settled"
 import { useRenderedPathname } from "~/lib/dashboard/use-rendered-pathname"
@@ -32,6 +33,7 @@ export function ProjectSidebarView({ projectId }: { projectId: string }) {
   const editedCount = content.data?.working.editedHrefs.length ?? 0
   const pending = useQuery(approvalRequestListQueryOptions(projectId, "pending"))
   const pendingCount = pending.data?.requests.length ?? 0
+  const isImported = useIsDoxabotBlockedByImport(projectId)
   const base = `/dashboard/projects/${projectId}`
   const isOn = (segment: string) => pathname === `${base}/${segment}` || pathname.startsWith(`${base}/${segment}/`)
 
@@ -62,6 +64,15 @@ export function ProjectSidebarView({ projectId }: { projectId: string }) {
           </>
         }
       />
+      {isImported ? (
+        <SidebarNavLink
+          to="/dashboard/projects/$projectId/import"
+          params={{ projectId }}
+          icon={FileInput}
+          label="Import"
+          active={isOn("import")}
+        />
+      ) : null}
       <SidebarNavLink
         to="/dashboard/projects/$projectId/generations"
         params={{ projectId }}

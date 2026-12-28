@@ -4,7 +4,7 @@ import {
   WORDMARK_FONT_STYLE,
 } from "@/src/components/navigation/logo";
 
-const DOXA_HOME_URL = "https://doxa.so";
+export const DOXA_HOME_URL = "https://doxa.so";
 
 /**
  * The "Powered by Doxa" credit. Free plans always show it. Paid plans show it

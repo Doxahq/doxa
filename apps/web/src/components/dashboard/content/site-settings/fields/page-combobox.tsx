@@ -120,6 +120,7 @@ export function PageCombobox({
                       keywords={[page.title, ...(group.heading ? [group.heading] : [])]}
                       title={page.title}
                       href={page.href}
+                      level={group.pageDepths?.[page.href] ?? 0}
                       isSelected={page.href === value}
                       onSelect={() => choose(page.href)}
                     />
@@ -139,6 +140,7 @@ function PageOption({
   keywords,
   title,
   href,
+  level = 0,
   isSelected,
   onSelect,
 }: {
@@ -146,6 +148,8 @@ function PageOption({
   keywords: string[]
   title: string
   href: string | null
+  /** How deep the page sits inside its top-level group. */
+  level?: number
   isSelected: boolean
   onSelect: () => void
 }) {
@@ -162,7 +166,9 @@ function PageOption({
       ) : (
         <span aria-hidden="true" className="size-3.5 shrink-0" />
       )}
-      <span className="min-w-0 flex-1 truncate">{title}</span>
+      <span className="min-w-0 flex-1 truncate" style={level > 0 ? { paddingLeft: `${level * 0.75}rem` } : undefined}>
+        {title}
+      </span>
       {href ? (
         <span className="max-w-[45%] shrink-0 truncate font-mono text-[11px] text-muted-foreground">{href}</span>
       ) : null}

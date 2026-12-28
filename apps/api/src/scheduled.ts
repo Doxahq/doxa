@@ -4,6 +4,7 @@ import { DocsCacheInvalidationMaintenance } from "./services/docs-cache-invalida
 import { DocsDomainStatusChecks } from "./services/docs-domain-status-checks";
 import { DocsHostnameMapReconciler } from "./services/docs-hostname-map";
 import { DocsPrerenderTaskMaintenance } from "./services/docs-prerender-tasks";
+import { runDocsImportMaintenance } from "./services/docs-import/import-maintenance";
 import { runDocsSearchMaintenance } from "./services/docs-search/maintenance";
 import { MergeGenerationScheduler } from "./services/doxabot/merge-generations";
 import { PreviewCheckSweeper } from "./services/doxabot/preview-check-sweep";
@@ -38,6 +39,7 @@ export function runScheduledJobs(scheduledTime: number, env: Env, context: Execu
   run(DocsPrerenderTaskMaintenance.fromEnv(env).run());
   run(runDocsSearchMaintenance(scheduledTime, env));
   run(createStorageGarbageCollector(env).run());
+  run(runDocsImportMaintenance(env, (work) => context.waitUntil(work)));
   run(runDomainStatusChecks(env));
   run(runApprovalSweep(env, context));
   run(runMergeGenerations(env, context));

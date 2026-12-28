@@ -5,7 +5,18 @@ import {
   type RuntimeSearchDocument,
 } from "@doxahq/docs-search/contracts";
 
-import type { RuntimeDocsNavigationInput, RuntimeDocsPageInput } from "./index";
+import {
+  navAncestors,
+  navParents,
+} from "@doxahq/contracts/docs-navigation-tree";
+
+import type {
+  RuntimeDocsNavigationInput,
+  RuntimeDocsNavigationTreeInput,
+  RuntimeDocsPageInput,
+  RuntimeNavNode,
+} from "./index";
+import { normalizeHref } from "./page-href";
 
 export {
   runtimeSearchArtifactSchema,
@@ -32,12 +43,23 @@ export function createRuntimeSearchArtifact(input: {
   contentVersion: string;
   pages: RuntimeDocsPageInput[];
   navigation?: RuntimeDocsNavigationInput | null;
+  /** Replaces `navigation`. */
+  navigationTree?: RuntimeDocsNavigationTreeInput | undefined;
 }): RuntimeSearchArtifact {
+  const treeMetadata = input.navigationTree
+    ? navigationTreeMetadata(input.navigationTree)
+    : null;
   return {
     schemaVersion: 1,
     contentVersion: input.contentVersion,
     documents: input.pages.map((page) =>
-      createRuntimeSearchDocument(page, input.navigation),
+      buildSearchDocument(
+        page,
+        treeMetadata
+          ? (treeMetadata.get(normalizeHref(page.route)) ??
+              UNPLACED_PAGE_METADATA)
+          : getNavigationMetadata(page, input.navigation),
+      ),
     ),
   };
 }
@@ -72,9 +94,15 @@ export function createRuntimeSearchDocument(
   page: RuntimeDocsPageInput,
   navigation?: RuntimeDocsNavigationInput | null,
 ): RuntimeSearchDocument {
+  return buildSearchDocument(page, getNavigationMetadata(page, navigation));
+}
+
+function buildSearchDocument(
+  page: RuntimeDocsPageInput,
+  navigationMetadata: NavigationMetadata,
+): RuntimeSearchDocument {
   const parsed = parsePageContent(page.content);
-  const navigationMetadata = getNavigationMetadata(page, navigation);
-  const slug = normalizeSearchSlug(page.route);
+  const slug = normalizeHref(page.route);
   const { lines } = extractSearchText(parsed.body);
   const headings = lines
     .filter((line) => line.anchor !== undefined)
@@ -151,13 +179,46 @@ function parseArray(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+const UNPLACED_PAGE_METADATA: NavigationMetadata = {
+  breadcrumb: [],
+  section: "default",
+};
+
+/** What the navigation says about each page: its groups and parent pages, by href. */
+function navigationTreeMetadata(
+  navigation: RuntimeDocsNavigationTreeInput,
+): ReadonlyMap<string, NavigationMetadata> {
+  const metadata = new Map<string, NavigationMetadata>();
+  for (const { slug, label, nodes } of navigation.sections) {
+    const parents = navParents(nodes);
+    nodes.forEach((node, index) => {
+      if (!("href" in node)) return;
+      const trail = navAncestors(parents, index)
+        .reverse()
+        .flatMap((ancestor) => navNodeLabel(nodes[ancestor]) ?? []);
+      metadata.set(normalizeHref(node.href), {
+        title: node.title,
+        breadcrumb: slug === "default" ? trail : [label, ...trail],
+        section: slug,
+        ...(node.icon ? { icon: node.icon } : {}),
+      });
+    });
+  }
+  return metadata;
+}
+
+function navNodeLabel(node: RuntimeNavNode | undefined): string | null {
+  if (!node || "spacer" in node) return null;
+  return "heading" in node ? node.heading : node.title;
+}
+
 function getNavigationMetadata(
   page: RuntimeDocsPageInput,
   navigation?: RuntimeDocsNavigationInput | null,
 ): NavigationMetadata {
   const navigationPath = page.navigationPath?.replace(/^\/+/, "");
   if (!navigation || !navigationPath) {
-    return { breadcrumb: [], section: "default" };
+    return UNPLACED_PAGE_METADATA;
   }
 
   const section = navigation.sections.find(
@@ -196,14 +257,44 @@ interface SearchText {
   code: string;
 }
 
+const ACCORDION_START = /^<Accordion(?:\s|>|$)/;
+/** The opening tag. A `>` inside a quoted value does not end it. */
+const ACCORDION_TAG = /^<Accordion((?:"[^"]*"|'[^']*'|[^"'>])*)>/;
+/** A tag that is still open after this many characters is not a real one. */
+const ACCORDION_TAG_MAX_CHARS = 2_000;
+
+/** The `title` of an accordion: visible text that only its attribute holds. */
+function accordionTitle(attributes: string): string {
+  const match = /\stitle=\{?(?:"([^"]*)"|'([^']*)')/.exec(attributes);
+  return (match?.[1] ?? match?.[2] ?? "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function extractSearchText(body: string): SearchText {
   const lines: RuntimeSearchDocument["lines"] = [];
   const code = createBoundedText(SEARCH_CODE_MAX_CHARS);
   let currentAnchor: string | undefined;
   let fenceMarker: string | null = null;
+  let accordionTag = "";
 
   for (const rawLine of body.split(/\r?\n/)) {
-    const trimmed = rawLine.trim();
+    let trimmed = rawLine.trim();
+    if (accordionTag || (fenceMarker === null && ACCORDION_START.test(trimmed))) {
+      // Long attributes can put the opening tag on several lines.
+      accordionTag = accordionTag ? `${accordionTag} ${trimmed}` : trimmed;
+      const opening = ACCORDION_TAG.exec(accordionTag);
+      if (!opening && accordionTag.length < ACCORDION_TAG_MAX_CHARS) continue;
+      const title = opening ? accordionTitle(opening[1]) : "";
+      if (title) lines.push({ text: title, ...(currentAnchor ? { anchor: currentAnchor } : {}) });
+      trimmed = opening ? accordionTag.slice(opening[0].length).trim() : "";
+      accordionTag = "";
+    }
     const fence = /^(`{3,}|~{3,})/.exec(trimmed);
     if (fence) {
       const marker = fence[1][0];
@@ -270,13 +361,4 @@ export function slugifyHeading(value: string): string {
     .trim()
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
-}
-
-function normalizeSearchSlug(route: string): string {
-  const normalized = route
-    .replace(/\\/g, "/")
-    .replace(/\.(?:mdx?|tsx?|jsx?)$/i, "")
-    .replace(/\/index$/i, "")
-    .replace(/^\/+|\/+$/g, "");
-  return normalized ? `/${normalized}` : "/";
 }

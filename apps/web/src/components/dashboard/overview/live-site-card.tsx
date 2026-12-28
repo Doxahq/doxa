@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router"
 import type { ProjectDto } from "@doxahq/contracts"
 import type { ProjectLatestPublication } from "@doxahq/contracts/project-overview"
 import { ExternalLink } from "lucide-react"
@@ -19,7 +20,32 @@ function hostOf(url: string | null): string | null {
   }
 }
 
-function PublicationNote({ publication, isLive }: { publication: ProjectLatestPublication | null; isLive: boolean }) {
+function PublicationNote({
+  projectId,
+  publication,
+  isLive,
+  isImported,
+}: {
+  projectId: string
+  publication: ProjectLatestPublication | null
+  isLive: boolean
+  isImported: boolean
+}) {
+  if (!isLive && isImported) {
+    return (
+      <>
+        Your site goes live when the{" "}
+        <Link
+          to="/dashboard/projects/$projectId/import"
+          params={{ projectId }}
+          className="text-primary-text underline-offset-4 hover:underline"
+        >
+          import
+        </Link>{" "}
+        is done.
+      </>
+    )
+  }
   if (!isLive || !publication) return <>Your site goes live after the first generation.</>
   const age = <RelativeDate date={publication.publishedAt} />
   if (publication.kind === "starter") return <>Example pages published {age}.</>
@@ -34,6 +60,8 @@ function PublicationNote({ publication, isLive }: { publication: ProjectLatestPu
 export function LiveSiteCard(props: {
   project: ProjectDto
   latestPublication: ProjectLatestPublication | null
+  /** A docs import made the site. */
+  isImported?: boolean
   lastSyncedRevision: string | null
   productionBranch: string | null
   defaultHostname: string | null
@@ -73,7 +101,12 @@ export function LiveSiteCard(props: {
             <p className="truncate text-xl font-semibold tracking-[-0.01em] text-foreground">{host ?? project.slug}</p>
           )}
           <p className="text-sm text-muted-foreground">
-            <PublicationNote publication={props.latestPublication} isLive={isLive} />
+            <PublicationNote
+              projectId={project.id}
+              publication={props.latestPublication}
+              isLive={isLive}
+              isImported={props.isImported ?? false}
+            />
           </p>
         </div>
 

@@ -1,5 +1,15 @@
 import { useEffect, useId, useMemo, useState, type ReactElement, type ReactNode } from "react"
-import { createFileTree, StepFrame, StepList, Tabs, TabsList, TabsTrigger, type FileTreeComponents } from "@doxahq/docs-prose"
+import {
+  ACCORDION_CLASS,
+  AccordionChevron,
+  createFileTree,
+  StepFrame,
+  StepList,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  type FileTreeComponents,
+} from "@doxahq/docs-prose"
 import { TextSelection } from "@tiptap/pm/state"
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from "@tiptap/react"
 
@@ -7,7 +17,7 @@ import { Mermaid, PREVIEW_FILE_TREE_ICONS } from "~/components/dashboard/content
 import type { FileTreeItem, MdxAttribute } from "~/lib/editor/mdx-document"
 
 /**
- * Views for the container components: steps, tabs, file trees and diagrams.
+ * Views for the container components: steps, accordions, tabs, file trees and diagrams.
  * Each draws the shared docs component, so the block looks as it will on the
  * site. Their settings live in the component bar, outside the site canvas.
  */
@@ -44,6 +54,18 @@ export function StepItemView({ editor, getPos }: ReactNodeViewProps) {
         {/* The site's StepItem wrapper. The title and body nodes draw the rest. */}
         <NodeViewContent className="pt-0.5!" />
       </StepFrame>
+    </NodeViewWrapper>
+  )
+}
+
+/** An accordion, drawn open: the title and body nodes draw the site's parts in its frame. */
+export function AccordionView() {
+  return (
+    <NodeViewWrapper data-accordion-view="" className={`relative ${ACCORDION_CLASS.root}`}>
+      <div contentEditable={false} className="absolute top-4 left-3 sm:left-3.5">
+        <AccordionChevron className="block rotate-90" />
+      </div>
+      <NodeViewContent />
     </NodeViewWrapper>
   )
 }

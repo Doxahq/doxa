@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react"
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import { createPortal } from "react-dom"
 import {
   DndContext,
@@ -41,17 +41,24 @@ import {
   sectionHrefPrefix,
 } from "~/components/dashboard/content/content-structure-dialog-requests"
 import {
-  CONTENT_ROW_CHILD_DEPTH,
   contentRowIndent,
   contentRowIndentRem,
   type ContentRowDepth,
 } from "~/components/dashboard/content/content-row-indent"
-import {
-  findPagePath,
-  type ContentTreeGroup,
-  type ContentTreeSection,
-  type ContentHomePage,
+import type {
+  ContentHomePage,
+  ContentTreeGroup,
+  ContentTreeSection,
 } from "~/lib/dashboard/content-navigation"
+import {
+  contentGroupPages,
+  contentNodePages,
+  contentPageBranch,
+  contentTreeNodes,
+  pageAncestorExpandIds,
+  pageExpandId,
+  type ContentTreeNode,
+} from "~/lib/dashboard/content-tree-nodes"
 import {
   ContentRowGuide,
   GROUP_LABEL_CLASS,
@@ -86,7 +93,7 @@ import {
 } from "~/lib/dashboard/content-drag"
 
 interface ContentPageTreeProps {
-  /** Keys the open sections and groups saved in this browser. */
+  /** Keys the open rows saved in this browser. */
   projectId: string
   tree: readonly ContentTreeSection[]
   selectedHref: string | null
@@ -121,6 +128,8 @@ interface PageRowActions {
   setHome: (href: string) => void
   openSettings: (page: DocsContentPageDto) => void
   moveKey: (rowId: string, event: ReactKeyboardEvent) => void
+  /** Opens or closes the child pages of a page. */
+  toggle: (expandId: string) => void
 }
 
 interface PageRowActionSources {
@@ -130,6 +139,7 @@ interface PageRowActionSources {
   onDelete: (request: ContentDeleteConfirmationValue) => void
   pageAgents: PageAgentControls
   moveKey: (rowId: string, event: ReactKeyboardEvent) => void
+  toggle: (expandId: string) => void
 }
 
 /** Builds the stable page row actions over the latest props in `sources`. */
@@ -156,6 +166,7 @@ function usePageRowActions(sources: PageRowActionSources): PageRowActions {
       },
       openSettings: (page) => sourcesRef.current.pageAgents.openSettings?.({ href: page.href, title: page.title }),
       moveKey: (rowId, event) => sourcesRef.current.moveKey(rowId, event),
+      toggle: (expandId) => sourcesRef.current.toggle(expandId),
     }),
     [],
   )
@@ -228,8 +239,8 @@ export function ContentPageTree({
   onDelete,
   pageAgents,
 }: ContentPageTreeProps) {
-  const selectedPath = useMemo(
-    () => findPagePath(tree, selectedHref),
+  const selectedBranches = useMemo(
+    () => pageAncestorExpandIds(tree, selectedHref),
     [selectedHref, tree],
   )
   // The first render already uses the saved rows, so a reload shows the tree
@@ -239,7 +250,7 @@ export function ContentPageTree({
     () =>
       new Set([
         ...(readExpandedContentRows(projectId) ?? []),
-        ...(selectedPath ? [selectedPath.sectionSlug, selectedPath.groupId] : []),
+        ...selectedBranches,
       ]),
   )
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -338,20 +349,10 @@ export function ContentPageTree({
   )
 
   useEffect(() => {
-    if (!selectedPath) return
-    setExpandedIds((current) => {
-      if (
-        current.has(selectedPath.sectionSlug) &&
-        current.has(selectedPath.groupId)
-      ) {
-        return current
-      }
-      const next = new Set(current)
-      next.add(selectedPath.sectionSlug)
-      next.add(selectedPath.groupId)
-      return next
-    })
-  }, [selectedPath])
+    setExpandedIds((current) =>
+      selectedBranches.every((id) => current.has(id)) ? current : new Set([...current, ...selectedBranches]),
+    )
+  }, [selectedBranches])
 
   // Save the open rows. A drag opens branches for a moment and closes them
   // when it ends, so nothing is saved while a row is carried.
@@ -386,8 +387,8 @@ export function ContentPageTree({
   }
 
   /**
-   * Ends the drag. The branches it opened close again. The section and group
-   * the row lands in, `landing`, open or stay open, so the moved row stays in
+   * Ends the drag. The branches it opened close again. The branches that the
+   * row lands in, `landing`, open or stay open, so the moved row stays in
    * view.
    */
   const clearDrag = (landing: readonly string[] = []) => {
@@ -447,7 +448,7 @@ export function ContentPageTree({
   }
 
   /**
-   * A page that rests on a closed group or section, or a group that rests on
+   * A page that rests on a closed branch, or a group that rests on
    * a closed section, opens it, so the user can reach the exact place inside.
    * Moving to another row first cancels it.
    */
@@ -530,6 +531,7 @@ export function ContentPageTree({
     onDelete,
     pageAgents,
     moveKey: moveWithKeys,
+    toggle: toggleExpanded,
   })
 
   const orphanSection = tree.length === 1 && tree[0]?.slug === "__other" ? tree[0] : null
@@ -655,6 +657,7 @@ function SectionBranch({
   const isExpanded = expandedIds.has(section.slug)
   const regionId = regionIdFor("section", section.slug)
   const SectionIcon = resolveDocsSectionIcon(isExpanded)
+  const nodes = useMemo(() => contentTreeNodes(section), [section])
 
   return (
     <div>
@@ -705,10 +708,11 @@ function SectionBranch({
       <div id={regionId} hidden={!isExpanded} className="relative">
         {isExpanded ? (
           <>
-            <ContentRowGuide depth={CONTENT_ROW_CHILD_DEPTH[0]} />
-            <SectionContents
+            <ContentRowGuide depth={1} />
+            <BranchRows
+              nodes={nodes}
               section={section}
-              childDepth={CONTENT_ROW_CHILD_DEPTH[0]}
+              depth={1}
               expandedIds={expandedIds}
               onToggle={onToggle}
               selectedHref={selectedHref}
@@ -732,106 +736,76 @@ function SectionBranch({
 }
 
 /**
- * The groups of one section.
+ * The rows of one branch, each with the rows below it.
  *
  * A group with no heading has no row of its own. Its pages sit at the depth
  * the group row would have taken, so the list never shows an unlabelled row.
  */
-function SectionContents({
-  section,
-  childDepth,
-  expandedIds,
-  onToggle,
-  selectedHref,
-  home,
-  onSelect,
-  disabled,
-  readOnly,
-  dragDisabled,
-  structure,
-  openDialog,
-  onDelete,
-  onMoveKey,
-  pageAgents,
-  rowActions,
-}: BranchProps & { childDepth: ContentRowDepth }) {
-  const children: ReactNode[] = []
-
-  for (const group of section.groups) {
-    if (group.heading === null) {
-      children.push(
-        ...group.pages.map((page) => (
-          <SortablePageRow
-            key={page.href}
-            page={page}
-            section={section}
-            isSelected={page.href === selectedHref}
-            home={home}
-            onSelect={onSelect}
-            disabled={disabled}
-            readOnly={readOnly}
-            dragDisabled={dragDisabled}
-            depth={childDepth}
-            isLocked={pageAgents.isLocked(page.href)}
-            canOpenSettings={!readOnly && pageAgents.openSettings !== undefined}
-            actions={rowActions}
-          />
-        )),
-      )
-      continue
+function BranchRows({ nodes, depth, ...props }: BranchProps & { nodes: readonly ContentTreeNode[]; depth: ContentRowDepth }) {
+  return nodes.map((node) => {
+    if (node.kind === "group") {
+      return <GroupBranch key={node.expandId} group={node.group} nodes={node.children} depth={depth} {...props} />
     }
-
-    children.push(
-      <GroupBranch
-        key={group.id}
-        group={group}
-        depth={childDepth}
-        expandedIds={expandedIds}
-        onToggle={onToggle}
-        selectedHref={selectedHref}
-        home={home}
-        onSelect={onSelect}
-        disabled={disabled}
-        readOnly={readOnly}
-        dragDisabled={dragDisabled}
-        section={section}
-        structure={structure}
-        openDialog={openDialog}
-        onDelete={onDelete}
-        onMoveKey={onMoveKey}
-        pageAgents={pageAgents}
-        rowActions={rowActions}
-      />
+    if (node.children.length === 0) {
+      return <SortablePageRow key={node.expandId} {...pageRowProps(node.page, depth, props)} />
+    }
+    const isExpanded = props.expandedIds.has(node.expandId)
+    const regionId = regionIdFor("page", node.page.href)
+    return (
+      <div key={node.expandId}>
+        <SortablePageRow {...pageRowProps(node.page, depth, props)} childrenRegionId={regionId} isExpanded={isExpanded} />
+        <div id={regionId} hidden={!isExpanded} className="relative">
+          {isExpanded ? (
+            <>
+              <ContentRowGuide depth={depth + 1} />
+              <BranchRows nodes={node.children} depth={depth + 1} {...props} />
+            </>
+          ) : null}
+        </div>
+      </div>
     )
-  }
+  })
+}
 
-  return children
+function pageRowProps(page: DocsContentPageDto, depth: ContentRowDepth, props: BranchProps): SortablePageRowProps {
+  return {
+    page,
+    section: props.section,
+    isSelected: page.href === props.selectedHref,
+    home: props.home,
+    onSelect: props.onSelect,
+    disabled: props.disabled,
+    readOnly: props.readOnly,
+    dragDisabled: props.dragDisabled,
+    depth,
+    isLocked: props.pageAgents.isLocked(page.href),
+    canOpenSettings: !props.readOnly && props.pageAgents.openSettings !== undefined,
+    actions: props.rowActions,
+  }
 }
 
 interface GroupBranchProps extends BranchProps {
   group: ContentTreeGroup
+  /** The pages and the nested groups of the group. */
+  nodes: readonly ContentTreeNode[]
   depth: ContentRowDepth
 }
 
-function GroupBranch({
-  group,
-  section,
-  depth,
-  expandedIds,
-  onToggle,
-  selectedHref,
-  home,
-  onSelect,
-  disabled,
-  readOnly,
-  dragDisabled,
-  structure,
-  openDialog,
-  onDelete,
-  onMoveKey,
-  pageAgents,
-  rowActions,
-}: GroupBranchProps) {
+function GroupBranch({ group, nodes, depth, ...props }: GroupBranchProps) {
+  const {
+    section,
+    expandedIds,
+    onToggle,
+    onSelect,
+    disabled,
+    readOnly,
+    dragDisabled,
+    structure,
+    openDialog,
+    onDelete,
+    onMoveKey,
+  } = props
+  const pages = contentNodePages(nodes)
   const rowId = groupRowId(group.id)
   const sortable = useSortable({ id: rowId, disabled: dragDisabled })
   const isExpanded = expandedIds.has(group.id)
@@ -865,14 +839,14 @@ function GroupBranch({
           />
           <span className="min-w-0 flex-1 truncate text-left">{group.heading}</span>
           {isExpanded ? null : (
-            <CollapsedChangeMark pages={group.pages} editedCount={group.editedCount} hideOnRowHover={!readOnly} />
+            <CollapsedChangeMark pages={pages} editedCount={countEditedPages(pages)} hideOnRowHover={!readOnly} />
           )}
           <span className={cn("flex shrink-0 items-center gap-1.5 pr-1", !readOnly && "group-hover/row:invisible")}>
             <span
-              aria-label={`${group.pages.length} ${group.pages.length === 1 ? "page" : "pages"}`}
+              aria-label={`${pages.length} ${pages.length === 1 ? "page" : "pages"}`}
               className="font-mono text-[10.5px] font-normal text-label"
             >
-              {group.pages.length}
+              {pages.length}
             </span>
           </span>
         </button>
@@ -891,26 +865,12 @@ function GroupBranch({
         )}
       </div>
       <div id={regionId} hidden={!isExpanded} className="relative">
-        {isExpanded ? <ContentRowGuide depth={CONTENT_ROW_CHILD_DEPTH[depth]} /> : null}
-        {isExpanded
-          ? group.pages.map((page) => (
-              <SortablePageRow
-                key={page.href}
-                page={page}
-                section={section}
-                isSelected={page.href === selectedHref}
-                home={home}
-                onSelect={onSelect}
-                disabled={disabled}
-                readOnly={readOnly}
-                dragDisabled={dragDisabled}
-                depth={CONTENT_ROW_CHILD_DEPTH[depth]}
-                isLocked={pageAgents.isLocked(page.href)}
-                canOpenSettings={!readOnly && pageAgents.openSettings !== undefined}
-                actions={rowActions}
-              />
-            ))
-          : null}
+        {isExpanded ? (
+          <>
+            <ContentRowGuide depth={depth + 1} />
+            <BranchRows nodes={nodes} depth={depth + 1} {...props} />
+          </>
+        ) : null}
       </div>
     </div>
   )
@@ -930,6 +890,10 @@ interface SortablePageRowProps {
   /** True when the row offers "Page settings". */
   canOpenSettings: boolean
   actions: PageRowActions
+  /** Only on a page with child pages: the region that holds them. */
+  childrenRegionId?: string
+  /** Whether the child pages show. */
+  isExpanded?: boolean
 }
 
 /**
@@ -943,6 +907,8 @@ const SortablePageRow = memo(function SortablePageRow({
   dragDisabled,
   canOpenSettings,
   actions,
+  childrenRegionId,
+  isExpanded = false,
   ...rowProps
 }: SortablePageRowProps) {
   const rowId = pageRowId(page.href)
@@ -958,6 +924,13 @@ const SortablePageRow = memo(function SortablePageRow({
     }),
     [actions, canOpenSettings, page, readOnly, section],
   )
+  const branch = useMemo(
+    () =>
+      childrenRegionId
+        ? { regionId: childrenRegionId, isExpanded, onToggle: () => actions.toggle(pageExpandId(page.href)) }
+        : undefined,
+    [actions, childrenRegionId, isExpanded, page.href],
+  )
 
   return (
     // The row stays in the list and dims. Removing it collapses the source box,
@@ -969,7 +942,7 @@ const SortablePageRow = memo(function SortablePageRow({
         {...dragSource(sortable, rowId, actions.moveKey)}
         className={cn(sortable.isDragging && "opacity-40")}
       >
-        <ContentPageRow {...rowProps} page={page} {...rowActions} />
+        <ContentPageRow {...rowProps} page={page} branch={branch} {...rowActions} />
       </div>
     </>
   )
@@ -1142,19 +1115,23 @@ function describeCrossSectionMove(
   const target = tree.find((section) => section.slug === targetSectionSlug)
   if (!source || !target) return "The moved pages will receive new URLs."
 
-  if (active.kind === "page") {
+  const count = movedPages(source, active).length
+  if (active.kind === "page" && count === 1) {
     return `${active.href} will become ${moveHref(active.href, source, target)}.`
   }
-  if (active.kind === "group") {
-    const count = countGroupPages(source, active.groupIndex)
-    const prefix = sectionHrefPrefix(target) || "default"
-    return `${count} ${count === 1 ? "page" : "pages"} in this group will receive the ${prefix} section URL prefix.`
-  }
-  return "The moved pages will receive new URLs."
+  if (active.kind === "section") return "The moved pages will receive new URLs."
+  const prefix = sectionHrefPrefix(target) || "default"
+  return active.kind === "group"
+    ? `${count} ${count === 1 ? "page" : "pages"} in this group will receive the ${prefix} section URL prefix.`
+    : `${active.label} and the pages under it (${count} pages) will receive the ${prefix} section URL prefix.`
 }
 
-function countGroupPages(section: ContentTreeSection, groupIndex: number): number {
-  return section.groups.find((group) => group.groupIndex === groupIndex)?.pages.length ?? 0
+/** The pages that move with a row: those of a group, or a page and its child pages. */
+function movedPages(section: ContentTreeSection, active: ContentDragRow): DocsContentPageDto[] {
+  if (active.kind === "section") return []
+  return active.kind === "group"
+    ? contentGroupPages(section, active.groupIndex)
+    : contentPageBranch(section, active.href)
 }
 
 function selectedHrefAfterMove(
@@ -1169,13 +1146,7 @@ function selectedHrefAfterMove(
   const target = tree.find((section) => section.slug === targetSectionSlug)
   if (!source || !target) return null
 
-  const moved =
-    active.kind === "page"
-      ? active.href === selectedHref
-      : (source.groups
-          .find((group) => group.groupIndex === active.groupIndex)
-          ?.pages.some((page) => page.href === selectedHref) ?? false)
-  if (!moved) return null
+  if (!movedPages(source, active).some((page) => page.href === selectedHref)) return null
 
   return moveHref(selectedHref, source, target)
 }
@@ -1200,6 +1171,10 @@ function CollapsedChangeMark(props: {
   )
 }
 
+function countEditedPages(pages: readonly DocsContentPageDto[]): number {
+  return pages.filter((page) => page.status === "edited").length
+}
+
 function EditedCount({ count }: { count: number }) {
   return (
     <span
@@ -1211,7 +1186,7 @@ function EditedCount({ count }: { count: number }) {
   )
 }
 
-function regionIdFor(level: "section" | "group", id: string): string {
+function regionIdFor(level: "section" | "group" | "page", id: string): string {
   return `content-${level}-${encodeURIComponent(id)}`
 }
 

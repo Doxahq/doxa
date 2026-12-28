@@ -24,7 +24,7 @@ export function TableOfContents({
       {config.features.rightSidebar && (
         <aside
           className={cn(
-            "toc sticky top-[calc(var(--docs-navbar-h)+var(--docs-tabs-h)+1.5rem)] hidden max-h-[calc(100dvh-var(--docs-navbar-h)-var(--docs-tabs-h)-3rem)] max-w-[220px] min-w-[200px] gap-4 overflow-y-auto overscroll-contain pt-6 xl:flex xl:flex-col",
+            "toc sticky top-[calc(var(--docs-navbar-h)+var(--docs-tabs-h)+1.5rem)] hidden max-h-[calc(100dvh-var(--docs-navbar-h)-var(--docs-tabs-h)-var(--docs-preview-bar-h)-3rem)] max-w-[220px] min-w-[200px] gap-4 overflow-y-auto overscroll-contain pt-6 xl:flex xl:flex-col",
             className
           )}
           aria-label="Table of contents"

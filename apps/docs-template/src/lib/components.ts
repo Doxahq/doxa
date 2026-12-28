@@ -26,7 +26,7 @@ import { ZoomableImage } from "@/src/components/markdown/zoomable-image";
 /**
  * MDX component registry for the published docs.
  *
- * Notes, cards, steps, tabs, and the code fence and diagram markup come from
+ * Notes, cards, steps, accordions, tabs, and the code fence and diagram markup come from
  * `@doxahq/docs-prose`, so the dashboard editor renders them identically.
  * Everything this app supplies itself is wired here: routing, icons, the lazy
  * file tree, the lazy diagram loader, and the API reference blocks.

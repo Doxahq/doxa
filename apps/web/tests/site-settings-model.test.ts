@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   FREE_PLAN_ENTITLEMENTS,
   resolveSiteConfig,
+  SITE_CONFIG_LIMITS,
   toEditableSiteConfig,
   type EditableSiteConfig,
   type ValidationIssue,
@@ -143,7 +144,7 @@ describe("JSON tab parsing", () => {
   test.each([
     ["{", "invalid_json"],
     ['{"name":"Acme","nope":1}', "unknown_key"],
-    [`{"name":"${"x".repeat(70 * 1024)}"}`, "config_too_large"],
+    [`{"name":"${"x".repeat(SITE_CONFIG_LIMITS.configBytes)}"}`, "config_too_large"],
   ])("reports %# as %s", (text, code) => {
     const result = parseSettingsJson(text)
     expect(result.ok).toBe(false)

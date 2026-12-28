@@ -64,6 +64,7 @@ function createAutomationContext(
     mergeTrigger: "batched",
     allowedBotLogins: [],
     connectionIssue: null,
+    isImported: false,
     hasPublishedVersion: true,
     publishedBaseline: { versionId: baselineVersionId, sourceRevision: baseSha },
     ...overrides,
@@ -668,6 +669,15 @@ describe("Doxabot webhook orchestrator", () => {
     expect(harness.jobs.admitDoxabotJob).toHaveBeenCalledWith(
       expect.objectContaining({ baselineVersionId: null, baselineRevision: null }),
     );
+  });
+
+  test("ignores a pull request of an imported site", async () => {
+    const harness = createHarness(createAutomationContext({ isImported: true }));
+
+    await expect(harness.orchestrator.process(pullRequestDelivery({
+      deliveryId: "delivery-imported",
+    }))).resolves.toEqual({ outcome: "ignored", reason: "import_not_adopted" });
+    expect(harness.jobs.admitDoxabotJob).not.toHaveBeenCalled();
   });
 
   test("still waits for the first publish before any preview", async () => {

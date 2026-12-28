@@ -77,6 +77,8 @@ export function projectCrumbs(pathname: string, projectId: string, isPagePending
       return ["AI assistant"]
     case "requests":
       return ["Requests"]
+    case "import":
+      return ["Import"]
     case "settings":
       return rest[1] === "approvals" ? ["Settings", "Agent approvals"] : ["Settings"]
     default:

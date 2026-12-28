@@ -1,4 +1,5 @@
 import type { ProseComponentMap } from "../render/runtime-mdx-content";
+import { createAccordion } from "./accordion";
 import {
   createCard,
   CardGrid,
@@ -6,18 +7,21 @@ import {
   type IconResolver,
   type ImageUrlResolver,
 } from "./card";
+import { Column, Columns } from "./columns";
 import { Embed } from "./embed";
 import { createFileTree, type FileTreeIcons } from "./file-tree";
+import { createBadge, createInlineIcon, TextStyle } from "./inline";
 import { ProseLink, type ProseLinkComponent } from "./link";
 import { Note } from "./note";
 import { Step, StepItem } from "./step";
+import { createTooltip } from "./tooltip";
 
 export interface CreateProseComponentsOptions {
   /** Link used inside prose. Defaults to a plain anchor. */
   link?: ProseLinkComponent;
   /** Maps a card's `image` URL to the URL on the host's site. Defaults to no change. */
   resolveImageUrl?: ImageUrlResolver;
-  /** Resolves a card's `icon` name. Defaults to no icon. */
+  /** Resolves the `icon` name of a card, an accordion, a badge or an `<Icon>`. Defaults to no icon. */
   resolveIcon?: IconResolver;
   /** Corner marker drawn on an external card. */
   externalIcon?: IconComponent;
@@ -34,7 +38,8 @@ export interface CreateProseComponentsOptions {
  * Builds the prose component map.
  *
  * The shared entries are the ones whose appearance defines a documentation
- * page: notes, cards, steps, and video embeds. Anything a host renders
+ * page: notes, cards, columns, steps, accordions, text styles, tooltips, and
+ * video embeds. Anything a host renders
  * differently — an interactive component, a highlighter, an API block —
  * arrives through `overrides`, so a host extends the map without editing
  * this package.
@@ -49,6 +54,7 @@ export function createProseComponents({
 }: CreateProseComponentsOptions = {}): ProseComponentMap {
   return {
     a: link,
+    Accordion: createAccordion(resolveIcon),
     Card: createCard({
       link,
       resolveImageUrl,
@@ -56,10 +62,16 @@ export function createProseComponents({
       ExternalIcon: externalIcon,
     }),
     CardGrid,
+    Badge: createBadge(resolveIcon),
+    Column,
+    Columns,
     Embed,
+    Icon: createInlineIcon(resolveIcon),
     Note,
     Step,
     StepItem,
+    TextStyle,
+    Tooltip: createTooltip(link),
     ...(fileTreeIcons ? createFileTree(fileTreeIcons) : {}),
     ...overrides,
   };

@@ -15,11 +15,13 @@ export function ContentEmptyState({ projectId }: { projectId: string }) {
         <ContentEmptySkeleton />
       ) : runningGenerationId === null ? (
         <EmptyState
+          className="max-w-md"
           title="No documentation yet"
           description="Generate documentation first. The editor works on the published version."
         />
       ) : (
         <EmptyState
+          className="max-w-md"
           title="Generating your docs"
           description="Doxabot is writing your docs. Your pages appear here when the generation is done."
           action={(

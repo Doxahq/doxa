@@ -16,6 +16,11 @@ export const DOMAIN_CHECK_SCHEDULE = {
   newPendingIntervalMs: 5 * MINUTE_MS - MINUTE_MS,
   /** An older pending domain probably waits for DNS records: check it hourly. */
   oldPendingIntervalMs: HOUR_MS - MINUTE_MS,
+  /**
+   * A domain with a prepared certificate waits for the CNAME change of the
+   * customer. It is checked on every run, so Doxa sees the change in minutes.
+   */
+  newPreparedAgeMs: 30 * 24 * HOUR_MS,
   /** A live domain is checked daily, so a removed DNS record reports itself. */
   verifiedIntervalMs: 24 * HOUR_MS - MINUTE_MS,
   batchSize: 20,
@@ -28,6 +33,7 @@ export function dueDomainWindows(now: Date): DueDomainWindows {
     newPendingCreatedAfter: before(DOMAIN_CHECK_SCHEDULE.newPendingAgeMs),
     newPendingCheckedBefore: before(DOMAIN_CHECK_SCHEDULE.newPendingIntervalMs),
     oldPendingCheckedBefore: before(DOMAIN_CHECK_SCHEDULE.oldPendingIntervalMs),
+    newPreparedCreatedAfter: before(DOMAIN_CHECK_SCHEDULE.newPreparedAgeMs),
     verifiedCheckedBefore: before(DOMAIN_CHECK_SCHEDULE.verifiedIntervalMs),
     limit: DOMAIN_CHECK_SCHEDULE.batchSize,
   };

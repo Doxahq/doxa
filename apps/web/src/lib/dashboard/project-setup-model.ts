@@ -9,6 +9,8 @@ export interface SetupFacts {
   hasFinishedGeneration: boolean
   hasAgentAccess: boolean
   hasCustomDomain: boolean
+  /** The site came from a docs import. Doxabot cannot run there, so its steps are left out. */
+  isImported?: boolean
 }
 
 export type SetupStepStatus = "done" | "skipped" | "current" | "upcoming"
@@ -24,6 +26,8 @@ export interface SetupStep {
 function isFinished(step: Pick<SetupStep, "status">): boolean {
   return step.status === "done" || step.status === "skipped"
 }
+
+const DOXABOT_STEPS: ReadonlySet<SetupStepId> = new Set(["repository", "instructions", "generation"])
 
 /** The steps in order. The first step that is neither done nor skipped is the current one. */
 export function buildSetupSteps(facts: SetupFacts, skipped: ReadonlySet<SetupStepId>): SetupStep[] {
@@ -69,7 +73,8 @@ export function buildSetupSteps(facts: SetupFacts, skipped: ReadonlySet<SetupSte
   ]
 
   let hasCurrent = false
-  return definitions.map(({ done, ...step }) => {
+  const shown = facts.isImported ? definitions.filter((step) => !DOXABOT_STEPS.has(step.id)) : definitions
+  return shown.map(({ done, ...step }) => {
     if (done) return { ...step, status: "done" }
     if (step.optional && skipped.has(step.id)) return { ...step, status: "skipped" }
     if (hasCurrent) return { ...step, status: "upcoming" }

@@ -11,27 +11,20 @@ import type { CSSProperties } from "react"
  * lookup table can be missed. A missed class puts the row flush left, which is
  * the fault this scale exists to prevent.
  */
-export type ContentRowDepth = 0 | 1 | 2
+export type ContentRowDepth = number
 
-const ROW_INDENT_REM: Record<ContentRowDepth, number> = {
-  0: 0.625,
-  1: 2,
-  2: 3.375,
-}
-
-/** The depth of the rows nested inside a row at this depth. */
-export const CONTENT_ROW_CHILD_DEPTH: Record<ContentRowDepth, ContentRowDepth> = {
-  0: 1,
-  1: 2,
-  2: 2,
-}
+/** The indents of a section, a group and a page in a group. */
+const ROW_INDENT_REM = [0.625, 2, 3.375] as const
+/** Rows below that take smaller steps, so the deepest ones still fit. */
+const NESTED_INDENT_STEP_REM = 0.875
 
 /**
  * Where the content of a row at this depth starts, in rem from the row's left
  * edge. The drop line and the carried row start here too.
  */
 export function contentRowIndentRem(depth: ContentRowDepth): number {
-  return ROW_INDENT_REM[depth]
+  const deepest = ROW_INDENT_REM.length - 1
+  return ROW_INDENT_REM[depth] ?? ROW_INDENT_REM[deepest] + (depth - deepest) * NESTED_INDENT_STEP_REM
 }
 
 /** Left padding for a row at this depth. */
@@ -46,5 +39,5 @@ export function contentRowIndent(depth: ContentRowDepth): CSSProperties {
  * without crossing an icon.
  */
 export function contentRowGuideOffset(depth: ContentRowDepth): CSSProperties {
-  return { left: `${ROW_INDENT_REM[depth] - ROW_INDENT_REM[0]}rem` }
+  return { left: `${contentRowIndentRem(depth) - ROW_INDENT_REM[0]}rem` }
 }

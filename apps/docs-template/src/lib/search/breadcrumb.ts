@@ -1,3 +1,8 @@
+import {
+  navAncestors,
+  navParents,
+} from "@doxahq/contracts/docs-navigation-tree";
+
 import type { Paths } from "@/src/lib/pageroutes";
 
 interface BreadcrumbInfo {
@@ -11,10 +16,10 @@ function isRoute(
   return "href" in node && "title" in node;
 }
 
-function isHeadingNode(
-  node: Paths
-): node is Extract<Paths, { heading: string }> {
-  return "heading" in node && !("title" in node);
+/** The text of a group or a parent page. */
+function nodeLabel(node: Paths): string | null {
+  if ("title" in node) return node.title;
+  return "heading" in node ? node.heading : null;
 }
 
 interface RouteWithIcon {
@@ -31,17 +36,16 @@ function walk(
   prefix: string,
   out: Map<string, BreadcrumbInfo>
 ) {
-  let currentHeading: string | null = null;
-  for (const node of nodes) {
-    if (isHeadingNode(node)) {
-      currentHeading = node.heading;
-      continue;
-    }
+  const parents = navParents(nodes);
+  for (const [index, node] of nodes.entries()) {
     if (!isRoute(node)) continue;
 
-    const trail = currentHeading
-      ? [...parentTrail, currentHeading]
-      : [...parentTrail];
+    const trail = [
+      ...parentTrail,
+      ...navAncestors(parents, index)
+        .reverse()
+        .flatMap((ancestor) => nodeLabel(nodes[ancestor]) ?? []),
+    ];
 
     const fullHref = `${prefix}${node.href}`;
     const typedNode = node as RouteWithIcon;

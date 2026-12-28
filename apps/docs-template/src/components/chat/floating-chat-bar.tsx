@@ -41,7 +41,7 @@ export function FloatingChatBar() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1.25rem+var(--docs-preview-bar-h))] z-40 flex justify-center px-4">
       <div
         ref={containerRef}
         onPointerEnter={preloadChatPanel}

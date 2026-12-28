@@ -6,6 +6,7 @@ import { ActiveGenerationConflictError } from "../../repositories/jobs";
 import { ProjectDeletionError } from "../../repositories/project-deletion";
 import { CreateProjectError } from "../../repositories/projects";
 import { DocsContentError } from "../docs-content/errors";
+import { DocsImportError } from "../docs-import/errors";
 import { DocsDomainProvisioningError } from "../docs-domain-lifecycle";
 import { billingRefusalActionError } from "./billing-refusal";
 import {
@@ -51,6 +52,7 @@ function describeServiceError(error: unknown): ApprovalRequestError | null {
   if (
     error instanceof ActionExecutionError ||
     error instanceof DocsContentError ||
+    error instanceof DocsImportError ||
     error instanceof CreateProjectError ||
     error instanceof ProjectDeletionError ||
     error instanceof CreateCustomDocsDomainError

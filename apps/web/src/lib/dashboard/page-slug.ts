@@ -48,7 +48,7 @@ export function pageHrefFromSlug(prefix: string, slug: string): string {
 export function pageSlugError(value: string): string | null {
   return DOCS_PAGE_SLUG_PATTERN.test(value.trim())
     ? null
-    : "Use lowercase letters, numbers, and single hyphens between words."
+    : "Use letters, numbers, hyphens, underscores and dots. Start each part with a letter or a number."
 }
 
 /**
@@ -76,7 +76,17 @@ export function followPageRename(
     ),
     navigation: overview.navigation.map((section) => ({
       ...section,
-      groups: section.groups.map((group) => ({ ...group, hrefs: group.hrefs.map(rename) })),
+      groups: section.groups.map((group) => ({
+        ...group,
+        hrefs: group.hrefs.map(rename),
+        ...(group.pageDepths
+          ? {
+              pageDepths: Object.fromEntries(
+                Object.entries(group.pageDepths).map(([href, depth]) => [rename(href), depth]),
+              ),
+            }
+          : {}),
+      })),
     })),
     working: { ...overview.working, editedHrefs: [...new Set(overview.working.editedHrefs.map(rename).concat(to))] },
   }

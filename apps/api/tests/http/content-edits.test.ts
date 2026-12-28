@@ -24,7 +24,7 @@ describe("raw config size limits", () => {
   test("checks escaped property names", () => {
     expect(
       containsOversizedConfig(
-        `{"c\\u006fnfig":{"name":"${"x".repeat(65536)}"}}`,
+        `{"c\\u006fnfig":{"name":"${"x".repeat(SITE_CONFIG_LIMITS.configBytes)}"}}`,
       ),
     ).toBe(true);
   });
@@ -36,7 +36,7 @@ describe("raw config size limits", () => {
             {
               type: "set_page_content",
               href: "/",
-              content: `"config": "${"x".repeat(65536)}"`,
+              content: `"config": "${"x".repeat(SITE_CONFIG_LIMITS.configBytes)}"`,
             },
           ],
         }),
@@ -46,7 +46,7 @@ describe("raw config size limits", () => {
   test("counts UTF-8 bytes rather than string length", () => {
     expect(
       containsOversizedConfig(
-        JSON.stringify({ config: { name: "界".repeat(24000) } }),
+        JSON.stringify({ config: { name: "界".repeat(Math.ceil(SITE_CONFIG_LIMITS.configBytes / 3)) } }),
       ),
     ).toBe(true);
   });
@@ -54,7 +54,7 @@ describe("raw config size limits", () => {
     const result = await parseContentEdits(
       new Request("https://api.test/edits", {
         method: "POST",
-        body: `{"config":{${" ".repeat(65536)}} INVALID`,
+        body: `{"config":{${" ".repeat(SITE_CONFIG_LIMITS.configBytes)}} INVALID`,
       }),
     );
     expect(result.ok).toBe(false);

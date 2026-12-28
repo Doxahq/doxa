@@ -118,6 +118,8 @@ Call the `get_account` tool once. Tell the user which account and permissions it
 2. If the list has the repository, call `create_project` with `source: "repository"`. Then call `start_generation`.
 3. If the list is empty, tell the user to install the GitHub App at `https://doxa.so/dashboard/projects/new`. To start without a repository, call `create_project` with `source: "example"`.
 
+If the docs already exist in GitBook or Mintlify, call `import_docs` with the address of the live docs or with their repository, instead of steps 2 and 3. If the result is not ready, call `get_import`.
+
 Some actions need approval from a person: publish, restore, generation, custom domains, and project delete. These tools return an approval link. Give the link to the user.
 
 ## Revoke the token

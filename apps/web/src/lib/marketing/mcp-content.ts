@@ -21,6 +21,7 @@ export const APPROVAL_DEFAULTS: ApprovalDefault[] = [
   { title: "Generate the docs", mode: "req" },
   { title: "Delete a project", mode: "req", note: "Can never be set to Allow" },
   { title: "Create a project", mode: "allow" },
+  { title: "Import docs", mode: "allow" },
   { title: "Check a custom domain", mode: "allow" },
   { title: "Cancel a generation", mode: "allow" },
 ]
@@ -36,13 +37,30 @@ const t = (name: string, gated = false) => (gated ? { name, gated } : { name })
 export const TOOL_GROUPS: ToolGroup[] = [
   {
     name: "Projects",
-    count: "05",
-    tools: [t("list_projects"), t("get_project"), t("create_project"), t("delete_project", true), t("list_github_repositories")],
+    count: "07",
+    tools: [
+      t("list_projects"),
+      t("get_project"),
+      t("create_project"),
+      t("import_docs"),
+      t("get_import"),
+      t("delete_project", true),
+      t("list_github_repositories"),
+    ],
   },
   {
     name: "Docs",
-    count: "06",
-    tools: [t("get_docs_structure"), t("read_page"), t("write_page"), t("edit_docs"), t("search_docs"), t("upload_asset")],
+    count: "08",
+    tools: [
+      t("get_docs_structure"),
+      t("read_page"),
+      t("write_page"),
+      t("edit_docs"),
+      t("search_docs"),
+      t("upload_asset"),
+      t("create_asset_upload"),
+      t("finish_asset_upload"),
+    ],
   },
   {
     name: "Branches",

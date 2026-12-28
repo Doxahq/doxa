@@ -42,6 +42,12 @@ export {
   type SidebarPosition,
 } from "./schema/layout";
 export { homePageSchema, resolveHomeHref } from "./schema/home-page";
+export { redirectsSchema, SITE_REDIRECT_LIMITS } from "./schema/redirects";
+export {
+  matchDocsRedirect,
+  resolveDocsRedirect,
+  type DocsRedirect,
+} from "./redirects";
 export { resolveSiteConfig, createDefaultSiteConfig } from "./resolve";
 export {
   toEditableSiteConfig,

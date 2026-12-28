@@ -57,6 +57,25 @@ export {
 export { createProseComponents, type CreateProseComponentsOptions } from "./components/registry";
 
 export { ProseLink, type ProseLinkComponent, type ProseLinkProps } from "./components/link";
+export {
+  Accordion,
+  ACCORDION_CLASS,
+  AccordionChevron,
+  createAccordion,
+  type AccordionProps,
+} from "./components/accordion";
+export { Column, Columns, type ColumnsProps } from "./components/columns";
+export {
+  createBadge,
+  createInlineIcon,
+  PROSE_COLORS,
+  TextStyle,
+  type BadgeProps,
+  type IconProps,
+  type ProseColor,
+  type TextStyleProps,
+} from "./components/inline";
+export { createTooltip, type TooltipProps } from "./components/tooltip";
 export { Embed, type EmbedProps } from "./components/embed";
 export { ProseTable } from "./components/table";
 export { Note, type NoteProps, type NoteVariant } from "./components/note";
@@ -82,6 +101,7 @@ export {
   CardGrid,
   createCard,
   type CardDependencies,
+  type CardGridProps,
   type CardProps,
   type CardVariant,
   type IconComponent,

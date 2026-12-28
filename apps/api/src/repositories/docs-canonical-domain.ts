@@ -45,6 +45,18 @@ export function isRoutableDomainRow(): SQL {
   )!;
 }
 
+/**
+ * SQL: the part of `waitsForDnsChange` (contracts) after verification: the
+ * certificate is prepared, and the hostname still opens the customer's old site.
+ */
+export function waitsForDnsChangeRow(): SQL {
+  // `is not distinct from`: the method of most rows is null.
+  return and(
+    sql`${schema.docsDomains.certificateMethod} is not distinct from 'txt'`,
+    eq(schema.docsDomains.routingStatus, "pending"),
+  )!;
+}
+
 /** SQL: the customer domain rows of `siteId` that work. */
 export function canonicalDomainCondition(siteId: AnyColumn | string): SQL {
   return and(

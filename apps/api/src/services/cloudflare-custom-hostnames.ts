@@ -1,4 +1,8 @@
-import type { DocsDomainSslValidationRecord, DocsDomainVerificationStatus } from "@doxahq/contracts";
+import type {
+  DocsDomainCertificateMethod,
+  DocsDomainSslValidationRecord,
+  DocsDomainVerificationStatus,
+} from "@doxahq/contracts";
 import type { DocsDomainProvisioningState } from "../repositories/docs-domains";
 
 export class CloudflareCustomHostnameError extends Error {
@@ -32,18 +36,40 @@ export class CloudflareCustomHostnamesClient {
     this.requestTimeoutMs = config.requestTimeoutMs ?? DEFAULT_CLOUDFLARE_REQUEST_TIMEOUT_MS;
   }
 
-  async create(hostname: string): Promise<DocsDomainProvisioningState> {
+  /** `certificateMethod` null uses the platform default. */
+  async create(
+    hostname: string,
+    certificateMethod: DocsDomainCertificateMethod | null,
+  ): Promise<DocsDomainProvisioningState> {
     const result = await this.requestCloudflareResult("POST", "/custom_hostnames", {
       hostname,
-      ssl: this.createSslConfiguration(),
+      ssl: this.createSslConfiguration(certificateMethod),
     });
 
-    return toProvisioningState(result);
+    return toProvisioningState(result, certificateMethod);
   }
 
-  async get(customHostnameId: string): Promise<DocsDomainProvisioningState> {
+  async get(
+    customHostnameId: string,
+    certificateMethod: DocsDomainCertificateMethod | null,
+  ): Promise<DocsDomainProvisioningState> {
     const result = await this.requestCloudflareResult("GET", `/custom_hostnames/${customHostnameId}`);
-    return toProvisioningState(result);
+    return toProvisioningState(result, certificateMethod);
+  }
+
+  /**
+   * Makes Cloudflare look for the DNS records now. Its own retries slow down
+   * to one in 4 hours, and it deletes a hostname after 7 days without success.
+   * An unchanged PATCH starts that schedule again.
+   */
+  async restartValidation(
+    customHostnameId: string,
+    certificateMethod: DocsDomainCertificateMethod,
+  ): Promise<DocsDomainProvisioningState> {
+    const result = await this.requestCloudflareResult("PATCH", `/custom_hostnames/${customHostnameId}`, {
+      ssl: this.createSslConfiguration(certificateMethod),
+    });
+    return toProvisioningState(result, certificateMethod);
   }
 
   async delete(customHostnameId: string): Promise<void> {
@@ -56,7 +82,7 @@ export class CloudflareCustomHostnamesClient {
   }
 
   private async requestCloudflareResult(
-    method: "GET" | "POST" | "DELETE",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     pathname: string,
     body?: unknown,
   ): Promise<Record<string, unknown>> {
@@ -97,9 +123,11 @@ export class CloudflareCustomHostnamesClient {
     return payload.result;
   }
 
-  private createSslConfiguration(): Record<string, unknown> {
+  private createSslConfiguration(
+    certificateMethod: DocsDomainCertificateMethod | null,
+  ): Record<string, unknown> {
     return {
-      method: this.sslMethod,
+      method: certificateMethod ?? this.sslMethod,
       type: "dv",
       settings: {
         min_tls_version: this.minTlsVersion,
@@ -179,7 +207,10 @@ function getCloudflareErrorMessage(payload: CloudflarePayload): string {
   return message ? `Cloudflare custom hostname provisioning failed: ${message}` : "Cloudflare custom hostname provisioning failed.";
 }
 
-function toProvisioningState(result: Record<string, unknown>): DocsDomainProvisioningState {
+function toProvisioningState(
+  result: Record<string, unknown>,
+  certificateMethod: DocsDomainCertificateMethod | null,
+): DocsDomainProvisioningState {
   const providerHostnameId = readString(result.id);
   if (!providerHostnameId) {
     throw new CloudflareCustomHostnameError("Cloudflare custom hostname response did not include an id.");
@@ -190,6 +221,7 @@ function toProvisioningState(result: Record<string, unknown>): DocsDomainProvisi
   const providerSslStatus = ssl ? readString(ssl.status) : null;
   const validationErrors = ssl ? readValidationErrors(ssl.validation_errors) : [];
   const verificationError = validationErrors.at(0) ?? null;
+  const preparesCertificate = certificateMethod === "txt";
 
   return {
     provider: "cloudflare",
@@ -199,11 +231,13 @@ function toProvisioningState(result: Record<string, unknown>): DocsDomainProvisi
     verificationStatus: toVerificationStatus({
       providerStatus,
       providerSslStatus,
-      verificationError,
+      // The records of a prepared certificate can come days later, and
+      // Cloudflare retries until then. So an error is not yet a failure.
+      verificationError: preparesCertificate ? null : verificationError,
     }),
     ownershipVerification: readOwnershipVerification(result.ownership_verification),
     ownershipVerificationHttp: readOwnershipVerificationHttp(result.ownership_verification_http),
-    sslValidationRecords: ssl ? readSslValidationRecords(ssl.validation_records) : [],
+    sslValidationRecords: ssl ? readCertificateRecords(ssl, preparesCertificate) : [],
     verificationError,
   };
 }
@@ -247,6 +281,38 @@ function readOwnershipVerificationHttp(value: unknown): DocsDomainProvisioningSt
     url: readString(record.http_url),
     body: readString(record.http_body),
   };
+}
+
+/**
+ * With `txt`, one delegation CNAME proves the domain now and at each renewal.
+ * Its name takes no TXT record next to it, so it replaces the one-time values.
+ */
+function readCertificateRecords(
+  ssl: Record<string, unknown>,
+  preparesCertificate: boolean,
+): DocsDomainSslValidationRecord[] {
+  const delegation = preparesCertificate ? readDelegationRecords(ssl.dcv_delegation_records) : [];
+  return delegation.length > 0 ? delegation : readSslValidationRecords(ssl.validation_records);
+}
+
+function readDelegationRecords(value: unknown): DocsDomainSslValidationRecord[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((entry) => {
+    const record = readRecord(entry);
+    const cname = record ? readString(record.cname) : null;
+    const cnameTarget = record ? readString(record.cname_target) : null;
+    if (!record || !cname || !cnameTarget) return [];
+    return [{
+      status: readString(record.status),
+      txtName: null,
+      txtValue: null,
+      httpUrl: null,
+      httpBody: null,
+      cname,
+      cnameTarget,
+    }];
+  });
 }
 
 function readSslValidationRecords(value: unknown): DocsDomainSslValidationRecord[] {

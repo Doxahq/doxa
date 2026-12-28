@@ -502,6 +502,49 @@ describe("steps", () => {
   })
 })
 
+describe("accordions", () => {
+  const source = [
+    '<Accordion title="Can I export?" defaultOpen>',
+    "",
+    "Yes, as *CSV*:",
+    "",
+    "* one file",
+    "",
+    '<Accordion title="And images?">',
+    "Also.",
+    "</Accordion>",
+    "",
+    "</Accordion>",
+    "",
+    '<Accordion title="Is it free?">Yes, for one site.</Accordion>',
+    "",
+  ].join("\n")
+
+  test("load as editable blocks and save back unchanged", () => {
+    const { editor, save } = load(source)
+    expect(editor.state.doc.childCount).toBe(2)
+    editor.state.doc.forEach((node) => expect(node.type.name).toBe("accordion"))
+    expect(() => editor.state.doc.check()).not.toThrow()
+    expect(save()).toBe(source)
+  })
+
+  test("a title typed in place changes only its own accordion", () => {
+    const { editor, save } = load(source)
+    // Titles in page order: the first accordion, the one inside it, the one-line one.
+    editor.chain().setTextSelection(positionOf(editor, "accordionTitle", 2) + 1).insertContent("Hey: ").run()
+    expect(save()).toBe(source.replace("Is it free?", "Hey: Is it free?"))
+  })
+
+  test("an edited body keeps the attributes and renders the same structure", () => {
+    const { editor, save } = load(source)
+    editor.chain().setTextSelection(positionOf(editor, "accordionBody") + 2).insertContent("Sure. ").run()
+    const saved = save()
+    expect(saved).toContain('<Accordion title="Can I export?" defaultOpen>')
+    expect(saved).toContain("Sure. Yes, as _CSV_:")
+    expect(findElement(parseRuntimeMdx(saved).nodes, "Accordion")?.props).toEqual({ title: "Can I export?", defaultOpen: true })
+  })
+})
+
 describe("tabs", () => {
   const source = [
     '<Tabs defaultValue="cloudflare" className="pt-5 pb-1">',
@@ -678,6 +721,12 @@ describe("empty-line hint", () => {
     }
     editor.commands.setTextSelection(3)
     expect(hints(editor)).toEqual([])
+  })
+
+  test("shows in an accordion's empty title", () => {
+    const { editor } = load("<Accordion>\n  Body.\n</Accordion>\n")
+    editor.commands.setTextSelection(2)
+    expect(hints(editor)).toEqual(["Accordion title"])
   })
 
   test("shows in a step's empty title and skips table cells", () => {

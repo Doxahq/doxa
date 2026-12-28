@@ -4,6 +4,7 @@ import {
   createRuntimeSearchDocument,
   compiledSearchIndexPathForPrefix,
   docsManifestSchema,
+  findPageCaseConflict,
   generationStateOwnerVersionId,
   hrefForSourcePath,
   normalizeHref,
@@ -34,10 +35,21 @@ describe("normalizeHref", () => {
     ["/", "/"],
     ["getting-started.mdx", "/getting-started"],
     ["docs\\install\\index.md", "/docs/install"],
-    ["/guides/configuration.tsx", "/guides/configuration"],
+    ["/guides/node.js", "/guides/node.js"],
+    ["/API/v1.2", "/API/v1.2"],
     ["///nested/path///", "/nested/path"],
   ])("normalizes %s to %s", (input, expected) => {
     expect(normalizeHref(input)).toBe(expected);
+  });
+});
+
+describe("findPageCaseConflict", () => {
+  test("finds two addresses that differ only by letter case", () => {
+    expect(findPageCaseConflict(["/api", "/guides/Setup", "/API"])).toEqual({
+      href: "/API",
+      conflictsWith: "/api",
+    });
+    expect(findPageCaseConflict(["/api", "/api", "/api/v1.2"])).toBeNull();
   });
 });
 
@@ -307,6 +319,59 @@ describe("createRuntimeDocsArtifacts", () => {
         JSON.parse(fileContent(bundle.files, "manifest.json")),
       ).success,
     ).toBe(true);
+  });
+
+  test("writes a navigation tree as it is and gives search its groups and parent pages", async () => {
+    const page = (route: string) => ({
+      title: route,
+      route,
+      content: `# ${route}\n\nText.\n`,
+    });
+    const guides = [
+      { title: "Welcome", href: "/" },
+      { heading: "Guides" },
+      { title: "Setup", href: "/setup", icon: "rocket" },
+      { title: "Mac", href: "/setup/mac", depth: 1 },
+      { heading: "Cloud", depth: 1 },
+      { title: "AWS v1.2", href: "/API/v1.2", depth: 1 },
+    ];
+    const bundle = await createRuntimeDocsArtifacts({
+      siteId: "site-1",
+      versionId: "version-1",
+      projectSlug: "example",
+      projectName: "Example",
+      pages: ["/", "/setup", "/setup/mac", "/API/v1.2", "/sdk"].map(page),
+      navigationTree: {
+        sections: [
+          { slug: "default", label: "Docs", nodes: guides },
+          { slug: "sdk", label: "SDK", nodes: [{ title: "Overview", href: "/sdk" }] },
+        ],
+      },
+    });
+    const file = (path: string) =>
+      JSON.parse(bundle.files.find((candidate) => candidate.path === path)?.content ?? "null");
+
+    expect(file("settings/documents.json")).toEqual(guides);
+    expect(file("settings/documents.sdk.json")).toEqual([{ title: "Overview", href: "/sdk" }]);
+    expect(file("settings/sections.json")).toEqual([
+      { slug: "default", label: "Docs", default: true },
+      { slug: "sdk", label: "SDK" },
+    ]);
+    expect(
+      file("search/index.json").documents.map(
+        (document: { slug: string; section: string; breadcrumb: string[] }) => [
+          document.slug,
+          document.section,
+          document.breadcrumb,
+        ],
+      ),
+    ).toEqual([
+      ["/", "default", []],
+      ["/setup", "default", ["Guides"]],
+      ["/setup/mac", "default", ["Guides", "Setup"]],
+      ["/API/v1.2", "default", ["Guides", "Cloud"]],
+      ["/sdk", "sdk", ["SDK"]],
+    ]);
   });
 
   test("writes the project playground feature setting", async () => {

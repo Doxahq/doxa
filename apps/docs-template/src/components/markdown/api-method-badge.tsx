@@ -10,7 +10,19 @@ const API_METHOD_STYLES = {
   DELETE: "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-400",
   HEAD: "border-muted-foreground/25 bg-muted text-muted-foreground",
   OPTIONS: "border-muted-foreground/25 bg-muted text-muted-foreground",
+  // An imported OpenAPI webhook: the API sends this request, so no reader calls it.
+  WEBHOOK:
+    "border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-400",
 } as const;
+
+type BadgeMethod = keyof typeof API_METHOD_STYLES;
+
+function badgeMethod(method: string): BadgeMethod | undefined {
+  return (
+    normalizeApiMethod(method) ??
+    (method.trim().toUpperCase() === "WEBHOOK" ? "WEBHOOK" : undefined)
+  );
+}
 
 export function ApiMethodBadge({
   method,
@@ -19,7 +31,7 @@ export function ApiMethodBadge({
   method: string;
   compact?: boolean;
 }) {
-  const normalizedMethod = normalizeApiMethod(method);
+  const normalizedMethod = badgeMethod(method);
   if (!normalizedMethod) return null;
 
   return (

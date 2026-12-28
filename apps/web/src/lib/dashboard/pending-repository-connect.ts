@@ -1,3 +1,5 @@
+import { clearPendingImport } from "~/lib/docs-import/pending-import"
+
 const STORAGE_KEY = "doxa:pending-repository-connect"
 
 /**
@@ -6,6 +8,8 @@ const STORAGE_KEY = "doxa:pending-repository-connect"
  * project, so the dashboard returns there to finish the connection.
  */
 export function writePendingRepositoryConnect(projectId: string): void {
+  // The last install that a person starts decides where GitHub returns.
+  clearPendingImport()
   try {
     sessionStorage.setItem(STORAGE_KEY, projectId)
   } catch {

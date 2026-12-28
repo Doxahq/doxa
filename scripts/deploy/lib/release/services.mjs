@@ -28,6 +28,7 @@ export const RELEASE_SERVICES = Object.freeze({
     target: { cwd: "apps/api", args: ["--config", "wrangler.docs-resolver.json", "--env", "production"] },
   },
   "try-proxy": { tier: 1, target: { cwd: "apps/try-proxy", args: [] } },
+  "site-reader": { tier: 1, target: { cwd: "apps/site-reader", args: [] } },
   "agent-container": { tier: 1, target: { cwd: "apps/agent-container", args: ["--env", "production"] } },
   // Tier 2: calls the resolver.
   "search-gateway": { tier: 2, target: { cwd: "apps/search-gateway", args: [] } },

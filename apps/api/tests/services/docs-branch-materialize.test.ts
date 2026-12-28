@@ -124,6 +124,26 @@ describe("branch tree validation and materialization", () => {
     ).toEqual([]);
   });
 
+  test("rejects two pages whose addresses differ only by letter case", async () => {
+    const { store, objects } = fixture();
+    const manifest = JSON.parse(objects.get(`${basePrefix}/manifest.json`)!);
+    manifest.pages.push(
+      { href: "/api", title: "API", sourcePath: "source/api/index.mdx" },
+      { href: "/API", title: "API", sourcePath: "source/API/index.mdx" },
+    );
+    objects.set(`${basePrefix}/manifest.json`, JSON.stringify(manifest));
+
+    expect(
+      await validateTree(new EffectiveTree(store, basePrefix, [])),
+    ).toContainEqual(
+      expect.objectContaining({
+        code: "page_case_conflict",
+        severity: "error",
+        params: { href: "/API", conflictsWith: "/api" },
+      }),
+    );
+  });
+
   test("a source file outside the manifest is an orphan warning", async () => {
     const { store } = fixture();
     const issues = await validateTree(

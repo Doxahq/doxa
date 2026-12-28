@@ -11,7 +11,7 @@ describe("isMarketingPath", () => {
   })
 
   it("does not match the always static pages, the app, its assets or look-alike paths", () => {
-    for (const path of ["/agent", "/mcp", "/about", "/legal", "/legal/terms", "/blog", "/blog/a-post", "/dashboard", "/login", "/signup", "/pricing-old", "/assets/app.js", "/_serverFn/x"]) {
+    for (const path of ["/agent", "/mcp", "/about", "/legal", "/legal/terms", "/blog", "/blog/a-post", "/import", "/migrate/gitbook", "/dashboard", "/login", "/signup", "/pricing-old", "/assets/app.js", "/_serverFn/x"]) {
       expect(isMarketingPath(path), path).toBe(false)
     }
   })

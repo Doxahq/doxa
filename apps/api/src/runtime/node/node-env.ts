@@ -6,6 +6,8 @@ import { S3R2Bucket, createR2S3Client } from "./bindings/r2-s3-bucket";
 import { ValkeyKvNamespace } from "./bindings/valkey-kv-namespace";
 import { createValkeyCronLock } from "./cron-lease";
 import type { WithCronLock } from "./cron";
+import { ChildProcessComparer } from "./docs-import/child-process-comparer";
+import { ChildProcessConverter } from "./docs-import/child-process-converter";
 import { ProcessImageWorker } from "./image-processing/process-image-worker";
 import { modelTokenBrokerFromVars } from "./model-access/model-token-broker-from-vars";
 import { billingConfigFor } from "../../services/billing/config";
@@ -31,6 +33,8 @@ export interface NodeEnv {
  *   MODEL_TOKEN_BROKER  Anthropic tokens from the task role, when federation is set up
  *   IMAGE_COMPRESSOR    sharp, in child processes
  *   SVG_CLEANER         the SVG cleaning, in the same child processes
+ *   DOCS_IMPORT_CONVERTER  the docs converter, in a child process without rights
+ *   DOCS_IMPORT_COMPARER   compares imported docs with the live site, in such a child too
  *   BILLING_PAYMENTS    Checkout, Portal, invoices, webhooks and billing jobs
  *   PRODUCT_ANALYTICS   PostHog, when POSTHOG_KEY is set
  *
@@ -69,6 +73,11 @@ export async function createNodeEnv(config: NodeServerConfig, vars: Record<strin
     ...createBridgedBindings(bridge),
     IMAGE_COMPRESSOR: imageWorker,
     SVG_CLEANER: imageWorker,
+    // The build writes this file next to server.mjs.
+    DOCS_IMPORT_CONVERTER: new ChildProcessConverter(
+      fileURLToPath(new URL("./docs-import/converter-child.mjs", import.meta.url)),
+    ),
+    DOCS_IMPORT_COMPARER: new ChildProcessComparer(fileURLToPath(new URL("./docs-import/compare-child.mjs", import.meta.url))),
     ...(modelTokenBroker ? { MODEL_TOKEN_BROKER: modelTokenBroker } : {}),
   };
 

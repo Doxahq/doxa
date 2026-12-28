@@ -46,6 +46,7 @@ export function createDocsDomainRoutes(): ApiApp {
           projectId,
           hostname: input.data.hostname,
           docsBaseDomain: context.env.DOCS_BASE_DOMAIN,
+          certificateMethod: input.data.certificateMethod,
         });
         return json({ domain }, { status: 201 });
       } catch (err) {
@@ -89,6 +90,7 @@ export function createDocsDomainRoutes(): ApiApp {
           userId,
           projectId,
           domainId: context.req.param("domainId"),
+          isRequested: true,
         });
         if (!domain) return notFound();
         return json({ domain });

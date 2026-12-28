@@ -49,6 +49,7 @@ describe("domain check schedule", () => {
     expect(minutesBefore(windows.newPendingCreatedAfter)).toBe(24 * 60);
     expect(minutesBefore(windows.newPendingCheckedBefore)).toBe(4);
     expect(minutesBefore(windows.oldPendingCheckedBefore)).toBe(59);
+    expect(minutesBefore(windows.newPreparedCreatedAfter)).toBe(30 * 24 * 60);
     expect(minutesBefore(windows.verifiedCheckedBefore)).toBe(24 * 60 - 1);
     expect(windows.limit).toBe(20);
   });
@@ -64,5 +65,17 @@ describe("domain check schedule", () => {
     expect(query.params).not.toContain("failed");
     expect(query.sql).toContain('"docs_domains"."provider_hostname_id" is not null');
     expect(query.sql).toContain('"docs_domains"."last_checked_at" is null');
+  });
+
+  test("does not leave a prepared domain to the daily check while it waits for its DNS change", () => {
+    const windows = dueDomainWindows(NOW);
+    const condition = dueDomainCondition(windows);
+    if (!condition) throw new Error("expected a condition");
+    const query = new PgDialect().sqlToQuery(condition);
+
+    expect(query.sql).toMatch(
+      /"provider_ssl_status" = \$\d+ and \("docs_domains"\."certificate_method" is not distinct from 'txt' and "docs_domains"\."routing_status" = \$\d+\) and \(\("docs_domains"\."created_at" > \$\d+ and "docs_domains"\."last_checked_at" <= \$\d+\) or "docs_domains"\."last_checked_at" <= \$\d+\)/,
+    );
+    expect(query.params).toContain(windows.newPreparedCreatedAfter.toISOString());
   });
 });

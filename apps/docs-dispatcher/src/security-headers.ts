@@ -36,6 +36,10 @@ export function withDocsSecurityHeaders(response: Response): Response {
  * secret, and strict-origin-when-cross-origin would send it to every
  * external link and embed.
  *
+ * A production `doxa.page` host that its owner hides gets only the robots
+ * header: its address is no secret. robots.txt stays open, because a crawler
+ * must fetch a page to see the header.
+ *
  * A response from `fetch()` or from a service binding has immutable headers,
  * so the headers go on a copy. The copy keeps the status and the body.
  */
@@ -43,17 +47,25 @@ export function withDocsPreviewSearchPolicy(
   response: Response,
   resolution: DocsDomainResolution | null | undefined,
 ): Response {
-  if (
-    resolution?.renderTarget !== "preview" &&
-    resolution?.renderTarget !== "generation_snapshot"
-  ) {
-    return response;
-  }
+  const isPreview =
+    resolution?.renderTarget === "preview" ||
+    resolution?.renderTarget === "generation_snapshot";
+  if (!isPreview && !isHiddenDoxaSubdomain(resolution)) return response;
 
   const result = new Response(response.body, response);
   result.headers.set("x-robots-tag", "noindex, nofollow");
-  result.headers.set("referrer-policy", "no-referrer");
+  if (isPreview) result.headers.set("referrer-policy", "no-referrer");
   return result;
+}
+
+/** The resolver sets the flag only on `<slug>.doxa.page`. A customer's own address is never hidden. */
+function isHiddenDoxaSubdomain(
+  resolution: DocsDomainResolution | null | undefined,
+): boolean {
+  return (
+    resolution?.hiddenFromSearchEngines === true &&
+    resolution.domainKind === "doxa_subdomain"
+  );
 }
 
 /**

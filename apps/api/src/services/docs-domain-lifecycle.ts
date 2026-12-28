@@ -1,5 +1,8 @@
 import {
   isCustomerDocsDomainKind,
+  preparesCertificateFirst,
+  waitsForDnsChange,
+  type DocsDomainCertificateMethod,
   type DocsDomainCollectionDto,
   type DocsDomainDto,
 } from "@doxahq/contracts";
@@ -28,6 +31,7 @@ import { toSafeErrorLog } from "../http/error-log";
 import type { ProductAnalytics } from "@doxahq/analytics";
 import { productAnalyticsOf } from "./analytics/product-analytics";
 import { parseDocsAddress } from "../utils/docs-address";
+import { isImportDomainLocked } from "./docs-import/domain-lock";
 
 export class DocsDomainProvisioningError extends Error {
   constructor(message: string, readonly status = 502) {
@@ -35,10 +39,17 @@ export class DocsDomainProvisioningError extends Error {
   }
 }
 
+/**
+ * After this time Cloudflare looks for missing records only every 4 hours, so
+ * the scheduled check asks for a new look itself.
+ */
+const SCHEDULED_RESTART_AFTER_MS = 24 * 60 * 60 * 1000;
+
 interface DocsDomainLifecycleDependencies {
   domainLimitPolicy?: DocsDomainLimitPolicy;
   domainNotifier?: DomainNotifier;
   analytics?: ProductAnalytics;
+  isDomainLocked?: (projectId: string) => Promise<boolean>;
 }
 
 export class DocsDomainLifecycleService {
@@ -51,6 +62,7 @@ export class DocsDomainLifecycleService {
   private readonly domainNotifier: DomainNotifier;
   private readonly analytics: ProductAnalytics;
   private readonly officialDocsProjectId: string | undefined;
+  private readonly isDomainLocked: (projectId: string) => Promise<boolean>;
 
   constructor(env: Env, dependencies: DocsDomainLifecycleDependencies = {}) {
     this.domains = new DocsDomainsRepository(env);
@@ -63,6 +75,8 @@ export class DocsDomainLifecycleService {
     this.domainLimitPolicy = dependencies.domainLimitPolicy ?? planSeamsFromEnv(env).docsDomainLimit;
     this.domainNotifier = dependencies.domainNotifier ?? domainNotifierFromEnv(env);
     this.analytics = dependencies.analytics ?? productAnalyticsOf(env);
+    this.isDomainLocked =
+      dependencies.isDomainLocked ?? ((projectId) => isImportDomainLocked(env, projectId));
   }
 
   /** False in an environment without Cloudflare custom hostnames, such as local development. */
@@ -76,7 +90,7 @@ export class DocsDomainLifecycleService {
 
     const customDomainLimit = await this.domainLimitPolicy.getLimit(input);
     return {
-      domains: domains.map((domain) => this.withDnsRecord(domain)),
+      domains: await this.withDnsRecords(input.projectId, domains),
       customDomainLimit,
     };
   }
@@ -90,6 +104,8 @@ export class DocsDomainLifecycleService {
     projectId: string;
     hostname: string;
     docsBaseDomain?: string;
+    /** `txt` prepares the certificate before the CNAME record changes. */
+    certificateMethod?: DocsDomainCertificateMethod;
   }): Promise<DocsDomainDto> {
     const address = parseDocsAddress(input.hostname);
     if (!address) throw new CreateCustomDocsDomainError("invalid_hostname");
@@ -99,7 +115,9 @@ export class DocsDomainLifecycleService {
       // A subpath has no DNS record and no certificate here. The customer adds
       // the proxy rule next, and then the route check connects it.
       return this.domains.createSubpath({
-        ...input,
+        userId: input.userId,
+        projectId: input.projectId,
+        docsBaseDomain: input.docsBaseDomain,
         hostname: address.hostname,
         basePath: address.basePath,
         customDomainLimit,
@@ -123,8 +141,11 @@ export class DocsDomainLifecycleService {
     if (!this.customHostnames) return this.withDnsRecord(domain);
 
     try {
-      const provisioning = await this.customHostnames.create(domain.hostname);
-      const routing = await this.checkRoutingIfReady(domain.hostname, provisioning);
+      const provisioning = await this.customHostnames.create(
+        domain.hostname,
+        input.certificateMethod ?? null,
+      );
+      const routing = await this.checkRoutingIfReady(domain, provisioning);
       return await this.applyProvisioningOrThrow({
         userId: input.userId,
         projectId: input.projectId,
@@ -146,6 +167,8 @@ export class DocsDomainLifecycleService {
     userId: string;
     projectId: string;
     domainId: string;
+    /** A person or an agent asks, probably after a DNS change: look for the records now. */
+    isRequested?: boolean;
   }): Promise<DocsDomainDto | null> {
     const domain = await this.domains.getForProject(input);
     if (!domain) return null;
@@ -159,8 +182,13 @@ export class DocsDomainLifecycleService {
     if (this.customHostnamesConfigurationError) throw this.customHostnamesConfigurationError;
     if (!this.customHostnames) throw createMissingCloudflareConfigError();
 
-    const provisioning = await this.customHostnames.get(domain.providerHostnameId);
-    const routing = await this.checkRoutingIfReady(domain.hostname, provisioning);
+    const provisioning = await this.readProvisioning(
+      this.customHostnames,
+      domain,
+      domain.providerHostnameId,
+      input.isRequested ?? false,
+    );
+    const routing = await this.checkRoutingIfReady(domain, provisioning);
     const refreshed = await this.applyProvisioningOrThrow({
       userId: input.userId,
       projectId: input.projectId,
@@ -170,6 +198,32 @@ export class DocsDomainLifecycleService {
     });
     await this.reportCheck(input, domain, refreshed);
     return refreshed;
+  }
+
+  /** Reads the state at Cloudflare. For a prepared certificate it can also start a new look for the records. */
+  private async readProvisioning(
+    customHostnames: CloudflareCustomHostnamesClient,
+    domain: DocsDomainDto,
+    providerHostnameId: string,
+    isRequested: boolean,
+  ): Promise<DocsDomainProvisioningState> {
+    const certificateMethod = domain.certificateMethod ?? null;
+    const current = await customHostnames.get(providerHostnameId, certificateMethod);
+    // A ready certificate with a waiting hostname means that Cloudflare must
+    // see the CNAME change itself. Until it does, visitors get an error.
+    const isDue =
+      isRequested ||
+      current.providerSslStatus === "active" ||
+      Date.now() - Date.parse(domain.createdAt) >= SCHEDULED_RESTART_AFTER_MS;
+    if (certificateMethod !== "txt" || !isDue || !canRestartValidation(current)) return current;
+
+    try {
+      return await customHostnames.restartValidation(providerHostnameId, certificateMethod);
+    } catch (err) {
+      // The state that Cloudflare just gave is still correct.
+      console.warn("Docs domain validation restart failed.", toSafeErrorLog(err));
+      return current;
+    }
   }
 
   private async refreshSubpath(
@@ -191,7 +245,7 @@ export class DocsDomainLifecycleService {
     before: DocsDomainDto,
     after: DocsDomainDto,
   ): Promise<void> {
-    await this.notifyVerificationChange(input.projectId, before, after);
+    await this.notifyOutcomeChange(input.projectId, before, after);
     this.reportVerified(input, before, after);
   }
 
@@ -204,15 +258,15 @@ export class DocsDomainLifecycleService {
     this.analytics.capture({ name: "custom_domain_verified", distinctId: input.userId, properties: {}, groups: { project: input.projectId } });
   }
 
-  /** Emails the domain managers when verification ends: verified (live) or failed. */
-  private async notifyVerificationChange(projectId: string, before: DocsDomainDto, after: DocsDomainDto): Promise<void> {
-    if (before.verificationStatus === after.verificationStatus) return;
-    if (after.verificationStatus !== "verified" && after.verificationStatus !== "failed") return;
+  /** Emails the domain managers when the setup ends: live or failed. */
+  private async notifyOutcomeChange(projectId: string, before: DocsDomainDto, after: DocsDomainDto): Promise<void> {
+    const status = setupOutcome(after);
+    if (status === null || status === setupOutcome(before)) return;
     await this.domainNotifier.statusChanged({
       projectId,
       domainId: after.id,
       hostname: docsDomainAddress(after),
-      status: after.verificationStatus === "verified" ? "active" : "failed",
+      status,
       failureReason: after.verificationError,
       changedAt: new Date(),
     });
@@ -276,18 +330,42 @@ export class DocsDomainLifecycleService {
     );
   }
 
-  private checkRoutingIfReady(
-    hostname: string,
+  private async checkRoutingIfReady(
+    domain: DocsDomainDto,
     provisioning: DocsDomainProvisioningState,
   ): Promise<DocsDomainRoutingState> {
     if (provisioning.verificationStatus !== "verified") {
-      return Promise.resolve(createPendingDocsDomainRoutingState());
+      return createPendingDocsDomainRoutingState();
     }
 
-    return this.routingProbe.check(hostname);
+    const routing = await this.routingProbe.check(domain.hostname);
+    // The hostname still opens the old site until its CNAME record changes.
+    // So a prepared domain fails only after a check passed once.
+    const isBeforeDnsChange =
+      preparesCertificateFirst(domain) && domain.routingStatus === "pending";
+    return isBeforeDnsChange && routing.status === "failed"
+      ? { ...createPendingDocsDomainRoutingState(), checkedAt: routing.checkedAt }
+      : routing;
   }
 
-  private withDnsRecord(domain: DocsDomainDto): DocsDomainDto {
+  private async withDnsRecord(domain: DocsDomainDto): Promise<DocsDomainDto> {
+    const [withRecord] = await this.withDnsRecords(domain.projectId, [domain]);
+    return withRecord!;
+  }
+
+  private async withDnsRecords(projectId: string, domains: DocsDomainDto[]): Promise<DocsDomainDto[]> {
+    const isLocked =
+      this.customDomainCnameTarget !== null &&
+      domains.some(isBeforeCnameChange) &&
+      (await this.isDomainLocked(projectId));
+    return domains.map((domain) =>
+      isLocked && isBeforeCnameChange(domain)
+        ? { ...domain, dnsRecord: null, dnsLocked: true }
+        : this.withCnameRecord(domain),
+    );
+  }
+
+  private withCnameRecord(domain: DocsDomainDto): DocsDomainDto {
     if (domain.kind !== "custom_domain" || !this.customDomainCnameTarget) {
       return {
         ...domain,
@@ -305,6 +383,38 @@ export class DocsDomainLifecycleService {
       },
     };
   }
+}
+
+/**
+ * The end of a setup, for the email. A prepared certificate is not the end:
+ * the domain is live only after its CNAME record changed.
+ */
+function setupOutcome(domain: DocsDomainDto): "active" | "failed" | null {
+  if (domain.verificationStatus === "failed") return "failed";
+  if (domain.verificationStatus !== "verified" || waitsForDnsChange(domain)) return null;
+  return "active";
+}
+
+/** False for a domain whose CNAME record already points to Doxa: a lock there would only hide the fix. */
+function isBeforeCnameChange(domain: DocsDomainDto): boolean {
+  return (
+    domain.kind === "custom_domain" &&
+    (domain.verificationStatus !== "verified" || waitsForDnsChange(domain))
+  );
+}
+
+/**
+ * True while Cloudflare waits for a DNS record. It is false while the
+ * certificate is being issued, and also for one-time TXT values: a restart can
+ * replace the value that the customer just added.
+ */
+function canRestartValidation(state: DocsDomainProvisioningState): boolean {
+  if (state.providerSslStatus === "active") return state.providerStatus !== "active";
+  if (state.providerSslStatus === "validation_timed_out") return true;
+  return (
+    state.providerSslStatus === "pending_validation" &&
+    state.sslValidationRecords.some((record) => record.cname)
+  );
 }
 
 /** The row can be deleted while a check runs. */

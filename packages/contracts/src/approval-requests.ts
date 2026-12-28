@@ -37,6 +37,7 @@ export const AGENT_ACTION_KINDS = [
   "domain.add",
   "domain.remove",
   "project.create",
+  "project.import",
   "project.delete",
   "generation.start",
   "generation.cancel",
@@ -77,7 +78,7 @@ export const approvalRequestInputsSchema = z.record(
 export const approvalRequestSummarySchema = z
   .object({
     id: z.uuid(),
-    /** Null only for `project.create`. */
+    /** Null only for `project.create` and `project.import`. */
     projectId: z.uuid().nullable(),
     actionKind: z.string().min(1),
     /** False when a release removed the action kind of this row. */

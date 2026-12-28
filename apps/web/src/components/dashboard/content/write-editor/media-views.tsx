@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Embed } from "@doxahq/docs-prose"
-import { resolveEmbedUrl } from "@doxahq/mdx-runtime"
+import { imageOptionProps, resolveEmbedUrl, splitImageOptions } from "@doxahq/mdx-runtime"
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react"
 import { ImageOff, ImagePlus, Loader2, PlayCircle, X } from "lucide-react"
 
@@ -25,7 +25,10 @@ export function ImageView({ node, editor, selected, getPos, deleteNode }: ReactN
   const alt = String(node.attrs.alt ?? "")
   const uploadId = (node.attrs.uploadId as string | null) ?? null
   const preview = uploadPreview(editor, uploadId)
-  const source = useImageSource(src)
+  // The size and place of the image stand at the end of its address.
+  const { url: address, options } = splitImageOptions(src)
+  const { style } = imageOptionProps(options)
+  const source = useImageSource(address)
   const url = preview ?? source.url
   const editable = editor.isEditable
 
@@ -62,7 +65,7 @@ export function ImageView({ node, editor, selected, getPos, deleteNode }: ReactN
       <div contentEditable={false}>
         <p className="relative">
           {url ? (
-            <img src={url} alt={alt} title={node.attrs.title ?? undefined} draggable={false} />
+            <img src={url} alt={alt} title={node.attrs.title ?? undefined} style={style} draggable={false} />
           ) : (
             <span className="not-prose flex h-40 flex-col items-center justify-center gap-2 border border-dashed border-border text-sm text-muted-foreground">
               {source.failed ? <ImageOff className="size-5" /> : <Loader2 className="size-5 animate-spin" />}

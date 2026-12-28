@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { DOCS_NAV_MAX_DEPTH } from "./docs-navigation-tree";
+
 export const DOCS_PRERENDER_SCHEMA_VERSION = 1 as const;
 
 export const DOCS_PRERENDER_LIMITS = {
@@ -55,16 +57,21 @@ type DocsIconName = z.infer<typeof docsIconNameSchema>;
 // docs-template drift test pins this list to @doxahq/mdx-runtime exports.
 export const PUBLIC_RUNTIME_MDX_ELEMENT_NAMES = [
   "a",
+  "Accordion",
   "ApiEndpoint",
   "ApiParam",
   "ApiParams",
   "ApiRequestExample",
   "ApiResponseExample",
+  "Badge",
   "blockquote",
   "br",
   "Card",
   "CardGrid",
   "code",
+  "Column",
+  "Columns",
+  "del",
   "Embed",
   "em",
   "File",
@@ -77,7 +84,9 @@ export const PUBLIC_RUNTIME_MDX_ELEMENT_NAMES = [
   "h5",
   "h6",
   "hr",
+  "Icon",
   "img",
+  "input",
   "li",
   "Mermaid",
   "Note",
@@ -95,8 +104,10 @@ export const PUBLIC_RUNTIME_MDX_ELEMENT_NAMES = [
   "TabsTrigger",
   "tbody",
   "td",
+  "TextStyle",
   "th",
   "thead",
+  "Tooltip",
   "tr",
   "ul",
 ] as const;
@@ -268,10 +279,13 @@ type PublicNavNode =
       badge?: string;
       noLink?: true;
       heading?: string;
+      depth?: number;
       items?: PublicNavNode[];
     }
-  | { heading: string }
+  | { heading: string; depth?: number }
   | { spacer: true };
+
+const navDepthSchema = z.number().int().min(1).max(DOCS_NAV_MAX_DEPTH);
 
 const navNodeSchema: z.ZodType<PublicNavNode> = z.lazy(() =>
   z.union([
@@ -283,10 +297,13 @@ const navNodeSchema: z.ZodType<PublicNavNode> = z.lazy(() =>
         badge: z.string().optional(),
         noLink: z.literal(true).optional(),
         heading: z.string().optional(),
+        depth: navDepthSchema.optional(),
         items: z.array(navNodeSchema).optional(),
       })
       .strict(),
-    z.object({ heading: z.string() }).strict(),
+    z
+      .object({ heading: z.string(), depth: navDepthSchema.optional() })
+      .strict(),
     z.object({ spacer: z.literal(true) }).strict(),
   ]),
 );
@@ -299,6 +316,7 @@ const navPageSchema = z
     badge: z.string().optional(),
     noLink: z.literal(true).optional(),
     heading: z.string().optional(),
+    depth: navDepthSchema.optional(),
     items: z.array(navNodeSchema).optional(),
   })
   .strict();

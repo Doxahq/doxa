@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
       { destinationHref: location.publicHref, preload }
     );
 
-    return requireDocsPageData(data, location.search);
+    return requireDocsPageData(data, location);
   },
   preload: true,
   staleTime: Infinity,

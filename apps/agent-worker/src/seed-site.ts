@@ -1,5 +1,6 @@
 import type { SeedSite } from "@doxahq/contracts";
 import { relativeNavigationPathForSection } from "@doxahq/contracts/docs-branches";
+import { navGroups, navNodeDepth } from "@doxahq/contracts/docs-navigation-tree";
 import { normalizeHref, parseDocsManifestText } from "@doxahq/docs-engine";
 
 type SeedSection = SeedSite["sections"][number];
@@ -130,17 +131,42 @@ async function readSections(
   );
 }
 
-/** Headings and pages, with legacy nested items flattened in order. */
+/**
+ * Headings and pages in one flat list. The planner reads the group of a page
+ * from the last heading before it, so a group that goes on after a nested one
+ * gets its heading again.
+ */
 function navigationNodes(values: readonly unknown[]): SeedNode[] {
-  return values.flatMap((value): SeedNode[] => {
+  const nodes = readNodes(values);
+  const groups = navGroups(nodes);
+  let openGroup: number | null = null;
+  return nodes.flatMap(({ depth: _depth, ...node }, index): SeedNode[] => {
+    if ("heading" in node) {
+      openGroup = index;
+      return [node];
+    }
+    const group = groups[index] ?? null;
+    const heading = group === null ? undefined : nodes[group];
+    if (group === openGroup || !heading || !("heading" in heading)) return [node];
+    openGroup = group;
+    return [{ heading: heading.heading }, node];
+  });
+}
+
+/** The nodes with their depth, with legacy nested items flattened in order. */
+function readNodes(
+  values: readonly unknown[],
+): Array<SeedNode & { depth?: number }> {
+  return values.flatMap((value): Array<SeedNode & { depth?: number }> => {
     if (!isRecord(value)) return [];
-    const nested = Array.isArray(value.items) ? navigationNodes(value.items) : [];
+    const nested = Array.isArray(value.items) ? readNodes(value.items) : [];
+    const depth = navNodeDepth(value);
     if (typeof value.heading === "string" && value.heading.trim()) {
-      return [{ heading: value.heading }, ...nested];
+      return [{ heading: value.heading, depth }, ...nested];
     }
     if (typeof value.href === "string" && value.href.startsWith("/")) {
       const title = typeof value.title === "string" ? value.title : "";
-      return [{ title, href: normalizeHref(value.href) }, ...nested];
+      return [{ title, href: normalizeHref(value.href), depth }, ...nested];
     }
     return nested;
   });

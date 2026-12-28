@@ -61,6 +61,7 @@ Starts the Doxa local development stack with prefixed logs:
   - docs runtime Worker on http://localhost:8788
   - shared docs renderer on http://<project>.localhost:3002
   - API playground gateway on http://127.0.0.1:8792, for "Try it" on the renderer
+  - site reader Worker on http://127.0.0.1:8794, which reads live docs sites for an import
   - docs chat gateway on http://127.0.0.1:8793, for the chat on the renderer
   - agent container on http://localhost:8789
   - MCP server Worker on http://localhost:8791/mcp
@@ -136,6 +137,8 @@ check_dev_ports() {
   require_port_available "web" 3001
   require_port_available "API" 8787
   require_port_available "API inspector" 9230
+  require_port_available "site reader" 8794
+  require_port_available "site reader inspector" 9237
 
   if [ "$API_RUNTIME" = "node" ]; then
     require_port_available "API origin" 8786
@@ -792,6 +795,10 @@ if [ "$API_RUNTIME" = "node" ]; then
   wait_for_http_service "API origin" "http://localhost:8786/health" 90 "localhost:8786"
 fi
 export API_WRANGLER_CONFIG
+
+# The import reads live docs sites only through the site reader. The API, or
+# the edge with --api-node, finds it through the Wrangler dev registry.
+start_service "site-reader" "$MAGENTA" "pnpm --filter @doxahq/site-reader dev"
 
 if [ "$WITH_AGENT" -eq 1 ]; then
   start_service "platform" "$BLUE" 'pnpm --filter @doxahq/api exec wrangler dev --config "$API_WRANGLER_CONFIG" --config "$AGENT_WORKER_CONFIG_FILE" --config "$EMAIL_WORKER_CONFIG_FILE" --port 8787 --inspector-port 9230 --persist-to ../../.wrangler/state'

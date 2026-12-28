@@ -10,6 +10,7 @@ import {
 } from "./generation-reviews";
 import { siteConfigSchema } from "@doxahq/site-config";
 import { projectEntitlementsSchema } from "./entitlements";
+import { docsImportPreviewSchema } from "./docs-import-preview";
 import { isDocsSiteUrl, MAX_DOCS_ADDRESS_LENGTH } from "./docs-public-url";
 import {
   docsSearchIndexKeySchema,
@@ -56,6 +57,7 @@ import type {
 
 export * from "./docs-content";
 export * from "./docs-domain-dns-host";
+export * from "./docs-domain-setup";
 export * from "./doxabot";
 export * from "./doxabot-instructions";
 export * from "./doxabot-instruction-screening";
@@ -428,6 +430,8 @@ export const generationActionBlockedReasonSchema = z.enum([
   "base_not_production",
   /** Pull request previews are not available for the project. */
   "previews_unavailable",
+  /** The site came from a docs import, and a generation would rewrite its pages. */
+  "import_not_adopted",
   /** The repository is larger than the limit for generations. */
   "repository_too_large",
   /**
@@ -662,7 +666,19 @@ export const docsDomainSslValidationRecordSchema = z.object({
   txtValue: z.string().nullable(),
   httpUrl: z.string().nullable(),
   httpBody: z.string().nullable(),
+  /**
+   * The record that lets Cloudflare validate the certificate, now and at each
+   * renewal. Only for the `txt` certificate method.
+   */
+  cname: z.string().nullable().optional(),
+  cnameTarget: z.string().nullable().optional(),
 });
+
+/**
+ * `txt` validates the certificate with DNS records that do not move the site,
+ * so it is ready before the CNAME record changes. `http` validates it after.
+ */
+export const docsDomainCertificateMethodSchema = z.enum(["txt", "http"]);
 
 export const docsDomainDnsRecordSchema = z.object({
   type: z.literal("CNAME"),
@@ -690,7 +706,14 @@ export const docsDomainSchema = z.object({
   ownershipVerificationHttp:
     docsDomainOwnershipVerificationHttpSchema.nullable(),
   sslValidationRecords: z.array(docsDomainSslValidationRecordSchema),
+  /** Null uses the platform default. */
+  certificateMethod: docsDomainCertificateMethodSchema.nullable().optional(),
   dnsRecord: docsDomainDnsRecordSchema.nullable(),
+  /**
+   * True while old URLs of an imported site do not resolve. `dnsRecord` is
+   * null then, so the live site cannot move before its links work.
+   */
+  dnsLocked: z.boolean().optional(),
   verificationError: z.string().nullable(),
   routingStatus: docsDomainRoutingStatusSchema,
   routingHttpStatus: z.number().int().min(100).max(599).nullable(),
@@ -734,11 +757,25 @@ export const docsDomainResolutionSchema = docsHostResolutionSchema.extend({
    * `canonicalHostname`.
    */
   canonicalUrl: docsSiteUrlSchema.optional(),
+  /**
+   * Set only on the production `<slug>.doxa.page` hostname of a site that its
+   * owner hides from search engines: the dispatcher answers with a `noindex`
+   * header there. Never on a custom domain or a subpath. It must not reach a
+   * cache key: see `withoutSearchTarget`.
+   */
+  hiddenFromSearchEngines: z.boolean().optional(),
+  /**
+   * Set only on the generation preview of an unclaimed public import: the
+   * page shows which repository it is a copy of.
+   */
+  importPreview: docsImportPreviewSchema.optional(),
 });
 
 /** `hostname` is a hostname (`docs.example.com`) or an address with a path (`example.com/docs`). */
 export const createDocsDomainInputSchema = z.object({
   hostname: z.string().trim().min(1).max(MAX_DOCS_ADDRESS_LENGTH),
+  /** `txt` when the hostname has a live site now. Not used for a path. */
+  certificateMethod: docsDomainCertificateMethodSchema.optional(),
 });
 
 const uuidSchema = z.string().uuid();
@@ -1376,6 +1413,9 @@ export type DocsDomainOwnershipVerificationHttp = z.infer<
 >;
 export type DocsDomainSslValidationRecord = z.infer<
   typeof docsDomainSslValidationRecordSchema
+>;
+export type DocsDomainCertificateMethod = z.infer<
+  typeof docsDomainCertificateMethodSchema
 >;
 export type DocsDomainDnsRecord = z.infer<typeof docsDomainDnsRecordSchema>;
 export type DocsDomainDto = z.infer<typeof docsDomainSchema>;

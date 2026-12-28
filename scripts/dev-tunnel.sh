@@ -75,6 +75,9 @@ ingress:
     path: ^/projects.*$
     service: ${DOXA_API_ORIGIN}
   - hostname: ${DOXA_DEV_HOSTNAME}
+    path: ^/imports(?:/.*)?$
+    service: ${DOXA_API_ORIGIN}
+  - hostname: ${DOXA_DEV_HOSTNAME}
     path: ^/jobs.*$
     service: ${DOXA_API_ORIGIN}
   - hostname: ${DOXA_DEV_HOSTNAME}

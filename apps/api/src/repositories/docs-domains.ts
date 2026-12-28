@@ -1,9 +1,10 @@
-import { and, asc, count, eq, inArray, or } from "drizzle-orm";
+import { and, asc, count, eq, inArray, not, or } from "drizzle-orm";
 import { PlanLimitError } from "@doxahq/billing";
 import { createDb, schema } from "@doxahq/db";
 import { readDocsSearchTarget } from "../services/docs-search/site-provider";
 import { createDocsProxyHostname } from "@doxahq/contracts/docs-public-url";
 import type {
+  DocsDomainCertificateMethod,
   DocsDomainDto,
   DocsDomainProvider,
   DocsDomainResolution,
@@ -27,6 +28,7 @@ import {
   isCanonicalDomain,
   isCustomerDomainRow,
   isRoutableDomainRow,
+  waitsForDnsChangeRow,
 } from "./docs-canonical-domain";
 
 export const RETIRED_DOCS_BASE_DOMAINS = ["docs.doxa.so"] as const;
@@ -121,6 +123,7 @@ export class DocsDomainsRepository {
     /** The one project that can connect the official docs host; see `OFFICIAL_DOCS_HOSTNAME`. */
     officialDocsProjectId?: string;
     customDomainLimit: number;
+    certificateMethod?: DocsDomainCertificateMethod;
   }): Promise<DocsDomainDto> {
     const normalizedHostname = validateCustomDocsHostname({
       hostname: input.hostname,
@@ -135,6 +138,7 @@ export class DocsDomainsRepository {
       hostname: normalizedHostname,
       kind: "custom_domain",
       status: "disabled",
+      certificateMethod: input.certificateMethod,
       takenError: "hostname_taken",
     });
   }
@@ -181,6 +185,7 @@ export class DocsDomainsRepository {
       publicUrl?: string;
       kind: "custom_domain" | "subpath";
       status: DocsDomainStatus;
+      certificateMethod?: DocsDomainCertificateMethod;
       takenError: CreateCustomDocsDomainErrorCode;
     },
   ): Promise<DocsDomainDto> {
@@ -218,7 +223,8 @@ export class DocsDomainsRepository {
 
   /**
    * The customer address that each project shows as its docs URL: a working
-   * subpath first, then the oldest verified custom domain.
+   * subpath first, then the oldest verified custom domain. A domain that waits
+   * for its DNS change still opens the old site, so it does not count.
    */
   async listPreferredAddresses(
     projectIds: string[],
@@ -237,7 +243,10 @@ export class DocsDomainsRepository {
           inArray(schema.docsDomains.projectId, projectIds),
           isRoutableDomainRow(),
           or(
-            eq(schema.docsDomains.kind, "custom_domain"),
+            and(
+              eq(schema.docsDomains.kind, "custom_domain"),
+              not(waitsForDnsChangeRow()),
+            ),
             and(
               eq(schema.docsDomains.kind, "subpath"),
               eq(schema.docsDomains.routingStatus, "healthy"),
@@ -608,6 +617,7 @@ function toDocsDomainDto(domain: DocsDomainRow): DocsDomainDto {
           }
         : null,
     sslValidationRecords: domain.sslValidationRecords ?? [],
+    certificateMethod: domain.certificateMethod,
     dnsRecord: null,
     verificationError: domain.verificationError,
     routingStatus: domain.routingStatus,

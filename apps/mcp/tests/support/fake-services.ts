@@ -12,11 +12,13 @@ import {
 import {
   branchList,
   branchStatus,
+  docsImport,
   domainCollection,
   GENERATION_ID,
   generationDetail,
   generationJob,
   GITHUB_REPOSITORIES,
+  IMPORT_ID,
   jobEvents,
   overview,
   pageDetail,
@@ -163,6 +165,12 @@ export function createFakeServices(
       },
       async listEvents() {
         return jobEvents(25);
+      },
+    },
+    imports: {
+      async findOwn({ id, userId }) {
+        record("imports.findOwn", userId, null);
+        return id === IMPORT_ID && userId === "owner-user" ? docsImport("ready") : null;
       },
     },
     teams: {

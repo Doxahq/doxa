@@ -79,6 +79,32 @@ Fill OAuth secrets in `apps/api/.dev.vars`. Real project generation should use
 staging/production. `GENERATION_MODE=starter-dev` is only for explicit local
 smoke tests and must not be used for real projects.
 
+## Typesense
+
+Typesense is off in local development. Sites use browser search, and the docs
+chat has no index to search. To turn it on, set these in `apps/api/.dev.vars`
+and start `pnpm dev` again:
+
+```txt
+SEARCH_TYPESENSE_ENABLED=true
+SEARCH_TYPESENSE_HOST=http://localhost:8108
+SEARCH_TYPESENSE_WRITE_KEY=local-typesense-key
+SEARCH_TYPESENSE_SEARCH_KEY=local-typesense-key
+```
+
+These values fit a local container:
+
+```bash
+docker run -d --name doxa-typesense -p 127.0.0.1:8108:8108 \
+  typesense/typesense:30.2 --data-dir /tmp --api-key=local-typesense-key
+```
+
+For a hosted cluster, set its host as a full `https://` origin, with its keys.
+Do not use the production cluster for normal work. A local publish writes its
+search index there, and the local cleanup deletes indexes there.
+
+Production does not set `SEARCH_TYPESENSE_ENABLED`. Unset means on.
+
 ## Local Cloudflare Tunnel
 
 Use a locally-managed Cloudflare Tunnel when testing OAuth through

@@ -11,7 +11,7 @@ import { LazyCodeEditor, preloadCodeEditor } from "~/components/code-editor/lazy
 import { Select, TextArea, TextInput } from "~/components/dashboard/content/site-settings/fields/controls"
 import { EmbedLinkField, ImageDropzone } from "~/components/dashboard/content/write-editor/media-views"
 import { ToolbarButton } from "~/components/dashboard/content/write-editor/selection-toolbar"
-import { EMBED_URL_PROP, NOTE_PROPS, readProp, writeProp, type PropField } from "~/lib/editor/component-props"
+import { ACCORDION_OPEN_PROP, EMBED_URL_PROP, NOTE_PROPS, readProp, writeProp, type PropField } from "~/lib/editor/component-props"
 import { formatOutline, parseOutline } from "~/lib/editor/file-tree-outline"
 import { canUploadImages, uploadIntoImage } from "~/lib/editor/image-upload"
 import type { FileTreeItem, MdxAttribute } from "~/lib/editor/mdx-document"
@@ -23,6 +23,7 @@ const COMPONENT_LABELS: Record<string, string> = {
   callout: "Note",
   table: "Table",
   steps: "Steps",
+  accordion: "Accordion",
   tabs: "Tabs",
   fileTree: "File tree",
   mermaid: "Diagram",
@@ -97,7 +98,7 @@ function childAtCursor(state: EditorState, containerPos: number): { index: numbe
 /**
  * The bar at the top left of the component the cursor is in, where every
  * editor menu sits: a note's type and title, a table's rows and columns, the
- * steps and tabs, an image's file and alt text, a video's link, and the
+ * steps and tabs, whether an accordion starts open, an image's file and alt text, a video's link, and the
  * source of a file tree or a diagram. It mounts outside the site canvas, so
  * it keeps the dashboard look. It stays out of the way of a text selection,
  * which has its own bar.
@@ -248,6 +249,8 @@ export function ComponentToolbar({ editor, appendTo }: { editor: Editor; appendT
               <TableControls editor={editor} />
             ) : target.type === "steps" ? (
               <StepsControls editor={editor} pos={target.pos} />
+            ) : target.type === "accordion" ? (
+              <AccordionControls editor={editor} pos={target.pos} attributes={(target.attrs.attributes ?? []) as MdxAttribute[]} />
             ) : target.type === "tabs" ? (
               <TabsControls editor={editor} pos={target.pos} />
             ) : target.type === "image" ? (
@@ -372,6 +375,20 @@ function StepsControls({ editor, pos }: { editor: Editor; pos: number }) {
         − Step
       </ToolbarButton>
     </>
+  )
+}
+
+/** Whether the accordion is open when a reader opens the page. */
+function AccordionControls({ editor, pos, attributes }: { editor: Editor; pos: number; attributes: MdxAttribute[] }) {
+  const startsOpen = readProp(attributes, ACCORDION_OPEN_PROP) === true
+  return (
+    <ToolbarButton
+      label="Open when the page loads"
+      active={startsOpen}
+      onClick={() => setAttribute(editor, pos, "attributes", writeProp(attributes, ACCORDION_OPEN_PROP, !startsOpen))}
+    >
+      Starts open
+    </ToolbarButton>
   )
 }
 

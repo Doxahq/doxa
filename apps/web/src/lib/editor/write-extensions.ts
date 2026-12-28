@@ -5,6 +5,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { ContainerKeys } from "~/lib/editor/container-keys"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import StarterKit from "@tiptap/starter-kit"
+import { ACCORDION_CLASS } from "@doxahq/docs-prose"
 
 /** Top-level node types that can carry a `blockId` back to their source text. */
 const BLOCK_TYPES = [
@@ -19,6 +20,7 @@ const BLOCK_TYPES = [
   "blockquote",
   "table",
   "steps",
+  "accordion",
   "tabs",
   "fileTree",
   "mermaid",
@@ -27,9 +29,9 @@ const BLOCK_TYPES = [
   "mdxBlock",
 ]
 
-/** The blocks a step or a tab can hold. */
+/** The blocks a step, an accordion or a tab can hold. */
 const CONTAINER_CONTENT =
-  "(paragraph | heading | bulletList | orderedList | codeBlock | callout | blockquote | table | cardGroup | steps | tabs | fileTree | mermaid | image | embed)+"
+  "(paragraph | heading | bulletList | orderedList | codeBlock | callout | blockquote | table | cardGroup | steps | accordion | tabs | fileTree | mermaid | image | embed)+"
 
 export const EMPTY_BLOCK_PLACEHOLDER = "Type '/' for commands, or just start writing"
 
@@ -194,6 +196,73 @@ const StepBody = Node.create({
   },
   renderHTML({ HTMLAttributes }) {
     return ["div", mergeAttributes(HTMLAttributes, { "data-step-body": "" }), 0]
+  },
+})
+
+/**
+ * An `<Accordion>`. Its title is typed in place, and its body always shows in
+ * the editor, also when it starts closed on the site.
+ */
+const Accordion = Node.create({
+  name: "accordion",
+  group: "block",
+  content: "accordionTitle accordionBody",
+  isolating: true,
+  defining: true,
+  addAttributes() {
+    return {
+      attributes: { default: [], rendered: false },
+      /** True for one written on one line: `<Accordion title="…">text</Accordion>`. */
+      inline: { default: false, rendered: false },
+    }
+  },
+  parseHTML() {
+    return [{ tag: "div[data-accordion]" }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-accordion": "" }), 0]
+  },
+})
+
+/** An accordion's title: the `title` attribute, in the place of the site's `<summary>`. */
+const AccordionTitle = Node.create({
+  name: "accordionTitle",
+  content: "text*",
+  marks: "",
+  defining: true,
+  parseHTML() {
+    return [{ tag: "div[data-accordion-title]" }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "div",
+      // The left padding leaves the room of the site's arrow and its gap.
+      mergeAttributes(HTMLAttributes, { "data-accordion-title": "", class: `${ACCORDION_CLASS.title} pl-9.5 sm:pl-10` }),
+      0,
+    ]
+  },
+  addKeyboardShortcuts() {
+    return {
+      // Enter in a title moves to the body instead of splitting it.
+      Enter: ({ editor }) => {
+        const { $from } = editor.state.selection
+        if ($from.parent.type.name !== "accordionTitle") return false
+        return editor.commands.setTextSelection($from.after() + 2)
+      },
+    }
+  },
+})
+
+/** An accordion's body, with the markup of the site's. */
+const AccordionBody = Node.create({
+  name: "accordionBody",
+  content: CONTAINER_CONTENT,
+  defining: true,
+  parseHTML() {
+    return [{ tag: "div[data-accordion-body]" }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-accordion-body": "", class: ACCORDION_CLASS.body }), 0]
   },
 })
 
@@ -411,6 +480,7 @@ const CodeBlockWithMeta = CodeBlock.extend({
 const PLACEHOLDERS: Record<string, string> = {
   paragraph: EMPTY_BLOCK_PLACEHOLDER,
   stepTitle: "Step title",
+  accordionTitle: "Accordion title",
 }
 
 /** Lines inside these hold one short value, where the block hint is noise. */
@@ -418,7 +488,7 @@ const NO_HINT_PARENTS = new Set(["tableCell", "tableHeader"])
 
 /**
  * The hint on the empty line that holds the cursor, at any depth: a top-level
- * line, a line in a note, a step or a tab, or a step's title.
+ * line, a line in a note, a step or a tab, or the title of a step or an accordion.
  *
  * TipTap's placeholder reaches nested lines only in its incremental mode, which
  * leaves the hint behind on the lines the cursor passes with the arrow keys.
@@ -458,6 +528,7 @@ export interface WriteNodeViews {
   mdxBlock?: NodeViewRenderer
   steps?: NodeViewRenderer
   stepItem?: NodeViewRenderer
+  accordion?: NodeViewRenderer
   tabs?: NodeViewRenderer
   fileTree?: NodeViewRenderer
   mermaid?: NodeViewRenderer
@@ -493,6 +564,9 @@ export function createWriteExtensions(views: WriteNodeViews = {}, extra: AnyExte
     withView(StepItem, views.stepItem),
     StepTitle,
     StepBody,
+    withView(Accordion, views.accordion),
+    AccordionTitle,
+    AccordionBody,
     withView(Tabs, views.tabs),
     TabItem,
     withView(FileTree, views.fileTree),

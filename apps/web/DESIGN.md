@@ -243,7 +243,8 @@ few accents that appear carry real meaning.
 
 Two surfaces share one token system:
 
-- **Marketing** (`/`, `/pricing`, `/mcp`, `/about`, `/changelog`;
+- **Marketing** (`/`, `/pricing`, `/mcp`, `/about`, `/changelog`, `/import`,
+  `/migrate/*`;
   `components/marketing/**`) — the v11 site from the Claude Design canvas: a
   black ground, Geist Mono display, Geist body, JetBrains Mono labels, a
   centred 1200px column with dashed guide lines and "+" joints, the WebGL
@@ -348,9 +349,10 @@ Spacing follows Tailwind's 4px unit. The dashboard is a fixed three-zone shell.
   in strong text; parent items hide below 1280px), an optional status such as
   the editor's save state, then actions and a "more" menu.
 - **Content column** — **always centred and constrained**: `PageBody` wraps page
-  content in `mx-auto max-w-3xl`, and pages lead with `PageHeading` (mono label,
-  26px title, muted description). Do not render dashboard content flush-left or
-  full-bleed.
+  content in `mx-auto max-w-6xl` (1152px), the one width of every dashboard
+  page, and pages lead with `PageHeading` (mono label, 26px title, muted
+  description). Do not give a page its own `max-w-*`, and do not render
+  dashboard content flush-left or full-bleed.
 - **Editor column** — Write mode: 720px column, 56px top padding, "On this
   page" outline (200px, sticky) to the right, hidden under 1240px and in focus
   mode. Split mode: the MDX source on the left, the rendered preview in a
@@ -405,7 +407,7 @@ Reuse these before writing new markup. Layout kit lives in
   (`background`) text; `outline` = `card` bg + hairline border; `ghost` =
   transparent + muted text. All sentence-case sans, icon-leading, square.
 - **DashboardHeader** — the sticky title bar (title + optional tabs + actions).
-- **PageBody** — the centred `max-w-3xl` content column. Every page uses it.
+- **PageBody** — the centred `max-w-6xl` content column, one width for all pages. Every page uses it.
 - **SectionLabel** — uppercase-mono foreground heading above a block; keep it
   slightly prominent (`text-sm`, bold) so section starts are easy to scan.
 - **SectionDescription** — gray sans copy under a section label; keep it less

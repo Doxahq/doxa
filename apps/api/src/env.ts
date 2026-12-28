@@ -4,8 +4,11 @@ import type { DocsCacheInvalidationRpc, GenerateJobMessage } from "@doxahq/contr
 import type { AgentContainerBinding, GenerationMode } from "@doxahq/generation";
 import type { PrerenderQueueRpc } from "@doxahq/contracts/docs-prerender-tasks";
 import type { EmailQueueMessage } from "@doxahq/email";
+import type { SiteReaderRpc } from "@doxahq/docs-import/site";
 import type { ModelTokenBroker } from "./services/model-access/model-token-broker";
 import type { ImageCompressor } from "./services/site-assets/image-compression";
+import type { DocsImportConverter } from "./services/docs-import/converter";
+import type { DocsPageComparer } from "./services/docs-import/page-comparer";
 import type { SvgCleaner } from "./services/site-assets/image-content";
 import type { BillingPaymentsBinding } from "./services/billing/payments-port";
 import type { ProductAnalyticsBinding } from "./services/analytics/product-analytics";
@@ -34,7 +37,25 @@ export interface Env extends AuthEnv, AnalyticsEnv {
   IMAGE_COMPRESSOR?: ImageCompressor;
   /** Only the Node origin has it. Elsewhere the Worker's CPU limit bounds a parse. */
   SVG_CLEANER?: SvgCleaner;
+  /**
+   * Converts imported docs in a child process without rights. Only the Node
+   * origin has it. Without it, the converter runs in place.
+   */
+  DOCS_IMPORT_CONVERTER?: DocsImportConverter;
+  /** Compares imported docs with the live site, in a child process like the converter. */
+  DOCS_IMPORT_COMPARER?: DocsPageComparer;
+  /**
+   * The `SiteReader` entrypoint of `doxa-site-reader`: every request to a docs
+   * site that a person names goes through it, never through `fetch` here. The
+   * Node origin reaches it through the edge bridge.
+   */
+  SITE_READER?: SiteReaderRpc;
   DATABASE_URL?: string;
+  /**
+   * Optional. Unset means on, as in production. The local default in
+   * wrangler.json is `false`. When set, only `true` turns Typesense on.
+   */
+  SEARCH_TYPESENSE_ENABLED?: string;
   /** The search cluster. Without both, every site stays on browser search. */
   SEARCH_TYPESENSE_HOST?: string;
   /** Scoped to `s_*` collections. It never leaves the API. */

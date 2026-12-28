@@ -33,7 +33,7 @@ describe("CloudflareCustomHostnamesClient", () => {
       apiToken: "token-1",
       zoneId: "zone-1",
     });
-    const provisioning = await client.create("docs.example.com");
+    const provisioning = await client.create("docs.example.com", null);
 
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.cloudflare.com/client/v4/zones/zone-1/custom_hostnames",
@@ -99,7 +99,7 @@ describe("CloudflareCustomHostnamesClient", () => {
       zoneId: "zone-1",
     });
 
-    await expect(client.get("hostname-1")).resolves.toMatchObject({
+    await expect(client.get("hostname-1", null)).resolves.toMatchObject({
       verificationStatus: "verified",
     });
   });
@@ -119,7 +119,7 @@ describe("CloudflareCustomHostnamesClient", () => {
       zoneId: "zone-1",
     });
 
-    await expect(client.create("docs.example.com")).rejects.toMatchObject({
+    await expect(client.create("docs.example.com", null)).rejects.toMatchObject({
       message: "Cloudflare custom hostname provisioning failed: Authentication error",
       status: 403,
     });
@@ -137,7 +137,7 @@ describe("CloudflareCustomHostnamesClient", () => {
       zoneId: "zone-1",
       requestTimeoutMs: 1_000,
     });
-    const result = expect(client.get("hostname-1")).rejects.toMatchObject({
+    const result = expect(client.get("hostname-1", null)).rejects.toMatchObject({
       message: "Cloudflare custom hostname provisioning timed out.",
       status: 504,
     });
@@ -164,6 +164,81 @@ describe("CloudflareCustomHostnamesClient", () => {
 
     await expect(client.delete("hostname-1")).resolves.toBeUndefined();
   });
+
+  test("asks for TXT validation of one domain, whatever the platform default is", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ success: true, result: createPreparedHostname(), errors: [] }));
+    const client = new CloudflareCustomHostnamesClient({ apiToken: "token-1", zoneId: "zone-1", sslMethod: "http" });
+
+    const provisioning = await client.create("docs.example.com", "txt");
+
+    expect(readRequestBody(fetchMock)).toEqual({
+      hostname: "docs.example.com",
+      ssl: { method: "txt", type: "dv", wildcard: false, settings: { min_tls_version: "1.2" } },
+    });
+    // The delegation CNAME replaces the one-time TXT value: both use one name.
+    expect(provisioning.sslValidationRecords).toEqual([
+      {
+        status: "pending",
+        txtName: null,
+        txtValue: null,
+        httpUrl: null,
+        httpBody: null,
+        cname: "_acme-challenge.docs.example.com",
+        cnameTarget: "docs.example.com.0123abcd.dcv.cloudflare.com",
+      },
+    ]);
+  });
+
+  test("falls back to the TXT value when Cloudflare gives no delegation record", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      success: true,
+      result: createCloudflareHostname({ id: "hostname-1", status: "pending", sslStatus: "pending_validation" }),
+      errors: [],
+    }));
+    const client = new CloudflareCustomHostnamesClient({ apiToken: "token-1", zoneId: "zone-1" });
+
+    await expect(client.get("hostname-1", "txt")).resolves.toMatchObject({
+      sslValidationRecords: [{ txtName: "_acme-challenge.docs.example.com", txtValue: "ssl-token" }],
+    });
+  });
+
+  test("ignores the delegation record of a domain with the platform default", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ success: true, result: createPreparedHostname(), errors: [] }));
+    const client = new CloudflareCustomHostnamesClient({ apiToken: "token-1", zoneId: "zone-1" });
+
+    const { sslValidationRecords } = await client.get("hostname-1", null);
+
+    expect(sslValidationRecords).toEqual([
+      { status: "pending", txtName: "_acme-challenge.docs.example.com", txtValue: "ssl-token", httpUrl: null, httpBody: null },
+    ]);
+  });
+
+  test("a validation error fails a default domain, but a prepared one keeps waiting", async () => {
+    const result = createPreparedHostname({ validation_errors: [{ message: "CAA records block issuance." }] });
+    fetchMock.mockImplementation(async () => jsonResponse({ success: true, result, errors: [] }));
+    const client = new CloudflareCustomHostnamesClient({ apiToken: "token-1", zoneId: "zone-1" });
+
+    await expect(client.get("hostname-1", null)).resolves.toMatchObject({ verificationStatus: "failed" });
+    await expect(client.get("hostname-1", "txt")).resolves.toMatchObject({
+      verificationStatus: "pending",
+      verificationError: "CAA records block issuance.",
+    });
+  });
+
+  test("restarts validation with an unchanged PATCH", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ success: true, result: createPreparedHostname(), errors: [] }));
+    const client = new CloudflareCustomHostnamesClient({ apiToken: "token-1", zoneId: "zone-1" });
+
+    await client.restartValidation("hostname-1", "txt");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.cloudflare.com/client/v4/zones/zone-1/custom_hostnames/hostname-1",
+      expect.objectContaining({ method: "PATCH" }),
+    );
+    expect(readRequestBody(fetchMock)).toEqual({
+      ssl: { method: "txt", type: "dv", wildcard: false, settings: { min_tls_version: "1.2" } },
+    });
+  });
 });
 
 describe("createCloudflareCustomHostnamesClient", () => {
@@ -177,6 +252,26 @@ describe("createCloudflareCustomHostnamesClient", () => {
     );
   });
 });
+
+/** A `txt` hostname, as the Cloudflare API reference documents it. */
+function createPreparedHostname(ssl: Record<string, unknown> = {}): Record<string, unknown> {
+  const hostname = createCloudflareHostname({ id: "hostname-1", status: "pending", sslStatus: "pending_validation" });
+  return {
+    ...hostname,
+    ssl: {
+      ...(hostname.ssl as Record<string, unknown>),
+      method: "txt",
+      dcv_delegation_records: [
+        {
+          status: "pending",
+          cname: "_acme-challenge.docs.example.com",
+          cname_target: "docs.example.com.0123abcd.dcv.cloudflare.com",
+        },
+      ],
+      ...ssl,
+    },
+  };
+}
 
 function createCloudflareHostname(input: {
   id: string;

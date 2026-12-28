@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { docsAssetContentTypeSchema } from "./docs-assets";
+import { DOCS_PAGE_SLUG_PATTERN } from "./docs-content";
 import {
   branchNameSchema,
   branchRefSchema,
@@ -110,9 +111,11 @@ export const renameDocsBranchInputSchema = z
 export const conflictResolutionSchema = z.enum(["mine", "main"]);
 const pageConflictKeySchema = z
   .string()
-  .regex(
-    /^page:\/(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*)?$/,
-  );
+  .startsWith("page:/")
+  .refine((key) => {
+    const slug = key.slice("page:/".length);
+    return slug === "" || DOCS_PAGE_SLUG_PATTERN.test(slug);
+  }, "invalid_page_key");
 export const conflictKeySchema = z.union([
   z.literal("structure"),
   z.literal("site_settings"),

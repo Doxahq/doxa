@@ -16,6 +16,12 @@ export {
   type RuntimeMdxHeading,
 } from "./headings";
 export {
+  imageOptionProps,
+  splitImageOptions,
+  withImageOptions,
+  type ImageOptions,
+} from "./image-options";
+export {
   createRuntimeMdxCodeBlock,
   parseRuntimeMdx,
   readStringLiteral,

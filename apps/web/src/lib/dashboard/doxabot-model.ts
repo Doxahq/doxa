@@ -49,6 +49,12 @@ const unavailableContent: Record<
     description:
       "Automatic documentation updates are paused across Doxa. Your saved setting will be preserved.",
   },
+  import_not_adopted: {
+    statusLabel: "Unavailable",
+    statusTone: "muted",
+    title: "Doxabot does not work on an imported site yet",
+    description: "It would rewrite the pages that you imported. You can edit them in the editor.",
+  },
   initial_generation_required: {
     statusLabel: "Setup required",
     statusTone: "warning",

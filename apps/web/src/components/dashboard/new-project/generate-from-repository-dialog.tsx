@@ -19,6 +19,7 @@ import {
 import { Input } from "~/components/ui/input"
 import { Skeleton } from "~/components/ui/skeleton"
 import { useGenerateFromRepository } from "~/lib/dashboard/use-generate-from-repository"
+import { clearPendingImport } from "~/lib/docs-import/pending-import"
 import {
   useRefreshGitHubRepositories,
   type RepositoryListRefresh,
@@ -229,7 +230,7 @@ function GenerateFromRepositoryForm({
       <DialogFooter>
         {github.isConnected ? (
           <Button variant="ghost" size="sm" className="sm:mr-auto" asChild>
-            <a href={github.githubInstallUrl}>
+            <a href={github.githubInstallUrl} onClick={clearPendingImport}>
               <Link2 aria-hidden="true" />
               Repository not listed? Manage GitHub access
             </a>
@@ -332,7 +333,7 @@ function ConnectGitHubPanel({ installUrl }: { installUrl: string }) {
         </p>
       </div>
       <Button asChild>
-        <a href={installUrl}>
+        <a href={installUrl} onClick={clearPendingImport}>
           <Github aria-hidden="true" />
           Connect GitHub
         </a>

@@ -5,6 +5,7 @@ import { cn } from "../lib/cn";
 export type NoteVariant = "note" | "success" | "warning" | "danger";
 
 export interface NoteProps {
+  /** The bold first line. An empty title draws no such line, only the text. */
   title?: string;
   type?: NoteVariant;
   children?: ReactNode;
@@ -26,10 +27,11 @@ export function Note({ children, title = "Note", type = "note" }: NoteProps) {
       // the next note in a row of notes.
       className={cn(
         "my-5 rounded-md border px-3 py-0.5 text-sm tracking-wide sm:px-3.5",
+        !title && "[&>:first-child]:mt-2.5 [&>:last-child]:mb-2.5",
         VARIANT_CLASS[type] ?? VARIANT_CLASS.note,
       )}
     >
-      <p className="-mb-3 text-sm font-semibold">{title}:</p>
+      {title ? <p className="-mb-3 text-sm font-semibold">{title}:</p> : null}
       {children}
     </div>
   );

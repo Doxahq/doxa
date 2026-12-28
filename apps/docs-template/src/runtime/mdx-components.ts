@@ -35,7 +35,7 @@ export function Card({
   icon,
   children,
 }: PropsWithChildren<{
-  title: string;
+  title?: string;
   description?: string;
   href?: string;
   icon?: string;
@@ -46,7 +46,7 @@ export function Card({
     icon
       ? React.createElement("span", { className: "doxa-card-icon" }, icon)
       : null,
-    React.createElement("strong", null, title),
+    title ? React.createElement("strong", null, title) : null,
     description ? React.createElement("p", null, description) : null,
     children
   );
@@ -54,8 +54,55 @@ export function Card({
   return href ? React.createElement(RuntimeLink, { href }, body) : body;
 }
 
+export function Accordion({
+  title = "Details",
+  defaultOpen = false,
+  children,
+}: PropsWithChildren<{ title?: string; defaultOpen?: boolean }>) {
+  return React.createElement(
+    "details",
+    { className: "doxa-accordion", open: defaultOpen },
+    React.createElement("summary", null, title),
+    React.createElement("div", null, children)
+  );
+}
+
 export function CardGrid({ children }: PropsWithChildren) {
   return React.createElement("div", { className: "doxa-card-grid" }, children);
+}
+
+export function Columns({ children }: PropsWithChildren) {
+  return React.createElement("div", { className: "doxa-columns" }, children);
+}
+
+export function Column({ children }: PropsWithChildren) {
+  return React.createElement("div", { className: "doxa-column" }, children);
+}
+
+export function Badge({ children }: PropsWithChildren) {
+  return React.createElement("span", { className: "doxa-badge" }, children);
+}
+
+export function Icon({ icon }: { icon?: string }) {
+  return React.createElement("span", {
+    className: "doxa-icon",
+    "data-icon": icon,
+  });
+}
+
+export function TextStyle({ children }: PropsWithChildren) {
+  return React.createElement("span", { className: "doxa-text-style" }, children);
+}
+
+export function Tooltip({
+  tip,
+  children,
+}: PropsWithChildren<{ tip?: string }>) {
+  return React.createElement(
+    "span",
+    { className: "doxa-tooltip", title: tip },
+    children
+  );
 }
 
 export function Note({
@@ -69,7 +116,7 @@ export function Note({
   return React.createElement(
     "aside",
     { className: cx("doxa-note", `doxa-note-${type}`) },
-    React.createElement("strong", null, `${title}:`),
+    title ? React.createElement("strong", null, `${title}:`) : null,
     React.createElement("div", null, children)
   );
 }
@@ -166,17 +213,22 @@ export function Pre({ children, ...props }: { children?: ReactNode }) {
 
 export const runtimeComponents = {
   a: RuntimeLink,
+  Accordion,
   ApiEndpoint,
   ApiParam,
   ApiParams,
   ApiRequestExample,
   ApiResponseExample,
+  Badge,
   Card,
   CardGrid,
+  Column,
+  Columns,
   Embed,
   File,
   FileTree,
   Folder,
+  Icon,
   Mermaid,
   Note,
   Step,
@@ -185,6 +237,8 @@ export const runtimeComponents = {
   TabsContent,
   TabsList,
   TabsTrigger,
+  TextStyle,
+  Tooltip,
   pre: Pre,
 };
 

@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Braces, Globe2, List, MessagesSquare, Palette, Search, ToggleRight } from "lucide-react"
+import { Braces, Globe2, List, MessagesSquare, Palette, Search, Signpost, ToggleRight } from "lucide-react"
 import { docsDomainAddress } from "@doxahq/contracts/docs-public-url"
 
 import {
@@ -28,6 +28,7 @@ export const SITE_SETTINGS_SECTIONS = [
   "navigation",
   "domains",
   "seo",
+  "redirects",
   "features",
   "ai-assistant",
   "advanced",
@@ -39,6 +40,7 @@ const SECTION_ITEMS: Record<SiteSettingsSection, { label: string; icon: Componen
   navigation: { label: "Navigation", icon: List },
   domains: { label: "Domains", icon: Globe2 },
   seo: { label: "SEO & sharing", icon: Search },
+  redirects: { label: "Redirects", icon: Signpost },
   features: { label: "Features", icon: ToggleRight },
   "ai-assistant": { label: "AI assistant", icon: MessagesSquare },
   advanced: { label: "Advanced (JSON)", icon: Braces },
@@ -92,6 +94,7 @@ export function SiteSettingsSidebarView({ projectId }: { projectId: string }) {
       <SidebarNavHint>not live</SidebarNavHint>
     ),
     seo: config ? <SidebarNavHint>{plural(config.seo.keywords.length, "keyword")}</SidebarNavHint> : null,
+    redirects: config?.redirects?.length ? <SidebarNavHint>{config.redirects.length}</SidebarNavHint> : null,
     features: null,
     "ai-assistant": config ? <SidebarNavHint>{config.features.ai.chat ? "on" : "off"}</SidebarNavHint> : null,
     advanced: null,

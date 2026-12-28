@@ -15,6 +15,7 @@ import {
   List,
   ListOrdered,
   ListChecks,
+  ListCollapse,
   Minus,
   Quote,
   PanelTop,
@@ -269,6 +270,26 @@ export const BLOCK_COMMANDS: BlockCommand[] = [
             content: [{ type: "stepTitle" }, { type: "stepBody", content: [{ type: "paragraph" }] }],
           })),
         })
+        .run(),
+  },
+  {
+    id: "accordion",
+    node: "accordion",
+    group: "components",
+    label: "Accordion",
+    description: "Details behind a title, such as an FAQ",
+    icon: ListCollapse,
+    run: (editor, range) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({
+          type: "accordion",
+          content: [{ type: "accordionTitle" }, { type: "accordionBody", content: [{ type: "paragraph" }] }],
+        })
+        // The accordion took the place of the "/" line. Start in its title.
+        .setTextSelection(range.from + 1)
         .run(),
   },
   {

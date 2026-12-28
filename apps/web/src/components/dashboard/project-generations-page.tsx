@@ -5,6 +5,7 @@ import { AlertCircle, ArrowRight, Clock3, Github, Loader2, Play } from "lucide-r
 import type { GenerationJobDto } from "@doxahq/contracts"
 
 import { PageBody, PageHeading } from "~/components/dashboard/dashboard-header"
+import { DoxabotImportNotice } from "~/components/dashboard/import/doxabot-import-notice"
 import { ConnectRepositoryDialog } from "~/components/dashboard/connect-repository-dialog"
 import { ConnectRepositoryWelcome } from "~/components/dashboard/connect-repository-welcome"
 import { GenerationStartDialogs } from "~/components/dashboard/generation-start-dialogs"
@@ -20,6 +21,7 @@ import {
 } from "~/lib/dashboard/generation-model"
 import { useProjectAiAccess } from "~/lib/dashboard/use-ai-access"
 import { useGenerationStartFlow } from "~/lib/dashboard/use-generation-start-flow"
+import { useIsDoxabotBlockedByImport } from "~/lib/dashboard/use-doxabot-import-block"
 import { useProjectCapabilities } from "~/lib/dashboard/use-project-capabilities"
 import { useProjectGenerations } from "~/lib/dashboard/use-project-generations"
 import { useProjectWorkspace } from "~/lib/dashboard/use-project-workspace"
@@ -42,6 +44,7 @@ export function ProjectGenerationsPage({ projectId }: { projectId: string }) {
   const canRun = useProjectCapabilities(projectId).can("generation.run")
   const reviewJobId = useQuery(generationReviewQueryOptions(projectId)).data?.jobId ?? null
   const aiAccess = useProjectAiAccess(projectId)
+  const isBlockedByImport = useIsDoxabotBlockedByImport(projectId)
 
   // The skeleton is for the first load only (see `useIsFirstLoad`). The plan
   // comes with the project, so the welcome draws its final action at once.
@@ -49,14 +52,14 @@ export function ProjectGenerationsPage({ projectId }: { projectId: string }) {
   if (isFirstLoad) return <ProjectGenerationsSkeleton />
 
   return (
-    <PageBody className="max-w-4xl">
+    <PageBody>
       <section className="flex flex-col gap-4">
-        {isEmpty ? null : (
+        {isEmpty && !isBlockedByImport ? null : (
           <PageHeading
             label="Project"
             title="Generations"
             description="Every documentation generation for this project, newest first."
-            actions={!canRun ? null : needsRepository ? (
+            actions={!canRun || isBlockedByImport ? null : needsRepository ? (
               <Button onClick={() => setConnectOpen(true)}>
                 <Github aria-hidden="true" />
                 Connect repository
@@ -84,9 +87,11 @@ export function ProjectGenerationsPage({ projectId }: { projectId: string }) {
           </Alert>
         ) : null}
 
+        {isBlockedByImport ? <DoxabotImportNotice projectId={projectId} /> : null}
+
         {state.generations.length > 0 ? (
           <GenerationList projectId={projectId} generations={state.generations} reviewJobId={reviewJobId} />
-        ) : isEmpty && needsRepository ? (
+        ) : isBlockedByImport ? null : isEmpty && needsRepository ? (
           <ConnectRepositoryWelcome projectId={projectId} onConnect={canRun ? () => setConnectOpen(true) : null} />
         ) : isEmpty ? (
           <GenerationWelcome

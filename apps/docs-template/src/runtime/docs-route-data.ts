@@ -1,3 +1,4 @@
+import { navGroups } from "@doxahq/contracts/docs-navigation-tree";
 import { docsPublicUrl } from "@doxahq/contracts/docs-public-url";
 import {
   docsAssetNameFromUrlPath,
@@ -675,25 +676,20 @@ export function isDocsRoutePageData(
   );
 }
 
+/** The heading of the nearest group that holds a page. */
 export function findSectionHeadingFromRuntimeNavigation(
   navigation: readonly RuntimeNavNode[],
   href: string
 ): string | undefined {
   const targetHref = normalizeRuntimeHref(href);
-  let currentHeading: string | undefined;
-
-  for (const node of flattenRuntimeNavigation(navigation)) {
-    if (isRuntimeNavHeading(node)) {
-      currentHeading = node.heading;
-    } else if (
-      isRuntimeNavPage(node) &&
-      normalizeRuntimeHref(node.href) === targetHref
-    ) {
-      return currentHeading;
-    }
-  }
-
-  return undefined;
+  const nodes = flattenRuntimeNavigation(navigation);
+  const index = nodes.findIndex(
+    (node) =>
+      isRuntimeNavPage(node) && normalizeRuntimeHref(node.href) === targetHref
+  );
+  const group = navGroups(nodes)[index] ?? null;
+  const heading = group === null ? undefined : nodes[group];
+  return heading && isRuntimeNavHeading(heading) ? heading.heading : undefined;
 }
 
 export function getPreviousNextFromRuntimeRoutes(

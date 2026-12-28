@@ -621,8 +621,23 @@
   color: var(--shiki-dark);
 }
 
-/* A step with no title yet. */
-.doxa-write-content h3[data-step-title].is-empty::before {
+/* Accordions in a row join into one group, as on the site. Each one has its
+   own node view wrapper here. */
+.doxa-write-content .node-accordion:has(+ .node-accordion) > [data-accordion-view] {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.doxa-write-content .node-accordion + .node-accordion > [data-accordion-view] {
+  margin-top: 0;
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* A step or an accordion with no title yet. */
+.doxa-write-content :is(h3[data-step-title], [data-accordion-title]).is-empty::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;

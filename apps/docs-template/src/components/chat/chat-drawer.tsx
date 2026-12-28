@@ -124,7 +124,7 @@ export function ChatDrawer({
       role="dialog"
       aria-label="Chat with Docs"
       inert={!isOpen}
-      className="sticky top-0 h-screen shrink-0 overflow-hidden border-l border-transparent bg-background transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      className="sticky top-0 h-[calc(100vh-var(--docs-preview-bar-h))] shrink-0 overflow-hidden border-l border-transparent bg-background transition-[width,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
       style={{
         width: shown ? panelWidth : "0px",
         borderColor: shown ? "var(--border)" : "transparent",

@@ -45,6 +45,7 @@ describe("public docs route-data contract", () => {
       throw new Error("invalid fixture");
     const names = [
       "a",
+      "Accordion",
       "ApiEndpoint",
       "ApiParam",
       "ApiParams",
@@ -90,6 +91,22 @@ describe("public docs route-data contract", () => {
     expect([...PUBLIC_DOCS_ICON_ATTRIBUTES]).toEqual([...DOCS_ICON_ATTRIBUTES]);
   });
 
+  test("round-trips the depth of nested pages and groups", () => {
+    const input = createPageData();
+    const child = { title: "Mac", href: "/setup/mac", depth: 1 };
+    input.sectionNavigation = [
+      { title: "Setup", href: "/setup" },
+      child,
+      { heading: "Cloud", depth: 1 },
+    ];
+    input.sectionRoutes = [{ title: "Setup", href: "/setup" }, child];
+    input.next = child;
+
+    expect(
+      parsePublicDocsRouteDataV1(JSON.parse(JSON.stringify(input)))
+    ).toEqual(input);
+  });
+
   test("round-trips any Lucide icon name and the route's icon glyphs", () => {
     const input = createPageData();
     input.sectionNavigation = [
@@ -109,6 +126,12 @@ describe("public docs route-data contract", () => {
         page.sectionNavigation = [
           { title: "Overview", href: "/overview", icon: "book-open" },
         ];
+      },
+    },
+    {
+      label: "navigation deeper than the format allows",
+      mutate: (page: Record<string, unknown>) => {
+        page.sectionNavigation = [{ heading: "Cloud", depth: 6 }];
       },
     },
     {

@@ -1,4 +1,3 @@
-import { DOCS_ASSET_LIMITS } from "@doxahq/contracts/docs-assets";
 import { z } from "zod";
 import { sniffRasterImage } from "./image-type";
 
@@ -16,11 +15,17 @@ export type ImageCompressionProfile = z.infer<typeof imageCompressionProfileSche
 
 const uint8ArraySchema = z.custom<Uint8Array>((value) => value instanceof Uint8Array);
 
+/**
+ * An upload has at most 2 MB, and its own path checks that. A docs import
+ * sends larger files of a repository, because the result can fit.
+ */
+export const MAX_COMPRESSION_INPUT_BYTES = 20 * 1024 * 1024;
+
 const compressibleImageTypeSchema = z.enum(["image/png", "image/jpeg"]);
 
 export const imageCompressionInputSchema = z
   .object({
-    bytes: uint8ArraySchema.refine((bytes) => bytes.byteLength <= DOCS_ASSET_LIMITS.maxBytes),
+    bytes: uint8ArraySchema.refine((bytes) => bytes.byteLength <= MAX_COMPRESSION_INPUT_BYTES),
     contentType: compressibleImageTypeSchema,
     profile: imageCompressionProfileSchema,
   })

@@ -15,13 +15,15 @@ export type ImageUrlResolver = (url: string) => string;
 
 export interface CardProps {
   subtitle?: string;
-  title: string;
+  title?: string;
   description?: string;
   href?: string;
   image?: string;
   className?: string;
   external?: boolean;
   icon?: string;
+  /** Address of a picture that takes the place of the icon, such as a logo. */
+  iconImage?: string;
   variant?: CardVariant;
   children?: ReactNode;
 }
@@ -56,6 +58,7 @@ export function createCard({
     className,
     external = false,
     icon,
+    iconImage,
     variant = "normal",
     children,
   }: CardProps) {
@@ -95,7 +98,7 @@ export function createCard({
           {image && variant === "image" && (
             <img
               src={resolveImageUrl(image)}
-              alt={title}
+              alt={title ?? ""}
               width={400}
               height={400}
               loading="lazy"
@@ -106,13 +109,24 @@ export function createCard({
               title that wraps keeps the icon at the top. The top margin puts
               it on that line, 1px under center for normal cards so it meets
               the letters' cap height, and centered for small ones. */}
-          <div
+          {(title || IconComponent || iconImage) && <div
             className={cn(
               "flex items-start gap-2.5",
               variant === "image" && "p-4",
             )}
           >
-            {IconComponent && (
+            {iconImage && (
+              <img
+                src={resolveImageUrl(iconImage)}
+                alt=""
+                loading="lazy"
+                className={cn(
+                  "m-0! shrink-0 rounded-none! border-0 object-contain",
+                  variant === "normal" ? "mt-1 size-5.5" : "mt-0.5 size-4",
+                )}
+              />
+            )}
+            {IconComponent && !iconImage && (
               <IconComponent
                 className={cn(
                   "shrink-0 text-muted-foreground",
@@ -131,7 +145,7 @@ export function createCard({
             >
               {title}
             </div>
-          </div>
+          </div>}
           {description && variant === "normal" && (
             <p className="my-2! text-sm font-normal text-muted-foreground">
               {description}
@@ -155,9 +169,28 @@ export function createCard({
 /** Card without host links or icons, used where neither is available. */
 export const Card = createCard({ link: ProseLink, resolveIcon: () => null });
 
-export function CardGrid({ children }: { children?: ReactNode }) {
+/** The columns of a wide screen. A tablet shows two at most, and a phone one. */
+const GRID_COLUMNS: Readonly<Record<string, string>> = {
+  1: "",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-2 lg:grid-cols-3",
+  4: "md:grid-cols-2 lg:grid-cols-4",
+};
+
+export interface CardGridProps {
+  /** 1 to 4. Without it, the grid takes two columns, and three on a very wide screen. */
+  columns?: number | string;
+  children?: ReactNode;
+}
+
+export function CardGrid({ columns, children }: CardGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 2xl:grid-cols-3">
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-4 sm:gap-6",
+        GRID_COLUMNS[String(columns)] ?? "md:grid-cols-2 2xl:grid-cols-3",
+      )}
+    >
       {children}
     </div>
   );

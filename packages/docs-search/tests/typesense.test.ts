@@ -115,6 +115,7 @@ describe("Typesense reader", () => {
 
   it("refuses a host that is not a plain HTTPS origin", () => {
     for (const host of [
+      "cluster.example",
       "http://cluster.example",
       "https://user:pass@cluster.example",
       "https://cluster.example/path",

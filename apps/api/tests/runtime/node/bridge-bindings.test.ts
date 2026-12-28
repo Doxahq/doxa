@@ -36,3 +36,28 @@ describe("bridged docs cache binding", () => {
     await expect(bindings.DOCS_CACHE_INVALIDATOR.getWarmStatus?.({ siteId: "site-1" })).rejects.toThrow(/not a method/);
   });
 });
+
+describe("bridged site reader", () => {
+  it("reads pages and files through the edge, with the bytes intact", async () => {
+    const bytes = new Uint8Array([137, 80, 78, 71, 13, 10]);
+    const { bindings, paths } = bridgeTo((args) => {
+      const [urls] = args;
+      if (!Array.isArray(urls)) throw new TypeError("expected a list");
+      return urls.map((url) => ({ ok: true, url, finalUrl: url, contentType: "image/png", bytes }));
+    });
+
+    await expect(bindings.SITE_READER.readBytes(["https://docs.acme.com/a.png"])).resolves.toEqual([
+      { ok: true, url: "https://docs.acme.com/a.png", finalUrl: "https://docs.acme.com/a.png", contentType: "image/png", bytes },
+    ]);
+    await bindings.SITE_READER.readText(["https://docs.acme.com/guide"]);
+    expect(paths).toEqual(["/__bridge/call/SITE_READER/readBytes", "/__bridge/call/SITE_READER/readText"]);
+  });
+
+  it("throws the edge's error, so a missing binding fails the call", async () => {
+    const { bindings } = bridgeTo(() => {
+      throw new Error("The edge Worker has no SITE_READER binding.");
+    });
+
+    await expect(bindings.SITE_READER.readText(["https://docs.acme.com/"])).rejects.toThrow(/no SITE_READER binding/);
+  });
+});

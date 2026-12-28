@@ -1,4 +1,3 @@
-import { getDemoRedirectSearch } from "@/src/runtime/demo-search";
 import type {
   DocsRootRouteData,
   DocsRouteData,
@@ -16,12 +15,21 @@ export const docsRouteSearchSchema = z.object({
 
 export function requireDocsPageData(
   data: DocsRouteData | DocsRootRouteData,
-  search: Record<string, unknown>
+  location: { search: Record<string, unknown>; hash: string }
 ): DocsRoutePageData {
   if (data.type === "redirect") {
+    // The path is a parameter, not `to`: the router would read a `$` or a `{`
+    // in `to` as the name of a parameter. The query string and the hash of
+    // the old URL stay.
+    const target =
+      data.href === "/"
+        ? ({ to: "/" } as const)
+        : ({ to: "/$", params: { _splat: data.href.slice(1) } } as const);
     throw redirect({
-      to: data.href,
-      ...getDemoRedirectSearch(search),
+      ...target,
+      search: location.search,
+      hash: location.hash,
+      statusCode: data.status,
     });
   }
 

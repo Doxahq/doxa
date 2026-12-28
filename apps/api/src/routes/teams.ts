@@ -4,6 +4,7 @@ import {
   moveProjectToTeamInputSchema,
   renameTeamInputSchema,
   updateTeamMemberInputSchema,
+  type ProjectTeam,
   type TeamInviteFailure,
 } from "@doxahq/contracts/teams";
 import { getWebOrigin } from "../http/access";
@@ -169,4 +170,29 @@ export function teamErrorResponse(cause: unknown): Response | null {
   if (cause instanceof TeamConflictError) return error(cause.message, cause.status, { code: cause.code });
   if (cause instanceof TeamInviteError) return error(cause.message, INVITE_STATUS[cause.code], { code: cause.code });
   return null;
+}
+
+type NewProjectTeam =
+  | { readonly ok: true; readonly team: ProjectTeam | null }
+  | { readonly ok: false; readonly response: Response };
+
+/**
+ * The team of a project that the user creates: none for a personal project,
+ * else the team, when the user's role there has `project.create`. A team the
+ * user is not in answers 404, a role without the capability 403.
+ */
+export async function authorizeNewProjectTeam(
+  context: ApiContext,
+  userId: string,
+  teamId: string | undefined,
+): Promise<NewProjectTeam> {
+  if (teamId === undefined) return { ok: true, team: null };
+  try {
+    const team = await TeamService.fromEnv(context.env).authorizeProjectCreation(userId, teamId);
+    return { ok: true, team };
+  } catch (cause) {
+    const response = teamErrorResponse(cause);
+    if (response) return { ok: false, response };
+    throw cause;
+  }
 }

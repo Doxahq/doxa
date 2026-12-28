@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react"
 import { useForm } from "@tanstack/react-form"
-import {
-  DOCS_PAGE_SLUG_PATTERN,
-  DOCS_SECTION_SLUG_PATTERN,
-} from "@doxahq/contracts"
+import { DOCS_SECTION_SLUG_PATTERN } from "@doxahq/contracts"
 
 import { Button } from "~/components/ui/button"
 import {
@@ -17,6 +14,7 @@ import {
 } from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
+import { pageSlugError } from "~/lib/dashboard/page-slug"
 import { getErrorMessage } from "~/lib/errors"
 
 export interface ContentStructureDialogRequest {
@@ -172,8 +170,8 @@ function validateSlug(
   value: string,
   kind: "section" | "page",
 ): string | undefined {
-  const pattern = kind === "section" ? DOCS_SECTION_SLUG_PATTERN : DOCS_PAGE_SLUG_PATTERN
-  return pattern.test(value.trim())
+  if (kind === "page") return pageSlugError(value) ?? undefined
+  return DOCS_SECTION_SLUG_PATTERN.test(value.trim())
     ? undefined
     : "Use lowercase letters, numbers, and single hyphens between words."
 }

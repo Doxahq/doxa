@@ -30,7 +30,7 @@ const updateInput = z.discriminatedUnion("mode", [
     .object({
       mode: z.literal("merge_patch"),
       patch: siteConfigObject.describe(
-        "An RFC 7396 merge patch: objects merge, null removes a field, other values replace.",
+        "An RFC 7396 merge patch: objects merge, null removes a field, other values replace. A list, for example redirects, is replaced as a whole: send every entry.",
       ),
     })
     .strict(),

@@ -21,6 +21,7 @@ import { createGitHubRoutes } from "./routes/github";
 import { createInternalRoutes } from "./routes/internal";
 import { createJobRoutes } from "./routes/jobs";
 import { createPrivacySettingsRoutes } from "./routes/privacy-settings";
+import { createImportPreviewRoutes } from "./routes/docs-imports";
 import { createProjectRoutes } from "./routes/projects";
 import { createSignInRoutes } from "./routes/sign-in";
 import { createTeamInviteRoutes, createTeamRoutes } from "./routes/teams";
@@ -95,6 +96,7 @@ export function createApiApp() {
   app.route("/sign-in", createSignInRoutes());
   app.route("/github", createGitHubRoutes());
   app.route("/projects", createProjectRoutes());
+  app.route("/imports", createImportPreviewRoutes());
   app.route("/jobs", createJobRoutes());
   app.route("/internal", createInternalRoutes());
   app.route("/oauth", createOAuthAuthorizeRoutes());

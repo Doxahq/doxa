@@ -87,6 +87,9 @@ export function fakeServices(overrides: Partial<FakeServicesState> = {}) {
       createForRepository: async (): Promise<ProjectDto> => {
         throw new Error("not used");
       },
+      importDocs: async () => {
+        throw new Error("not used");
+      },
       delete: deleteProject,
     },
     generation: {

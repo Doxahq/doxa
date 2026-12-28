@@ -36,7 +36,14 @@ export const validationIssueCodeSchema = z.enum([
   "structure_missing_page",
   "structure_invalid",
   "orphan_page",
+  "page_case_conflict",
   "mdx_invalid",
+  "invalid_redirect_path",
+  "invalid_redirect_wildcard",
+  "duplicate_redirect",
+  "redirect_to_itself",
+  "redirect_loop",
+  "redirect_from_page",
 ]);
 
 export const jsonPointerSchema = z.string().regex(/^(?:\/(?:[^~/]|~[01])*)*$/);

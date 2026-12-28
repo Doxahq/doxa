@@ -156,6 +156,7 @@ describe("static files of a subpath site", () => {
   test("a page, a miss and a POST continue to the gateway", async () => {
     const files = assets({});
     expect(await serveProxyStaticFile(new Request(`${PROXY_ORIGIN}/guide`), files)).toBeNull();
+    expect(await serveProxyStaticFile(new Request(`${PROXY_ORIGIN}/guides/v1.2`), files)).toBeNull();
     expect(files.fetch).not.toHaveBeenCalled();
     expect(await serveProxyStaticFile(new Request(`${PROXY_ORIGIN}/assets/diagram.png`), files)).toBeNull();
     expect(

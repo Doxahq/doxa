@@ -62,7 +62,7 @@ describe("shared strict validation", () => {
       },
       "too_many_items",
     ],
-    [{ description: "x".repeat(65 * 1024) }, "config_too_large"],
+    [{ description: "x".repeat(257 * 1024) }, "config_too_large"],
   ])("rejects input with %s", (input, code) => {
     const result = parseSiteConfigStrict(input);
     expect(result.ok).toBe(false);

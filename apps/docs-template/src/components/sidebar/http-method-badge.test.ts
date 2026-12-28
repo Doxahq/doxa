@@ -2,8 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 
+import { ApiMethodBadge } from "@/src/components/markdown/api-method-badge";
 import {
   HttpMethodBadge,
+  isHttpMethodBadge,
   SidebarNavMarker,
   sidebarNavTitle,
 } from "@/src/components/sidebar/http-method-badge";
@@ -23,6 +25,16 @@ describe("REST sidebar method badges", () => {
     expect(markup).toContain(`>${method}</span>`);
     expect(markup).toContain(colorClass);
     expect(markup).toContain(`aria-label="${method} method"`);
+  });
+
+  test("labels an imported webhook endpoint, but keeps WEBHOOK out of the sidebar method chips", () => {
+    const markup = renderToStaticMarkup(
+      createElement(ApiMethodBadge, { method: "webhook" })
+    );
+
+    expect(markup).toContain(">WEBHOOK</span>");
+    expect(markup).toContain("text-violet-700");
+    expect(isHttpMethodBadge("WEBHOOK")).toBe(false);
   });
 
   test("uses the method chip instead of a configured catalog icon", () => {

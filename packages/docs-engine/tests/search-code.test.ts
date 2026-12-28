@@ -48,3 +48,36 @@ describe("search document", () => {
     expect(document.content).not.toContain("createClient");
   });
 });
+
+describe("accordion titles in the search text", () => {
+  const texts = (body: string) =>
+    createRuntimeSearchDocument({ title: "FAQ", route: "/faq", content: page(body) }).lines;
+
+  test("indexes the title and the content under the current heading", () => {
+    expect(texts('## Billing\n\n<Accordion title="Can I get a refund?">\n\nWithin 30 days.\n\n</Accordion>\n')).toEqual([
+      { text: "Billing", anchor: "billing" },
+      { text: "Can I get a refund?", anchor: "billing" },
+      { text: "Within 30 days.", anchor: "billing" },
+    ]);
+  });
+
+  test("reads a one-line accordion, a quoted > and an escaped quote", () => {
+    expect(texts('<Accordion title="Is a > b &quot;true&quot;?" defaultOpen>Yes, always.</Accordion>\n')).toEqual([
+      { text: 'Is a > b "true"?' },
+      { text: "Yes, always." },
+    ]);
+  });
+
+  test("reads an opening tag on several lines", () => {
+    expect(texts('<Accordion\n  title="Which regions exist?"\n  defaultOpen={true}\n>\n  Two regions.\n</Accordion>\n')).toEqual([
+      { text: "Which regions exist?" },
+      { text: "Two regions." },
+    ]);
+  });
+
+  test("leaves an accordion in a code fence as code", () => {
+    const body = '```mdx\n<Accordion title="Example">\n```\n';
+    expect(texts(body)).toEqual([]);
+    expect(extractSearchCode(page(body))).toBe('<Accordion title="Example">');
+  });
+});

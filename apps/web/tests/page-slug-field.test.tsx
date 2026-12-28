@@ -99,7 +99,7 @@ describe("the page slug field", () => {
       fireEvent.keyDown(input, { key: "Enter" })
     })
     expect(onRename).not.toHaveBeenCalled()
-    expect(screen.getByRole("alert").textContent).toMatch(/lowercase letters/)
+    expect(screen.getByRole("alert").textContent).toMatch(/letters, numbers/)
     expect(input.getAttribute("aria-invalid")).toBe("true")
   })
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { DocsDomainDto } from "@doxahq/contracts";
 import type { DocsDomainProvisioningState } from "../../src/repositories/docs-domains";
 import type { DocsDomainRoutingState } from "../../src/services/docs-domain-routing";
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   customHostnames: {
     create: vi.fn(),
     get: vi.fn(),
+    restartValidation: vi.fn(),
     delete: vi.fn(),
   },
   routingProbe: {
@@ -25,6 +26,11 @@ const mocks = vi.hoisted(() => ({
   },
   createCloudflareCustomHostnamesClient: vi.fn(),
   createDocsDomainRoutingProbe: vi.fn(),
+  isImportDomainLocked: vi.fn(async () => false),
+}));
+
+vi.mock("../../src/services/docs-import/domain-lock", () => ({
+  isImportDomainLocked: mocks.isImportDomainLocked,
 }));
 
 vi.mock("../../src/repositories/docs-domains", async (importOriginal) => {
@@ -231,6 +237,7 @@ describe("DocsDomainLifecycleService", () => {
 
     expect(mocks.customHostnames.create).toHaveBeenCalledWith(
       "docs.example.com",
+      null,
     );
     expect(mocks.repository.applyProvisioning).toHaveBeenCalledWith({
       userId: "user-1",
@@ -314,7 +321,8 @@ describe("DocsDomainLifecycleService", () => {
       domainId: "domain-1",
     });
 
-    expect(mocks.customHostnames.get).toHaveBeenCalledWith("hostname-1");
+    expect(mocks.customHostnames.get).toHaveBeenCalledWith("hostname-1", null);
+    expect(mocks.customHostnames.restartValidation).not.toHaveBeenCalled();
     expect(mocks.routingProbe.check).toHaveBeenCalledWith("docs.example.com");
     expect(mocks.repository.applyProvisioning).toHaveBeenCalledWith({
       userId: "user-1",
@@ -445,6 +453,194 @@ describe("DocsDomainLifecycleService", () => {
     await expect(deletion).rejects.toThrow("Docs domain provisioning failed. Try again later.");
     await expect(deletion).rejects.toBeInstanceOf(DocsDomainProvisioningError);
     expect(mocks.repository.deleteForProject).not.toHaveBeenCalled();
+  });
+});
+
+describe("a certificate that is ready before the DNS change", () => {
+  const ids = { userId: "user-1", projectId: "project-1", domainId: "domain-1" };
+  const NOW = new Date("2026-12-24T12:00:00.000Z");
+  const FAILED_ROUTING: DocsDomainRoutingState = {
+    status: "failed",
+    httpStatus: 404,
+    error: "The hostname responded without the Doxa documentation renderer health response.",
+    checkedAt: NOW,
+  };
+  const DELEGATION = {
+    status: "pending",
+    txtName: null,
+    txtValue: null,
+    httpUrl: null,
+    httpBody: null,
+    cname: "_acme-challenge.docs.example.com",
+    cnameTarget: "docs.example.com.0123abcd.dcv.cloudflare.com",
+  };
+  const prepared = (overrides: Partial<DocsDomainDto> = {}) =>
+    createDomain({
+      status: "active",
+      provider: "cloudflare",
+      providerHostnameId: "hostname-1",
+      certificateMethod: "txt",
+      createdAt: "2026-12-24T11:00:00.000Z",
+      ...overrides,
+    });
+  const waiting = createProvisioning({ sslValidationRecords: [DELEGATION] });
+  const issued = createProvisioning({
+    providerStatus: "active",
+    providerSslStatus: "active",
+    verificationStatus: "verified",
+  });
+
+  /** The stored domain, as the check leaves it. */
+  function setup(before: DocsDomainDto, options: { isDomainLocked?: (projectId: string) => Promise<boolean> } = {}) {
+    mocks.repository.getForProject.mockResolvedValue(before);
+    mocks.repository.applyProvisioning.mockImplementation(
+      async ({ provisioning, routing }: { provisioning: DocsDomainProvisioningState; routing: DocsDomainRoutingState }) => ({
+        ...before,
+        verificationStatus: provisioning.verificationStatus,
+        providerStatus: provisioning.providerStatus,
+        providerSslStatus: provisioning.providerSslStatus,
+        routingStatus: routing.status,
+        routingError: routing.error,
+      }),
+    );
+    const statusChanged = vi.fn(async (_change: unknown) => undefined);
+    const service = new DocsDomainLifecycleService(
+      createEnv({ DOCS_CUSTOM_DOMAIN_CNAME_TARGET: "cname.doxa.page" }),
+      { domainNotifier: { statusChanged }, ...options },
+    );
+    return { service, statusChanged };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    mocks.isImportDomainLocked.mockResolvedValue(false);
+    mocks.createCloudflareCustomHostnamesClient.mockReturnValue(mocks.customHostnames);
+    mocks.createDocsDomainRoutingProbe.mockReturnValue(mocks.routingProbe);
+    mocks.routingProbe.check.mockResolvedValue(FAILED_ROUTING);
+    mocks.customHostnames.get.mockResolvedValue(issued);
+    mocks.customHostnames.restartValidation.mockResolvedValue(waiting);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("stores the method and sends it to Cloudflare for this domain only", async () => {
+    mocks.repository.createCustomDomain.mockResolvedValue(prepared());
+    mocks.customHostnames.create.mockResolvedValue(waiting);
+    const { service } = setup(prepared());
+
+    await service.createCustomDomain({
+      userId: "user-1",
+      projectId: "project-1",
+      hostname: "docs.example.com",
+      certificateMethod: "txt",
+    });
+
+    expect(mocks.repository.createCustomDomain).toHaveBeenCalledWith(
+      expect.objectContaining({ certificateMethod: "txt" }),
+    );
+    expect(mocks.customHostnames.create).toHaveBeenCalledWith("docs.example.com", "txt");
+  });
+
+  test("a failed route check before the DNS change is not a failure, and sends no email", async () => {
+    const { service, statusChanged } = setup(prepared());
+
+    const domain = await service.refreshForProject(ids);
+
+    expect(domain).toMatchObject({
+      verificationStatus: "verified",
+      routingStatus: "pending",
+      routingError: null,
+      dnsRecord: { target: "cname.doxa.page" },
+    });
+    expect(statusChanged).not.toHaveBeenCalled();
+  });
+
+  test("the email goes out when the address first reaches Doxa", async () => {
+    mocks.routingProbe.check.mockResolvedValue(createRoutingCheck());
+    const { service, statusChanged } = setup(prepared({ verificationStatus: "verified" }));
+
+    await service.refreshForProject(ids);
+
+    expect(statusChanged.mock.calls).toEqual([[expect.objectContaining({ status: "active" })]]);
+  });
+
+  test("a failure after the move is a real one, and its recovery sends no second email", async () => {
+    const live = setup(prepared({ verificationStatus: "verified", routingStatus: "healthy" }));
+    await expect(live.service.refreshForProject(ids)).resolves.toMatchObject({
+      routingStatus: "failed",
+      routingError: FAILED_ROUTING.error,
+    });
+
+    mocks.routingProbe.check.mockResolvedValue(createRoutingCheck());
+    const broken = setup(prepared({ verificationStatus: "verified", routingStatus: "failed" }));
+    await broken.service.refreshForProject(ids);
+
+    expect(live.statusChanged).not.toHaveBeenCalled();
+    expect(broken.statusChanged).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["a person asks", waiting, "2026-12-24T11:00:00.000Z", true, 1],
+    ["the cron checks a new domain", waiting, "2026-12-24T11:00:00.000Z", false, 0],
+    ["the cron checks a domain older than a day", waiting, "2026-12-22T11:00:00.000Z", false, 1],
+    [
+      "only the hostname waits, as for a zone on Cloudflare",
+      { ...waiting, providerSslStatus: "active" },
+      "2026-12-24T11:00:00.000Z",
+      false,
+      1,
+    ],
+    ["the certificate is being issued", { ...waiting, providerSslStatus: "pending_issuance" }, "2026-12-24T11:00:00.000Z", true, 0],
+    [
+      "a restart would replace a TXT value that the customer added",
+      createProvisioning(),
+      "2026-12-24T11:00:00.000Z",
+      true,
+      0,
+    ],
+    ["everything is active", issued, "2026-12-22T11:00:00.000Z", true, 0],
+  ])("restart of the validation when %s", async (_name, state, createdAt, isRequested, restarts) => {
+    mocks.customHostnames.get.mockResolvedValue(state);
+    const { service } = setup(prepared({ createdAt }));
+
+    await service.refreshForProject({ ...ids, isRequested });
+
+    expect(mocks.customHostnames.restartValidation).toHaveBeenCalledTimes(restarts);
+  });
+
+  test("a failed restart keeps the state that Cloudflare gave", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.customHostnames.get.mockResolvedValue(waiting);
+    mocks.customHostnames.restartValidation.mockRejectedValue(new CloudflareCustomHostnameError("busy", 429));
+    const { service } = setup(prepared());
+
+    await expect(service.refreshForProject({ ...ids, isRequested: true })).resolves.toMatchObject({
+      providerSslStatus: "pending_validation",
+    });
+  });
+
+  test("the lock of an import hides the CNAME target until the move, never after it", async () => {
+    const isDomainLocked = vi.fn(async (_projectId: string) => true);
+    const { service } = setup(prepared(), { isDomainLocked });
+    mocks.repository.listForProject.mockResolvedValue([
+      prepared({ verificationStatus: "verified" }),
+      createDomain({ id: "domain-2", verificationStatus: "pending" }),
+      createDomain({ id: "domain-3", verificationStatus: "verified", routingStatus: "healthy" }),
+      prepared({ id: "domain-4", verificationStatus: "verified", routingStatus: "failed" }),
+    ]);
+
+    const collection = await service.listForProject(ids);
+
+    expect(collection?.domains.map(({ id, dnsLocked, dnsRecord }) => [id, dnsLocked ?? false, dnsRecord !== null])).toEqual([
+      ["domain-1", true, false],
+      ["domain-2", true, false],
+      ["domain-3", false, true],
+      ["domain-4", false, true],
+    ]);
+    expect(isDomainLocked.mock.calls).toEqual([["project-1"]]);
   });
 });
 

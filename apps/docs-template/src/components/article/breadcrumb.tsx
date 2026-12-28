@@ -16,9 +16,12 @@ import { toTitleCase } from "@/utils/toTitleCase";
 
 export function ArticleBreadcrumb({
   paths,
+  pageHrefs,
   homeHref,
 }: {
   paths: string[];
+  /** Every page of the site: a folder without a page of its own gets no link. */
+  pageHrefs: ReadonlySet<string>;
   homeHref?: string | null;
 }) {
   return (
@@ -41,15 +44,11 @@ export function ArticleBreadcrumb({
             <>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbLink asChild>
-                  <Link
-                    title={toTitleCase(paths[0])}
-                    aria-label={toTitleCase(paths[0])}
-                    href={`/${paths[0]}`}
-                  >
-                    {toTitleCase(paths[0])}
-                  </Link>
-                </BreadcrumbLink>
+                <FolderCrumb
+                  path={paths[0]}
+                  href={`/${paths[0]}`}
+                  pageHrefs={pageHrefs}
+                />
               </BreadcrumbItem>
 
               <BreadcrumbSeparator />
@@ -57,31 +56,12 @@ export function ArticleBreadcrumb({
                 <BreadcrumbEllipsis className="h-1" />
               </BreadcrumbItem>
 
-              {paths.slice(-1).map((path, i) => {
-                const index = paths.length - 1 + i;
-                const href = `/${paths.slice(0, index + 1).join("/")}`;
-
-                return (
-                  <Fragment key={path}>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                      {index < paths.length - 1 ? (
-                        <BreadcrumbLink asChild>
-                          <Link
-                            title={toTitleCase(path)}
-                            aria-label={toTitleCase(path)}
-                            href={href}
-                          >
-                            {toTitleCase(path)}
-                          </Link>
-                        </BreadcrumbLink>
-                      ) : (
-                        <BreadcrumbPage>{toTitleCase(path)}</BreadcrumbPage>
-                      )}
-                    </BreadcrumbItem>
-                  </Fragment>
-                );
-              })}
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>
+                  {toTitleCase(paths[paths.length - 1])}
+                </BreadcrumbPage>
+              </BreadcrumbItem>
             </>
           ) : (
             paths.map((path, index) => {
@@ -92,15 +72,11 @@ export function ArticleBreadcrumb({
                   <BreadcrumbSeparator />
                   <BreadcrumbItem>
                     {index < paths.length - 1 ? (
-                      <BreadcrumbLink asChild>
-                        <Link
-                          title={toTitleCase(path)}
-                          aria-label={toTitleCase(path)}
-                          href={href}
-                        >
-                          {toTitleCase(path)}
-                        </Link>
-                      </BreadcrumbLink>
+                      <FolderCrumb
+                        path={path}
+                        href={href}
+                        pageHrefs={pageHrefs}
+                      />
                     ) : (
                       <BreadcrumbPage>{toTitleCase(path)}</BreadcrumbPage>
                     )}
@@ -112,5 +88,26 @@ export function ArticleBreadcrumb({
         </BreadcrumbList>
       </Breadcrumb>
     </div>
+  );
+}
+
+/** A step above the current page, with a link when it is a page itself. */
+function FolderCrumb({
+  path,
+  href,
+  pageHrefs,
+}: {
+  path: string;
+  href: string;
+  pageHrefs: ReadonlySet<string>;
+}) {
+  const label = toTitleCase(path);
+  if (!pageHrefs.has(href)) return <span>{label}</span>;
+  return (
+    <BreadcrumbLink asChild>
+      <Link title={label} aria-label={label} href={href}>
+        {label}
+      </Link>
+    </BreadcrumbLink>
   );
 }

@@ -40,7 +40,7 @@ export const SIGN_IN_URL = "/login"
 export const GET_STARTED_URL = "/signup"
 export const DASHBOARD_URL = "/dashboard"
 
-export type MarketingPage = "home" | "agent" | "pricing" | "mcp" | "about" | "legal" | "blog"
+export type MarketingPage = "home" | "agent" | "pricing" | "mcp" | "about" | "legal" | "blog" | "import"
 
 // The one-line prompt that "Onboard your agent" copies. The agent reads auth.md, starts
 // a claim, and shows the user a link and a code (docs/current/agent-signup.md).

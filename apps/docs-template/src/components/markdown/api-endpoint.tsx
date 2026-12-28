@@ -17,7 +17,11 @@ export {
 } from "@/src/lib/api-request";
 export type { ApiParameterDefinition, ApiParameterLocation };
 
-interface ApiParamProps extends ApiParameterDefinition {
+interface ApiParamProps extends Omit<ApiParameterDefinition, "type" | "location" | "required"> {
+  /** Imported docs can name a field without its type. The row then draws none. */
+  type?: string;
+  location?: ApiParameterLocation;
+  required?: boolean;
   /** Read from the node tree for the playground. The row does not draw it. */
   enum?: string;
   default?: string;
@@ -38,9 +42,11 @@ export function ApiParam({ name, type, required, children }: ApiParamProps) {
         <code className="font-code text-[0.8125rem] font-semibold break-all text-foreground">
           {name}
         </code>
-        <span className="font-code rounded bg-muted px-1.5 py-0.5 text-[0.65rem] text-muted-foreground">
-          {type}
-        </span>
+        {type && (
+          <span className="font-code rounded bg-muted px-1.5 py-0.5 text-[0.65rem] text-muted-foreground">
+            {type}
+          </span>
+        )}
         {required && (
           <span className="font-code rounded bg-destructive/10 px-1.5 py-0.5 text-[0.65rem] text-destructive">
             required
@@ -59,17 +65,18 @@ export function ApiParam({ name, type, required, children }: ApiParamProps) {
 /**
  * A titled group of fields. `detail` carries a content type when the generator
  * supplies one, matching the reference convention of showing it beside Body and
- * Response headings.
+ * Response headings. Without a title there is no heading: the page has its own.
  */
 export function ApiParams({
   title,
   detail,
   children,
 }: {
-  title: string;
+  title?: string;
   detail?: string;
   children?: ReactNode;
 }) {
+  if (!title) return <section className="not-prose my-5">{children}</section>;
   return (
     <section className="not-prose mt-10">
       <div className="flex items-baseline justify-between gap-3 border-b pb-2">
@@ -200,9 +207,9 @@ export function collectApiParameterDefinitions(
       if (isValidElement<ApiParamProps>(child) && child.type === ApiParam) {
         definitions.push({
           name: child.props.name,
-          type: child.props.type,
-          location: child.props.location,
-          required: child.props.required,
+          type: child.props.type ?? "string",
+          location: child.props.location ?? "query",
+          required: child.props.required ?? false,
         });
       }
       if (isValidElement<{ children?: ReactNode }>(child)) {

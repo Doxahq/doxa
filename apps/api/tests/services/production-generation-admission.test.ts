@@ -397,6 +397,37 @@ describe("production generation admission", () => {
     );
   });
 
+  test("always seeds the first run of an adopted site, without asking again", async () => {
+    const create = vi.fn(async () => ({
+      outcome: "created" as const,
+      job: queuedJob(),
+    }));
+    const importState = vi.fn(async () => "first_run_pending" as const);
+    const service = new ProductionGenerationAdmissionService({
+      source: {
+        resolveTarget: vi.fn(async () => ({
+          revision: "c".repeat(40),
+          treeHash: "d".repeat(40),
+        })),
+      },
+      baselines: {
+        findCompatiblePublished: vi.fn(async () => null),
+        handWrittenVersion: vi.fn(async () => "import-version-1"),
+      },
+      jobs: { create },
+      instructions: instructionsUnchanged(),
+      executionConfig,
+      importState,
+    });
+
+    await service.admit({ projectId: "project-1", userId: "user-1" });
+
+    expect(importState).toHaveBeenCalledWith("project-1");
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ baselineVersionId: null, seedVersionId: "import-version-1" }),
+    );
+  });
+
   test("starts over hand-written pages once the person confirms", async () => {
     const create = vi.fn(async () => ({
       outcome: "created" as const,

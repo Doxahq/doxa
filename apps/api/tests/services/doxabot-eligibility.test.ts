@@ -14,7 +14,7 @@ const eligiblePrivateProject: EvaluateDoxabotEligibilityInput = {
     connected: true,
     visibility: "private",
   },
-  isImported: false,
+  importState: "none",
   hasPublishedVersion: true,
   storedEnabled: true,
 };
@@ -67,7 +67,7 @@ const eligibilityCases: EligibilityTestCase[] = [
     },
     {
       name: "an imported site stays without Doxabot, which would rewrite its pages",
-      input: { ...eligiblePrivateProject, isImported: true },
+      input: { ...eligiblePrivateProject, importState: "not_adopted" },
       expected: { available: false, enabled: false, reason: "import_not_adopted" },
     },
     {

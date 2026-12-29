@@ -825,7 +825,17 @@ export interface WriterContext {
    * files make wrong or incomplete.
    */
   previousPages?: Readonly<Record<string, PreviousPage>>;
+  /**
+   * The change scope of an adopted (imported) site. With `fix` or `fill` the
+   * writer keeps the imported page and changes only what the source proves
+   * wrong (and, for `fill`, adds what it leaves out). `refresh` writes as for
+   * any hand-written site.
+   */
+  adoptScope?: AdoptScope;
 }
+
+/** How much a run may change on an adopted site. The same values as `AdoptedSite["changeScope"]`. */
+export type AdoptScope = "fix" | "fill" | "refresh";
 
 /** The published version of a page, and the changed files that the page depends on. */
 export interface PreviousPage {

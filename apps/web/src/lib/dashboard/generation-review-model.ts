@@ -183,6 +183,8 @@ export interface ReviewPageEvidence {
   sources: string[]
   /** Statements of the hand-written page that the source contradicts. */
   conflicts: string[]
+  /** On an adopted site: why the page starts on the published version. */
+  heldBack: string | null
 }
 
 export function reviewPageEvidence(page: Pick<GenerationReviewPage, "reasons">): ReviewPageEvidence {
@@ -193,11 +195,18 @@ export function reviewPageEvidence(page: Pick<GenerationReviewPage, "reasons">):
           return { ...evidence, sources: [...evidence.sources, ...reason.paths] }
         case "seed_conflicts":
           return { ...evidence, conflicts: [...evidence.conflicts, ...reason.items] }
+        case "large_rewrite":
+          return {
+            ...evidence,
+            heldBack: `Doxabot changed ${Math.round(reason.changedShare * 100)}% of this page, more than your choice allows. The page stays as published until you accept the edit.`,
+          }
+        case "imported_page_kept":
+          return { ...evidence, heldBack: "Doxabot left this imported page out. It stays on the site." }
         default:
           return evidence
       }
     },
-    { sources: [], conflicts: [] },
+    { sources: [], conflicts: [], heldBack: null },
   )
 }
 

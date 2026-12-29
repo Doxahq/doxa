@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react"
 import type { GenerationConfirmationReason } from "@doxahq/contracts"
 import { AlertCircle, ExternalLink, Loader2 } from "lucide-react"
 
+import { ChoiceOption } from "~/components/dashboard/choice-option"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import {
@@ -14,7 +15,6 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog"
 import { GENERATION_REVIEW_DOCS_URL } from "~/lib/dashboard/external-links"
-import { cn } from "~/lib/utils"
 
 /** The person's answer. `seed` starts from the pages written in the editor. */
 export interface GenerationStartChoice {
@@ -148,7 +148,7 @@ export function GenerationStartConfirmationContent({
         {asksForSeed ? (
           <div role="radiogroup" aria-label="How the generation starts" className="flex flex-col gap-2">
             {SEED_OPTIONS.map((option) => (
-              <SeedOption
+              <ChoiceOption
                 key={option.title}
                 {...option}
                 selected={seed === option.seed}
@@ -203,40 +203,5 @@ export function GenerationStartConfirmationContent({
         </Button>
       </DialogFooter>
     </>
-  )
-}
-
-function SeedOption(props: {
-  title: string
-  description: string
-  recommended: boolean
-  selected: boolean
-  disabled: boolean
-  onSelect: () => void
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={props.selected}
-      disabled={props.disabled}
-      onClick={props.onSelect}
-      className={cn(
-        "flex flex-col gap-0.5 border px-3 py-2.5 text-left transition-colors",
-        props.selected
-          ? "border-primary bg-primary-wash"
-          : "border-border hover:bg-overlay",
-      )}
-    >
-      <span className="text-sm font-medium text-foreground">
-        {props.title}
-        {props.recommended ? (
-          <span className="ml-2 font-mono text-[10px] tracking-[0.12em] text-primary-text uppercase">
-            Recommended
-          </span>
-        ) : null}
-      </span>
-      <span className="text-[13px] text-muted-foreground">{props.description}</span>
-    </button>
   )
 }

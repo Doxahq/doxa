@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import type { DocsImportChangeScope } from "@doxahq/contracts/docs-import";
 import { createDb, schema, type DoxaDb } from "@doxahq/db";
 import type {
   GenerationReviewPageDecision,
@@ -62,6 +63,8 @@ export interface ReviewRunSnapshot extends ReviewSiteSnapshot {
   generated: ReviewVersion;
   /** True when the run had no generation baseline and the editor wrote main. */
   replacesEditorContent: boolean;
+  /** The change scope of an adopted (imported) site, or null. The review keeps its pages more carefully. */
+  adoptedChangeScope: DocsImportChangeScope | null;
 }
 
 /** What a run save expects to find, so it never overwrites a newer state. */
@@ -142,6 +145,8 @@ export class GenerationReviewsRepository {
         projectId: schema.projects.id,
         ownerUserId: schema.projects.userId,
         mainVersionId: schema.docsSites.publishedVersionId,
+        adoptedAt: schema.docsImports.adoptedAt,
+        adoptedChangeScope: schema.docsImports.changeScope,
       })
       .from(schema.generationJobs)
       .innerJoin(
@@ -155,6 +160,10 @@ export class GenerationReviewsRepository {
       .innerJoin(
         schema.projects,
         eq(schema.projects.id, schema.docsSites.projectId),
+      )
+      .leftJoin(
+        schema.docsImports,
+        and(eq(schema.docsImports.projectId, schema.projects.id), eq(schema.docsImports.kind, "project")),
       )
       .where(eq(schema.generationJobs.id, jobId))
       .limit(1);
@@ -174,6 +183,7 @@ export class GenerationReviewsRepository {
       replacesEditorContent:
         row.baselineVersionId === null &&
         (await hasHandWrittenPublication(this.db, row.siteId)),
+      adoptedChangeScope: row.adoptedAt ? row.adoptedChangeScope : null,
     };
   }
 

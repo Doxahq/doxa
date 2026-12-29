@@ -6,6 +6,7 @@ import {
 import type { ProjectTeam } from "@doxahq/contracts/teams";
 import type { SiteFetcher } from "@doxahq/docs-import/site";
 import type { Env } from "../../env";
+import { DocsImportAdoptionsRepository } from "../../repositories/docs-import-adoptions";
 import { DocsImportsRepository, type DocsImportRow } from "../../repositories/docs-imports";
 import { DocsSearchVisibilityRepository } from "../../repositories/docs-search-visibility";
 import { ProjectsRepository } from "../../repositories/projects";
@@ -13,6 +14,7 @@ import { deleteProject } from "../project-deletion";
 import { assertProjectLimit } from "../project-limit";
 import { locksDomain } from "./domain-lock";
 import { DocsImportError } from "./errors";
+import { readAdoptionDto } from "./import-adoption";
 import { captureImportStarted, captureUrlCheckFinished } from "./import-analytics";
 import { storedUrlCheck, toDocsImportDto } from "./import-dto";
 import { MAX_OLD_URLS, startImportRun } from "./import-run";
@@ -91,12 +93,14 @@ export class ProjectImportsService {
   }
 
   async read(projectId: string): Promise<ProjectDocsImportDto> {
-    const [first, sync] = await Promise.all([
+    const [first, sync, adoption] = await Promise.all([
       this.imports.findProjectImport(projectId),
       this.imports.findLatestSync(projectId),
+      readAdoptionDto(new DocsImportAdoptionsRepository(this.env), projectId),
     ]);
     return {
       import: first && (await toDocsImportDto(this.env, first)),
+      adoption,
       latestSync: sync && (await toDocsImportDto(this.env, sync)),
       domainLocked: first !== null && locksDomain(first.urlCheck),
     };
@@ -105,6 +109,8 @@ export class ProjectImportsService {
   /** "Sync again": reads the newest commit, or the live site again, and publishes what changed. */
   async sync(input: { projectId: string; userId: string }): Promise<DocsImportDto> {
     const first = await this.finishedImport(input.projectId);
+    // After an adoption Doxa is the source: a sync would copy the old site over the pages.
+    if (first.adoptedAt) throw new DocsImportError("import_adopted");
     const isSite = first.sourceKind === "site";
     // The team can have installed the app again since the import.
     const repository = isSite

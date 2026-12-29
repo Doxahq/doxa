@@ -140,6 +140,21 @@ const FAILURES: Record<DocsImportErrorCode, ImportFailureView> = {
     description: `Something went wrong on our side. Try again. If it fails again, write to ${CONTACT_EMAIL}.`,
     action: "try_again",
   },
+  import_adopted: {
+    title: "Doxa is the source of these docs",
+    description: "You let Doxabot keep these docs up to date, so they no longer sync from the old site.",
+    action: "none",
+  },
+  repository_required: {
+    title: "Link your code first",
+    description: "Link the GitHub repository that holds your code. Doxabot reads it to keep these docs up to date.",
+    action: "none",
+  },
+  import_not_adopted: {
+    title: "Doxabot is off for these docs",
+    description: "Let Doxabot keep these docs up to date first.",
+    action: "none",
+  },
 }
 
 function isImportErrorCode(code: string | null): code is DocsImportErrorCode {

@@ -2065,6 +2065,23 @@ export const docsImports = pgTable(
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
     /** When the person confirmed that they own the docs or may copy them. A site import publishes only after it. */
     ownershipConfirmedAt: timestamp("ownership_confirmed_at", { withTimezone: true }),
+    /**
+     * Adopt mode, only on the row of kind `project`: when an owner or admin
+     * made Doxa the source of the imported docs. From then on Doxabot runs on
+     * the site with the adopt rules, and "Sync again" is closed.
+     */
+    adoptedAt: timestamp("adopted_at", { withTimezone: true }),
+    adoptedBy: text("adopted_by").references(() => user.id, { onDelete: "set null" }),
+    /** The published version that the first Doxabot run reads as its seed. */
+    adoptedVersionId: uuid("adopted_version_id").references(() => docsVersions.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * How much Doxabot may change on the adopted site: `fix` (only what the
+     * code proves wrong), `fill` (also missing details and new pages) or
+     * `refresh` (whole sections). Set with the adoption.
+     */
+    changeScope: text("change_scope").$type<"fix" | "fill" | "refresh">(),
   },
   (table) => [
     index("docs_imports_project_created_idx").on(table.projectId, table.createdAt),
@@ -2080,6 +2097,15 @@ export const docsImports = pgTable(
     uniqueIndex("docs_imports_open_sync_idx")
       .on(table.projectId)
       .where(sql`${table.kind} = 'sync' AND ${table.status} IN ('queued', 'running')`),
+    check(
+      "docs_imports_change_scope",
+      sql`${table.changeScope} IS NULL OR ${table.changeScope} IN ('fix', 'fill', 'refresh')`,
+    ),
+    // An adoption always names its scope, and only the row of the project is adopted.
+    check(
+      "docs_imports_adoption",
+      sql`(${table.adoptedAt} IS NULL) = (${table.changeScope} IS NULL) AND (${table.adoptedAt} IS NULL OR ${table.kind} = 'project')`,
+    ),
   ],
 );
 

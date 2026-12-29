@@ -1,3 +1,4 @@
+import { docsImportChangeScopeSchema } from "./docs-import";
 import { z } from "zod";
 import { referenceSourceReportSchema } from "./reference-source";
 import { gitBranchNameSchema } from "./repository-branches";
@@ -870,6 +871,13 @@ export const generationContextSchema = z.object({
   brandingEligible: z.boolean().optional(),
 });
 
+/**
+ * An imported site that its owner adopted. The run edits the imported pages
+ * instead of writing them again: `changeScope` says how much it may change.
+ */
+export const adoptedSiteSchema = z.object({ changeScope: docsImportChangeScopeSchema }).strict();
+export type AdoptedSite = z.infer<typeof adoptedSiteSchema>;
+
 export const generationExecutionContextSchema = generationContextSchema.extend({
   sourceRepository: z
     .object({
@@ -942,6 +950,8 @@ export const generationExecutionContextSchema = generationContextSchema.extend({
     .strict()
     .nullable()
     .optional(),
+  /** Set for an adopted (imported) site: every run of it follows the adopt rules. */
+  adoption: adoptedSiteSchema.optional(),
 });
 
 export const currentChangeProposalStateSchema = z
@@ -1041,6 +1051,8 @@ export const containerGenerateRequestSchema = z.object({
    * planner's anchor when no generation baseline exists.
    */
   seedSite: seedSiteSchema.optional(),
+  /** The adopt rules of an imported site, from `GenerationExecutionContext.adoption`. */
+  adoption: adoptedSiteSchema.optional(),
   /** The Doxabot instructions of the project, from `GenerationContext`. */
   doxabotInstructions: generationInstructionsSchema.nullable().optional(),
 });

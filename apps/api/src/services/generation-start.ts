@@ -12,7 +12,7 @@ import {
   findProjectRepositoryIssue,
   type RepositoryConnectionIssue,
 } from "../repositories/github-lifecycle";
-import { DocsImportsRepository } from "../repositories/docs-imports";
+import { isBlockedByImport } from "../repositories/docs-import-adoptions";
 import type { RepositoryTooLarge } from "./repository-size";
 import {
   ActiveGenerationConflictError,
@@ -88,8 +88,8 @@ export interface GenerationAdmission {
 
 export interface GenerationStartServiceDependencies {
   projects: GenerationStartProjectsStore;
-  /** Absent: the site is taken as not imported. */
-  isImported?: (projectId: string) => Promise<boolean>;
+  /** True for an imported site that nobody adopted. Absent: the site is taken as not imported. */
+  isBlockedByImport?: (projectId: string) => Promise<boolean>;
   /** Absent: the repository is taken as usable. */
   repositoryIssue?: (projectId: string) => Promise<RepositoryConnectionIssue | null>;
   jobs: GenerationStartJobsStore;
@@ -108,7 +108,7 @@ export class GenerationStartService {
     const jobs = new JobsRepository(env);
     return new GenerationStartService({
       projects: new ProjectsRepository(env),
-      isImported: (projectId) => new DocsImportsRepository(env).isImported(projectId),
+      isBlockedByImport: (projectId) => isBlockedByImport(env, projectId),
       repositoryIssue: (projectId) => findProjectRepositoryIssue(env, projectId),
       jobs,
       // Built on first use: its GitHub source and baselines store are only
@@ -127,7 +127,7 @@ export class GenerationStartService {
       input.projectId,
     );
     if (!project) return { outcome: "not_found" };
-    if (await this.deps.isImported?.(project.id)) {
+    if (await this.deps.isBlockedByImport?.(project.id)) {
       return { outcome: "import_not_adopted", message: IMPORT_NOT_ADOPTED_MESSAGE };
     }
     if (!project.githubRepositoryId) return { outcome: "repository_required" };

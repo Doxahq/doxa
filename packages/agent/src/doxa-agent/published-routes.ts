@@ -39,7 +39,7 @@ function publishedCanonicalRoutes(published: DocumentationStructure): Map<string
 }
 
 /** Pages with a kept route claim it first; any other page that would land on a taken route moves to a free one. */
-function withUniqueRoutes(structure: DocumentationStructure): DocumentationStructure {
+export function withUniqueRoutes(structure: DocumentationStructure): DocumentationStructure {
   const taken = new Set<string>();
   for (const section of structure.sections) {
     for (const page of section.pages) {
@@ -66,7 +66,8 @@ function freeRoute(route: string, taken: ReadonlySet<string>): string {
   return `${route}-${suffix}`;
 }
 
-function routeOf(section: DocSection, page: DocPage): string {
+/** The route of a page: its kept `canonicalRoute`, or the route of its section and ID. */
+export function routeOf(section: DocSection, page: DocPage): string {
   return routeFromOutputPath(pageOutputPath(section, page));
 }
 
@@ -74,7 +75,7 @@ function pageKey(sectionId: string, pageId: string): string {
   return `${sectionId}/${pageId}`;
 }
 
-function mapPages(
+export function mapPages(
   structure: DocumentationStructure,
   map: (section: DocSection, page: DocPage) => DocPage,
 ): DocumentationStructure {

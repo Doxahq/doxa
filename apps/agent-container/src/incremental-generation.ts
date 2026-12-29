@@ -5,6 +5,7 @@ import {
   generationAnalysisStateSchema,
   generationStructureStateSchema,
   toJsonValue,
+  type AdoptedSite,
   type GenerationAnalysisState,
   type GenerationSourceState,
   type GenerationStructureState,
@@ -14,6 +15,7 @@ import {
   type SeedSite,
 } from "@doxahq/contracts";
 import {
+  adoptedPageEdits,
   analyzeProjectOnly,
   baselinePageInputHashes,
   buildPageInputHashMap,
@@ -147,6 +149,8 @@ export async function finalizeIncrementalPlan(input: {
   structuralFingerprint: string;
   structure: DocumentationStructure;
   preliminaryPlan: IncrementalGenerationPlan;
+  /** Set for an adopted (imported) site: its pages are edited, never written fresh. */
+  adoption?: AdoptedSite;
 }): Promise<{
   plan: IncrementalGenerationPlan;
   structureState: GenerationStructureState;
@@ -181,14 +185,24 @@ export async function finalizeIncrementalPlan(input: {
         templatePageIds,
       });
   const behindPageIds = pagesBehindInstructions(previous, instructionsFingerprint);
-  const plan = catchUpInstructionPages({
-    plan: plannedPages,
-    currentPageIds,
-    behindPageIds,
-    templatePageIds,
-  });
+  // On an adopted site instructions do not reopen published pages.
+  const plan = input.adoption
+    ? plannedPages
+    : catchUpInstructionPages({
+        plan: plannedPages,
+        currentPageIds,
+        behindPageIds,
+        templatePageIds,
+      });
   const sourceEdits = editsForPlan(plan, input);
-  const finalPlan = planWithEdits({
+  const finalPlan = input.adoption
+    ? withPageEdits(plan, adoptedPageEdits({
+        regeneratePageIds: plan.regeneratePageIds,
+        previousPages: input.reusableState?.pages ?? [],
+        sourceEdits,
+        templatePageIds,
+      }))
+    : planWithEdits({
     plan,
     sourceEdits,
     instructionsChanged: input.preliminaryPlan.editReason === "instructions_changed",

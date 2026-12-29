@@ -414,6 +414,13 @@
       "when": 1798393298309,
       "tag": "0058_docs_import_site",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798476178006,
+      "tag": "0059_docs_import_adoption",
+      "breakpoints": true
     }
   ]
 }

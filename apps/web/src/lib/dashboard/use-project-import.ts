@@ -28,7 +28,7 @@ export function useStartProjectImport() {
     onSuccess: async (started) => {
       writeLastProjectId(started.projectId)
       writeStartedImport(started.projectId, started.import.id)
-      const state: ProjectDocsImportDto = { import: started.import, latestSync: null, domainLocked: true }
+      const state: ProjectDocsImportDto = { import: started.import, adoption: null, latestSync: null, domainLocked: true }
       queryClient.setQueryData(docsImportQueryKeys.project(started.projectId), state)
       await refreshProjectLists(queryClient)
     },

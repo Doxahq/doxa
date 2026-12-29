@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   projects: { start: vi.fn(), read: vi.fn(), sync: vi.fn(), checkUrls: vi.fn(), acceptMissingUrls: vi.fn(), compareWithSite: vi.fn() },
   previews: { start: vi.fn(), read: vi.fn(), claim: vi.fn(), lookup: vi.fn() },
   toolRequests: { record: vi.fn() },
+  adoption: { adopt: vi.fn(), setChangeScope: vi.fn() },
 }));
 
 vi.mock("../../src/http/auth", () => ({
@@ -31,6 +32,7 @@ vi.mock("../../src/routes/teams", () => ({ authorizeNewProjectTeam: mocks.author
 vi.mock("../../src/services/docs-import/project-imports", () => ({ ProjectImportsService: vi.fn(() => mocks.projects) }));
 vi.mock("../../src/services/docs-import/import-previews", () => ({ ImportPreviewsService: vi.fn(() => mocks.previews) }));
 vi.mock("../../src/services/docs-import/import-reader", () => ({ findOwnImport: mocks.findOwnImport }));
+vi.mock("../../src/services/docs-import/import-adoption", () => ({ ImportAdoptionService: { fromEnv: vi.fn(() => mocks.adoption) } }));
 vi.mock("../../src/repositories/docs-import-tool-requests", () => ({ DocsImportToolRequestsRepository: vi.fn(() => mocks.toolRequests) }));
 
 const { InMemoryProjectAccess } = await import("../support/in-memory-project-access");
@@ -63,7 +65,9 @@ const post = (path: string, body?: unknown, headers?: Record<string, string>) =>
 beforeEach(() => {
   mocks.userId = MEMBER;
   mocks.findOwnImport.mockReset();
-  for (const method of [...Object.values(mocks.projects), ...Object.values(mocks.previews), mocks.toolRequests.record]) method.mockReset();
+  for (const method of [...Object.values(mocks.projects), ...Object.values(mocks.previews), ...Object.values(mocks.adoption), mocks.toolRequests.record]) {
+    method.mockReset();
+  }
   mocks.authorizeTeam.mockReset().mockResolvedValue({ ok: true, team: null });
 });
 
@@ -213,6 +217,64 @@ describe("/projects/:projectId/import", () => {
     expect((await post(`${base}/url-check`, { urls: Array(2_001).fill("/a") })).status).toBe(400);
     mocks.projects.sync.mockRejectedValue(new DocsImportError("import_in_progress"));
     expect((await post(`${base}/sync`)).status).toBe(409);
+  });
+});
+
+describe("/projects/:projectId/import/adoption", () => {
+  const path = `/projects/${PROJECT}/import/adoption`;
+  const adoption = { adoptedAt: "2026-12-28T10:00:00.000Z", changeScope: "fix", firstRunPublished: false };
+
+  test("an admin adopts with a scope, as the owner who pays for the run", async () => {
+    as("admin");
+    mocks.adoption.adopt.mockResolvedValue({ outcome: "adopted", adoption, start: { outcome: "started", job: { id: "job-1" } } });
+    const response = await post(path, { changeScope: "fix" });
+
+    expect(response.status).toBe(202);
+    await expect(response.json()).resolves.toEqual({ adoption, jobId: "job-1" });
+    expect(mocks.adoption.adopt).toHaveBeenCalledWith({ projectId: PROJECT, ownerUserId: OWNER, actorUserId: MEMBER, changeScope: "fix" });
+  });
+
+  test("an editor cannot adopt or change the scope, because runs cost credits", async () => {
+    as("editor");
+    expect((await post(path, { changeScope: "fill" })).status).toBe(403);
+    expect((await request(path, { method: "PATCH", body: { changeScope: "fill" } })).status).toBe(403);
+    expect(mocks.adoption.adopt).not.toHaveBeenCalled();
+    expect(mocks.adoption.setChangeScope).not.toHaveBeenCalled();
+  });
+
+  test.each([{}, { changeScope: "rewrite" }, { changeScope: "fix", extra: true }])("refuses the body %j", async (body) => {
+    as("admin");
+    expect((await post(path, body)).status).toBe(400);
+    expect(mocks.adoption.adopt).not.toHaveBeenCalled();
+  });
+
+  test("a refused first run answers as a refused generation start", async () => {
+    as("admin");
+    mocks.adoption.adopt.mockResolvedValue({ outcome: "start_refused", start: { outcome: "repository_required" } });
+    const response = await post(path, { changeScope: "fill" });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { details: { code: "repository_required" } } });
+  });
+
+  test.each([
+    ["import_adopted", 409],
+    ["repository_required", 409],
+    ["import_not_ready", 409],
+  ] as const)("%s answers %i with its code", async (code, status) => {
+    as("admin");
+    mocks.adoption.adopt.mockRejectedValue(new DocsImportError(code));
+    const response = await post(path, { changeScope: "fill" });
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toMatchObject({ error: { details: { code } } });
+  });
+
+  test("an admin changes the scope later", async () => {
+    as("admin");
+    mocks.adoption.setChangeScope.mockResolvedValue({ ...adoption, changeScope: "refresh" });
+    const response = await request(path, { method: "PATCH", body: { changeScope: "refresh" } });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ adoption: { ...adoption, changeScope: "refresh" } });
+    expect(mocks.adoption.setChangeScope).toHaveBeenCalledWith(PROJECT, "refresh");
   });
 });
 

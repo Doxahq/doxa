@@ -180,7 +180,7 @@ function eligibilityFor(
   return evaluateDoxabotEligibility({
     deploymentPolicy,
     repository: state.repository,
-    isImported: state.isImported,
+    importState: state.importState,
     hasPublishedVersion: state.hasPublishedVersion,
     storedEnabled: state.storedEnabled,
   });

@@ -1,4 +1,5 @@
 import type {
+  AdoptScope,
   DocPage,
   DocumentationGenerationBrief,
   DocumentationStructure,
@@ -62,6 +63,8 @@ export interface PromptRenderContext {
   seedPageText?: string;
   /** The published version of a page that the writer edits, and the changed files behind the edit. */
   previousPage?: PreviousPage;
+  /** The change scope of an adopted (imported) site. */
+  adoptScope?: AdoptScope;
   writerExplorationMode?: "agentic" | "validation_only";
   includeWriterSharedContext?: boolean;
   componentPlaybook?: string;

@@ -4,6 +4,7 @@ import type {
   RepositoryVisibility,
 } from "@doxahq/contracts";
 import type { Env } from "../../env";
+import { importBlocksDoxabot, type ProjectImportState } from "../../repositories/docs-import-adoptions";
 import type { RepositoryConnectionIssue } from "../../repositories/github-lifecycle";
 
 export interface DoxabotDeploymentPolicy {
@@ -26,8 +27,8 @@ export type DoxabotRepositoryState =
 export interface EvaluateDoxabotEligibilityInput {
   deploymentPolicy: DoxabotDeploymentPolicy;
   repository: DoxabotRepositoryState;
-  /** The site came from a docs import. Doxabot would rewrite its pages. */
-  isImported: boolean;
+  /** Whether a docs import made the site, and whether its owner adopted it. */
+  importState: ProjectImportState;
   hasPublishedVersion: boolean;
   storedEnabled: boolean;
 }
@@ -52,7 +53,7 @@ export function evaluateDoxabotEligibility(
   input: EvaluateDoxabotEligibilityInput,
 ): DoxabotEligibility {
   // First, because the dashboard also learns from it that the site is imported.
-  if (input.isImported) {
+  if (importBlocksDoxabot(input.importState)) {
     return unavailable("import_not_adopted");
   }
   if (!input.deploymentPolicy.enabled) {
@@ -69,7 +70,9 @@ export function evaluateDoxabotEligibility(
   ) {
     return unavailable("public_repository_disabled");
   }
-  if (!input.hasPublishedVersion) {
+  // An adopted site waits for its first Doxabot run: until it is published,
+  // a pull request preview has no generation to edit.
+  if (!input.hasPublishedVersion || input.importState === "first_run_pending") {
     return unavailable("initial_generation_required");
   }
 

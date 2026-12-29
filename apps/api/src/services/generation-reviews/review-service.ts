@@ -1,3 +1,4 @@
+import { ADOPT_REWRITE_LIMITS } from "@doxahq/contracts/docs-import";
 import { classifyBranchPath } from "@doxahq/contracts/docs-branches";
 import {
   storedOwnedPageFlagSchema,
@@ -162,12 +163,16 @@ export class GenerationReviewService {
             )
           : null,
       ]);
+      const adoptedScope = snapshot.adoptedChangeScope;
       const planned = planRunPages(
-        await compareReviewTrees(main, generated),
+        await compareReviewTrees(main, generated, {
+          rewriteLimit: adoptedScope ? ADOPT_REWRITE_LIMITS[adoptedScope] : null,
+        }),
         open?.pages ?? [],
         {
           lockedHrefs: new Set(snapshot.locks.map((lock: PageLock) => lock.href)),
           sourcesByHref,
+          adopted: adoptedScope !== null,
         },
       );
 

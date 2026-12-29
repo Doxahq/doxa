@@ -5,7 +5,7 @@ import {
 } from "@doxahq/contracts";
 import type { Env } from "../env";
 import type { RecordedStepFailure } from "../repositories/generation-detail";
-import { DocsImportsRepository } from "../repositories/docs-imports";
+import { isBlockedByImport } from "../repositories/docs-import-adoptions";
 import {
   ActiveGenerationConflictError,
   JobsRepository,
@@ -40,8 +40,8 @@ export interface GenerationResumeDependencies {
       data?: Record<string, unknown>,
     ): Promise<unknown>;
   };
-  /** Absent: the site is taken as not imported. */
-  isImported?: (projectId: string) => Promise<boolean>;
+  /** True for an imported site that nobody adopted. Absent: the site is taken as not imported. */
+  isBlockedByImport?: (projectId: string) => Promise<boolean>;
   queue: GenerationQueue;
   now: () => Date;
   /** The credit meter. Absent: no metering, as with `BILLING_ENFORCEMENT=off`. */
@@ -62,7 +62,7 @@ export class GenerationResumeService {
   static fromEnv(env: Env): GenerationResumeService {
     return new GenerationResumeService({
       jobs: new JobsRepository(env),
-      isImported: (projectId) => new DocsImportsRepository(env).isImported(projectId),
+      isBlockedByImport: (projectId) => isBlockedByImport(env, projectId),
       queue: env.GENERATION_QUEUE,
       now: () => new Date(),
       metering: generationMeteringFromEnv(env),
@@ -73,7 +73,7 @@ export class GenerationResumeService {
   async resume(input: GenerationResumeInput): Promise<GenerationResumeOutcome> {
     const run = await this.deps.jobs.getRerunSource(input);
     if (!run) return { outcome: "not_found" };
-    if (await this.deps.isImported?.(run.projectId)) return { outcome: "blocked", reason: "import_not_adopted" };
+    if (await this.deps.isBlockedByImport?.(run.projectId)) return { outcome: "blocked", reason: "import_not_adopted" };
 
     const stepFailure = await this.deps.jobs.latestStepFailure(run.id);
     const blocked = resumeBlockedReason(run, stepFailure, this.deps.now());

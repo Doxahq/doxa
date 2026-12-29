@@ -288,11 +288,49 @@ While URLs are missing, the custom domain page holds back the DNS record. See
 can accept the missing URLs. A later check with more missing URLs locks the
 domain again.
 
-## Doxabot on an imported site
+## Doxabot on an imported site (adopt mode)
 
-Doxabot would rewrite the imported pages. Until a mode for that exists, a
-project with an import cannot start, continue or repeat a generation, and pull
-requests are ignored. The code is `import_not_adopted`.
+Doxabot would rewrite the imported pages, so an imported site starts with
+Doxabot off: a generation start, continue or repeat answers
+`import_not_adopted`, and pull requests are ignored.
+
+An owner or admin (`generation.run`) turns it on with "Keep docs up to date"
+on the Import page or on the notice of the Generations and Doxabot pages:
+`POST /projects/:projectId/import/adoption` with `{ changeScope }`. The
+adoption is final; `PATCH` on the same route changes the scope later.
+
+| Scope | What Doxabot may change | New pages | Review holds a page back above |
+| --- | --- | --- | --- |
+| `fix` | Only what the code proves wrong | No | 20% of its blocks changed |
+| `fill` (default) | Also missing details and short sections | Yes | 40% |
+| `refresh` | Whole sections, as a seeded first run | Yes | Never |
+
+- **Record.** The `adopted_at`, `adopted_by`, `adopted_version_id` and
+  `change_scope` columns of the import row of kind `project` (migration
+  0059). `ProjectImportState` (`repositories/docs-import-adoptions.ts`) is
+  `none`, `not_adopted`, `first_run_pending` (the published version has no
+  source tree hash: no Doxabot run is published yet) or `adopted`.
+- **Adopt.** It needs a finished import, no running sync and a linked GitHub
+  repository (`repository_required`): an imported project starts with none.
+  It records the adoption, then starts the first run as the owner. When the
+  start fails (billing, pause), the adoption is taken back.
+- **First run.** Admission always seeds it from the imported version
+  (`seed_version_id`) and asks no confirmation. Pull request previews wait
+  (`initial_generation_required`) until a Doxabot run is published.
+- **Every run.** The run context carries `adoption: { changeScope }`. The
+  container keeps the route of every imported page by page ID, also after a
+  move to another section; `fix` drops the pages that the plan adds
+  (`applyAdoptedStructure`). Every rewritten page with a baseline is edited
+  from its text, never written fresh (`adoptedPageEdits`), and project
+  instructions do not reopen pages. With `fix` and `fill` the writer gets the
+  page as "IMPORTED PAGE TO KEEP UP TO DATE" and lists each change in the
+  `doxa-seed-conflicts` comment. After the writer, `keepImportedBytes` puts
+  the old bytes back into every block that is equal in meaning
+  (`@doxahq/mdx-runtime/block-merge`).
+- **Review.** A removed page starts kept (`imported_page_kept`), and a page
+  above the limit of its scope starts on the published version
+  (`large_rewrite`). See [Generation reviews](generation-reviews.md).
+- **Sync.** "Sync again" is gone after the adoption: `import_adopted`.
 
 ## Agents
 

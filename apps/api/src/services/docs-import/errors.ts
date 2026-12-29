@@ -26,6 +26,9 @@ const MESSAGES: Record<DocsImportErrorCode, string> = {
   import_already_claimed: "This preview already belongs to an account. Open it in the dashboard.",
   import_in_progress: "An import of this site runs now. Wait until it finishes.",
   import_failed: "The import stopped because of an error on our side. Try again.",
+  import_adopted: "Doxa is the source of these docs now, so they no longer sync from the old site.",
+  repository_required: "Link the GitHub repository that holds your code first. Doxabot reads it to keep these docs up to date.",
+  import_not_adopted: "Let Doxabot keep these docs up to date first.",
 };
 
 /** An import problem that a person can read. */

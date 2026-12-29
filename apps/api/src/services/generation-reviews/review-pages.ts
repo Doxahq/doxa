@@ -5,6 +5,8 @@ import {
   type GenerationReviewReason,
 } from "@doxahq/contracts/generation-reviews";
 import { normalizeHref } from "@doxahq/docs-engine";
+import { readFrontmatter } from "@doxahq/mdx-runtime";
+import { mergeUnchangedBlocks } from "@doxahq/mdx-runtime/block-merge";
 import { mapWithConcurrency } from "../../utils/concurrency";
 import type { ReviewPages } from "./review-tree";
 
@@ -43,11 +45,14 @@ export function branchHrefOf(page: ReviewPageLocation): string {
 /**
  * Lists the pages whose content or presence differs between the published
  * site and the generated site: generated pages first, in generated order,
- * then pages that only the published site has.
+ * then pages that only the published site has. With a `rewriteLimit` (an
+ * adopted site), a page whose edit changed more of its blocks than that
+ * share says so with `large_rewrite`.
  */
 export async function compareReviewTrees(
   main: ReviewPages,
   generated: ReviewPages,
+  options: { rewriteLimit?: number | null } = {},
 ): Promise<ReviewPageDraft[]> {
   const comparisons = await mapWithConcurrency(
     generated.structure.pages,
@@ -66,15 +71,15 @@ export async function compareReviewTrees(
       if (publishedSource === generatedPage.content) return null;
 
       const modified = draft(page, "modified", { kind: "content_rewritten" });
-      return generatedPage.conflicts.length > 0
-        ? {
-            ...modified,
-            reasons: [
-              ...modified.reasons,
-              { kind: "seed_conflicts", items: generatedPage.conflicts },
-            ],
-          }
-        : modified;
+      const rewrite = largeRewrite(publishedSource ?? "", generatedPage.content, options.rewriteLimit);
+      return {
+        ...modified,
+        reasons: [
+          ...modified.reasons,
+          ...(generatedPage.conflicts.length > 0 ? [{ kind: "seed_conflicts" as const, items: generatedPage.conflicts }] : []),
+          ...(rewrite ? [rewrite] : []),
+        ],
+      };
     },
   );
   const removed = main.structure.pages
@@ -114,6 +119,8 @@ export interface ReviewPagePlan extends ReviewPageDraft {
 export interface RunPageContext {
   /** Pages that a person locked. */
   lockedHrefs?: ReadonlySet<string>;
+  /** An adopted (imported) site: a page that the run left out stays, and a large rewrite waits for a person. */
+  adopted?: boolean;
   /** The source files behind each page that the run wrote, by href. */
   sourcesByHref?: ReadonlyMap<string, readonly string[]>;
 }
@@ -149,18 +156,41 @@ export function planRunPages(
 
     const locked =
       draft.change !== "added" && Boolean(context.lockedHrefs?.has(draft.href));
-    const reasons: GenerationReviewReason[] = locked
-      ? [...cited.reasons, { kind: "owned_by_person" }]
-      : cited.reasons;
+    const keptOnAdoptedSite = context.adopted === true && draft.change === "removed";
+    const reasons: GenerationReviewReason[] = [
+      ...cited.reasons,
+      ...(locked ? [{ kind: "owned_by_person" as const }] : []),
+      ...(keptOnAdoptedSite ? [{ kind: "imported_page_kept" as const }] : []),
+    ];
     return {
       ...cited,
       branchHref,
       reasons,
-      decision: INITIAL_DECISION,
+      decision: startsHeldBack(reasons, keptOnAdoptedSite) ? "rejected" : INITIAL_DECISION,
       decidedAt: null,
       decidedByUserId: null,
     };
   });
+}
+
+/**
+ * A page starts on the published version, not the generated one, when the
+ * run would remove an imported page or rewrote more of a page than the
+ * change scope of the adopted site allows. The person accepts it on purpose.
+ */
+function startsHeldBack(reasons: readonly GenerationReviewReason[], keptOnAdoptedSite: boolean): boolean {
+  return keptOnAdoptedSite || reasons.some((reason) => reason.kind === "large_rewrite");
+}
+
+/** The `large_rewrite` reason, when the edit changed more of the page's blocks than the limit. */
+function largeRewrite(
+  publishedSource: string,
+  generatedSource: string,
+  rewriteLimit: number | null | undefined,
+): Extract<GenerationReviewReason, { kind: "large_rewrite" }> | null {
+  if (rewriteLimit === null || rewriteLimit === undefined) return null;
+  const { changedShare } = mergeUnchangedBlocks(readFrontmatter(publishedSource).content, readFrontmatter(generatedSource).content);
+  return changedShare > rewriteLimit ? { kind: "large_rewrite", changedShare: Math.round(changedShare * 100) / 100 } : null;
 }
 
 function withSources(

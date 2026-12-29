@@ -48,7 +48,7 @@ import {
   IMPORT_NOT_ADOPTED_MESSAGE,
   type GenerationStartOutcome,
 } from "../services/generation-start";
-import { repositoryRequiredMessage } from "../services/repository-required-message";
+import { billingRefusalResponse, generationStartOutcomeResponse } from "../http/generation-start-response";
 import { GenerationRerunService } from "../services/generation-rerun";
 import { GenerationResumeService } from "../services/generation-resume";
 import {
@@ -608,17 +608,6 @@ export function createProjectRoutes(): ApiApp {
   return app;
 }
 
-function generationStartResponse(
-  job: GenerationJobDto,
-  outcome: "started" | "already_active",
-): Response {
-  const result: GenerationStartResultDto =
-    outcome === "already_active"
-      ? { job, outcome, message: ACTIVE_GENERATION_MESSAGE }
-      : { job, outcome, message: null };
-  return json(result, { status: 202 });
-}
-
 const RERUN_BLOCKED_FALLBACK = "This generation cannot run again.";
 
 const RESUME_BLOCKED_FALLBACK =
@@ -644,50 +633,6 @@ const RERUN_BLOCKED_MESSAGES: Partial<Record<GenerationActionBlockedReason, stri
   previews_unavailable: "Pull request previews are not available for this project.",
   repository_too_large: "The repository is larger than the size limit for generations.",
 };
-
-function generationStartOutcomeResponse(
-  outcome: GenerationStartOutcome,
-  env?: Env,
-): Response {
-  switch (outcome.outcome) {
-    case "not_found":
-      return notFound();
-    case "import_not_adopted":
-      return error(outcome.message, 409, { code: "import_not_adopted" });
-    case "repository_required":
-      return error(repositoryRequiredMessage(outcome.reason), 409, {
-        code: "repository_required",
-        ...(outcome.reason ? { reason: outcome.reason } : {}),
-      });
-    case "paused":
-      return error("Generation is currently paused by an administrator.", 409);
-    case "active_conflict":
-      return error(ACTIVE_GENERATION_MESSAGE, 409);
-    case "already_active":
-    case "started":
-      return generationStartResponse(outcome.job, outcome.outcome);
-    case "confirmation_required": {
-      const result: GenerationStartResultDto = { job: null, ...outcome };
-      return json(result);
-    }
-    case "dispatch_failed":
-      return error(outcome.message, 500);
-    case "billing_refused":
-      return billingRefusalResponse(outcome.error, env);
-    case "repository_too_large":
-      return error(outcome.message, 422, {
-        code: "repository_too_large",
-        sizeKb: outcome.sizeKb,
-        limitKb: outcome.limitKb,
-      });
-  }
-}
-
-/** Billing spec 10.6: 402 `credits_exhausted`, 403 `plan_limit` or another refusal, with a billing link. */
-function billingRefusalResponse(cause: BillingRefusal, env: Env | undefined): Response {
-  const response = billingErrorResponse(cause, { returnBaseUrl: billingConfigFor(env).returnBaseUrl });
-  return response ?? error("Billing refused the run.", 402);
-}
 
 function getCreateProjectStatus(error: CreateProjectError): number {
   switch (error.code) {

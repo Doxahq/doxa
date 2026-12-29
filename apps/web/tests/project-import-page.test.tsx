@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   startProjectImport: vi.fn(),
   lookupDocsImport: vi.fn(),
   requestDocsImportTool: vi.fn(),
+  adoptProjectImport: vi.fn(),
+  updateImportChangeScope: vi.fn(),
 }))
 vi.mock("~/lib/docs-import-api", () => api)
 const capture = vi.hoisted(() => vi.fn())
@@ -24,6 +26,10 @@ vi.mock("~/lib/dashboard/use-project-capabilities", () => ({
     role: "owner",
     can: (capability: string) => (capability === "domains.write" ? access.canChangeDomains : access.canPublish),
   }),
+}))
+const workspace = vi.hoisted(() => ({ githubRepositoryId: "repo-1" as string | null }))
+vi.mock("~/lib/dashboard/use-project-workspace", () => ({
+  useProjectWorkspace: () => ({ project: { githubRepositoryId: workspace.githubRepositoryId } }),
 }))
 vi.mock("~/lib/platform-api", async (original) => ({
   ...(await original<typeof import("~/lib/platform-api")>()),
@@ -41,13 +47,14 @@ import { renderInRouter } from "./fixtures/render-in-router"
 import { stubMemoryLocalStorage } from "./support/memory-storage"
 
 function state(overrides: Partial<ProjectDocsImportDto> = {}): ProjectDocsImportDto {
-  return { import: docsImport(), latestSync: null, domainLocked: true, ...overrides }
+  return { import: docsImport(), adoption: null, latestSync: null, domainLocked: true, ...overrides }
 }
 
 beforeEach(() => {
   stubMemoryLocalStorage()
   vi.resetAllMocks()
   access.canPublish = true
+  workspace.githubRepositoryId = "repo-1"
   access.canChangeDomains = true
   sessionStorage.clear()
   api.lookupDocsImport.mockResolvedValue(siteLookup())
@@ -134,6 +141,50 @@ describe("the import page", () => {
     expect(screen.queryByRole("button", { name: "Sync again" })).toBeNull()
     expect(screen.queryByRole("button", { name: /Continue without/ })).toBeNull()
     expect(screen.queryByLabelText("Check more old URLs")).toBeNull()
+  })
+
+  test("offers an owner to let Doxabot keep the docs up to date, with the recommended choice picked", async () => {
+    api.adoptProjectImport.mockResolvedValue({
+      adoption: { adoptedAt: "2026-12-28T10:00:00.000Z", changeScope: "fix", firstRunPublished: false },
+      jobId: "job-1",
+    })
+    const { router } = renderPage(state())
+    await userEvent.click(await screen.findByRole("button", { name: "Keep docs up to date" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "How much can Doxabot change?" })
+    const choices = within(dialog).getAllByRole("radio")
+    expect(choices.map((choice) => choice.getAttribute("aria-checked"))).toEqual(["false", "true", "false"])
+    expect(within(dialog).getByRole("radio", { name: /Fix and fill gaps/ }).textContent).toContain("Recommended")
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Only fix mistakes/ }))
+    await userEvent.click(within(dialog).getByRole("button", { name: "Start first run" }))
+
+    await waitFor(() => expect(api.adoptProjectImport).toHaveBeenCalledWith("p1", { changeScope: "fix" }))
+    await waitFor(() => expect(router.state.location.href).toBe("/dashboard/projects/p1/generations/job-1"))
+  })
+
+  test("asks to link the code first when the project has no repository", async () => {
+    workspace.githubRepositoryId = null
+    renderPage(state())
+    await userEvent.click(await screen.findByRole("button", { name: "Keep docs up to date" }))
+    const dialog = await screen.findByRole("dialog", { name: "How much can Doxabot change?" })
+    expect(within(dialog).getByText("Connect your code repository first.")).toBeTruthy()
+    expect(within(dialog).queryByRole("button", { name: "Start first run" })).toBeNull()
+    expect(within(dialog).getByRole("button", { name: "Connect repository" })).toBeTruthy()
+  })
+
+  test("after the adoption, shows the choice and no longer syncs from the old site", async () => {
+    renderPage(state({ adoption: { adoptedAt: "2026-12-28T10:00:00.000Z", changeScope: "fill", firstRunPublished: true } }))
+    expect(await screen.findByText("Doxabot keeps these docs up to date")).toBeTruthy()
+    expect(screen.getByText(/Your choice: Fix and fill gaps/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Sync again" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Keep docs up to date" })).toBeNull()
+  })
+
+  test("a person who cannot run Doxabot gets no adopt offer", async () => {
+    access.canPublish = false
+    renderPage(state())
+    await screen.findByText("2 of 3 old URLs open a page.")
+    expect(screen.queryByText("Keep these docs up to date")).toBeNull()
   })
 
   test("shows what the last sync changed", async () => {

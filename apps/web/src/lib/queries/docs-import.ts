@@ -28,7 +28,7 @@ async function readProjectImport(projectId: string): Promise<ProjectDocsImportDt
     if (!importId || !isRefusal(error)) throw error
   }
   const started = await getStartedImport(importId)
-  return { import: started.status === "ready" ? null : started, latestSync: null, domainLocked: true }
+  return { import: started.status === "ready" ? null : started, adoption: null, latestSync: null, domainLocked: true }
 }
 
 /** The import of a project and its last "Sync again", polled while one of them or the comparison runs. */

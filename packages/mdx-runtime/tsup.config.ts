@@ -6,6 +6,7 @@ export default defineConfig({
     highlight: "src/highlight/index.ts",
     "highlight-lazy": "src/highlight/lazy.ts",
     format: "src/format.ts",
+    "block-merge": "src/block-merge.ts",
   },
   format: ["esm"],
   dts: {

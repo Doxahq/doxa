@@ -1,3 +1,4 @@
+import type { DocsImportChangeScope } from "@doxahq/contracts/docs-import";
 import { describe, expect, test } from "vitest";
 import {
   branchIdSchema,
@@ -120,6 +121,7 @@ const SEEDED: SiteFiles = {
 interface FakeJob {
   versionId: string;
   replacesEditorContent: boolean;
+  adoptedChangeScope?: DocsImportChangeScope;
 }
 
 interface FakeOpenReview {
@@ -157,6 +159,7 @@ class InMemoryReviews {
         artifactPrefix: buildArtifactPrefix(SITE_ID, job.versionId),
       },
       replacesEditorContent: job.replacesEditorContent,
+      adoptedChangeScope: job.adoptedChangeScope ?? null,
     };
   }
 
@@ -661,6 +664,35 @@ describe("GenerationReviewService", () => {
       "install v2\n",
     );
     expect(reviews.change("source/pricing/index.mdx")?.kind).toBe("delete");
+  });
+
+  test("on an adopted site, keeps the pages that the run left out and holds back a large rewrite", async () => {
+    const { reviews, service, scope } = setup(SEEDED);
+    reviews.jobs.set("job-1", { versionId: FIRST_RUN_VERSION_ID, replacesEditorContent: true, adoptedChangeScope: "fix" });
+
+    await service.openForRun("job-1");
+    const review = await service.get(scope);
+    const page = (href: string) => review?.pages.find((entry) => entry.href === href);
+
+    expect(page("/pricing")).toMatchObject({
+      change: "removed",
+      decision: "rejected",
+      reasons: [{ kind: "missing_from_generation" }, { kind: "imported_page_kept" }],
+    });
+    expect(page("/install")).toMatchObject({ decision: "rejected" });
+    expect(page("/install")?.reasons).toContainEqual({ kind: "large_rewrite", changedShare: 1 });
+    expect(reviews.change("source/pricing/index.mdx")).toBeUndefined();
+  });
+
+  test("lets the refresh scope rewrite a page without holding it back", async () => {
+    const { reviews, service, scope } = setup(SEEDED);
+    reviews.jobs.set("job-1", { versionId: FIRST_RUN_VERSION_ID, replacesEditorContent: true, adoptedChangeScope: "refresh" });
+
+    await service.openForRun("job-1");
+    const review = await service.get(scope);
+    const install = review?.pages.find((entry) => entry.href === "/install");
+    expect(install?.decision).toBe("accepted");
+    expect(install?.reasons.map((reason) => reason.kind)).not.toContain("large_rewrite");
   });
 
   test("follows a new page that a person renamed through later decisions", async () => {

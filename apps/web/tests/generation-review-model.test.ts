@@ -97,7 +97,23 @@ describe("generation review model", () => {
     expect(reviewPageEvidence(seeded)).toEqual({
       sources: ["src/install.ts"],
       conflicts: ["Uses make -> uses pnpm (Makefile)"],
+      heldBack: null,
     })
+  })
+
+  test("says why a page of an adopted site starts on the published version", () => {
+    const rewritten: GenerationReviewPage = {
+      ...page("/install", "modified", "rejected"),
+      reasons: [{ kind: "content_rewritten" }, { kind: "large_rewrite", changedShare: 0.62 }],
+    }
+    const kept: GenerationReviewPage = {
+      ...page("/pricing", "removed", "rejected"),
+      reasons: [{ kind: "missing_from_generation" }, { kind: "imported_page_kept" }],
+    }
+    expect(reviewPageEvidence(rewritten).heldBack).toBe(
+      "Doxabot changed 62% of this page, more than your choice allows. The page stays as published until you accept the edit.",
+    )
+    expect(reviewPageEvidence(kept).heldBack).toBe("Doxabot left this imported page out. It stays on the site.")
   })
 
   test("orders the review by change, deleted then changed then new, each by path", () => {

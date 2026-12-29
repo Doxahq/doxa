@@ -436,6 +436,21 @@ A seeded run works like this:
    Older reviews can show the reason `seed_page_kept`: there the page
    started `rejected`.
 
+## Adopted Sites
+
+An adopted (imported) site keeps its pages more carefully. `snapshotForJob`
+reads the change scope of the adoption, and the review then:
+
+- starts a removed page on the published version, with the reason
+  `imported_page_kept`. The person accepts the removal to delete it;
+- compares the block structure of each rewritten page with the published one
+  (`mergeUnchangedBlocks`). A page whose changed share is above the limit of
+  the scope (`ADOPT_REWRITE_LIMITS`: `fix` 0.2, `fill` 0.4, `refresh` none)
+  starts `rejected` with `large_rewrite { changedShare }`.
+
+The review row says why such a page starts on the published version. See
+[Docs import](docs-import.md) for adopt mode.
+
 ## Source Citations
 
 The worker sends the source files behind each page that it wrote

@@ -20,6 +20,7 @@ import {
 import {
   JobsRepository,
 } from "../repositories/jobs";
+import { DocsImportAdoptionsRepository, type ProjectImportState } from "../repositories/docs-import-adoptions";
 import type { Env } from "../env";
 import type { ProductAnalytics } from "@doxahq/analytics";
 import { productAnalyticsOf } from "./analytics/product-analytics";
@@ -88,6 +89,8 @@ export interface ProductionGenerationAdmissionDependencies {
   maxRepositorySizeKb?: number;
   /** Product analytics. Absent: nothing is reported. */
   analytics?: ProductAnalytics;
+  /** Whether a docs import made the site, and whether it was adopted. Absent: the site is taken as not imported. */
+  importState?: (projectId: string) => Promise<ProjectImportState>;
 }
 
 export class ProductionGenerationAdmissionService {
@@ -112,6 +115,7 @@ export class ProductionGenerationAdmissionService {
       runModels: (config) => runModels(env, config),
       maxRepositorySizeKb: maxRepositorySizeKbFromEnv(env),
       analytics: productAnalyticsOf(env),
+      importState: (projectId) => new DocsImportAdoptionsRepository(env).findImportState(projectId),
     });
   }
 
@@ -148,7 +152,12 @@ export class ProductionGenerationAdmissionService {
             projectId: input.projectId,
           })
         : null;
-    if (!input.force && handWrittenVersionId !== null) {
+    // An adopted site keeps its imported pages: its first run always starts
+    // from them, and the adopt dialog already asked the person.
+    const seedsAdoptedSite =
+      handWrittenVersionId !== null &&
+      (await this.dependencies.importState?.(input.projectId)) === "first_run_pending";
+    if (!input.force && handWrittenVersionId !== null && !seedsAdoptedSite) {
       return {
         outcome: "confirmation_required",
         reason: "editor_content",
@@ -188,7 +197,7 @@ export class ProductionGenerationAdmissionService {
       targetRevision: target.revision,
       sourceTreeHash: target.treeHash,
       baselineVersionId: baseline?.versionId ?? null,
-      seedVersionId: input.seed ? handWrittenVersionId : null,
+      seedVersionId: input.seed || seedsAdoptedSite ? handWrittenVersionId : null,
       ...this.dependencies.executionConfig,
     };
     const { metering } = this.dependencies;

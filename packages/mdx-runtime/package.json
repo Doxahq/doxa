@@ -21,6 +21,10 @@
     "./format": {
       "types": "./dist/format.d.ts",
       "import": "./dist/format.js"
+    },
+    "./block-merge": {
+      "types": "./dist/block-merge.d.ts",
+      "import": "./dist/block-merge.js"
     }
   },
   "files": [

@@ -177,7 +177,7 @@ describe("the report", () => {
   test("comes from the last finished sync, else from the import", () => {
     const first = docsImport()
     const synced = docsImport({ kind: "sync", report: importReport({ pageCount: 313 }) })
-    const state = { import: first, latestSync: synced, domainLocked: true }
+    const state = { import: first, adoption: null, latestSync: synced, domainLocked: true }
     expect(currentReport(state)?.pageCount).toBe(313)
     expect(currentReport({ ...state, latestSync: { ...synced, status: "failed", report: null } })?.pageCount).toBe(312)
   })
@@ -185,8 +185,8 @@ describe("the report", () => {
   test("the newest URL check wins", () => {
     const old = docsImport({ urlCheck: urlCheck({ missingCount: 4 }) })
     const sync = docsImport({ kind: "sync", urlCheck: urlCheck({ checkedAt: "2026-12-24T11:00:00.000Z", missingCount: 0 }) })
-    expect(currentUrlCheck({ import: old, latestSync: sync, domainLocked: false })?.missingCount).toBe(0)
-    expect(currentUrlCheck({ import: docsImport({ urlCheck: null }), latestSync: null, domainLocked: true })).toBeNull()
+    expect(currentUrlCheck({ import: old, adoption: null, latestSync: sync, domainLocked: false })?.missingCount).toBe(0)
+    expect(currentUrlCheck({ import: docsImport({ urlCheck: null }), adoption: null, latestSync: null, domainLocked: true })).toBeNull()
   })
 
   test("says what a sync and a URL check found", () => {

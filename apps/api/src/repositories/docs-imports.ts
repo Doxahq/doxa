@@ -490,16 +490,6 @@ export class DocsImportsRepository {
     return rows.map(({ id }) => id);
   }
 
-  /** Also true while the first import runs. A failed one has no project. */
-  async isImported(projectId: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: docsImports.id })
-      .from(docsImports)
-      .where(and(eq(docsImports.projectId, projectId), eq(docsImports.kind, "project")))
-      .limit(1);
-    return Boolean(row);
-  }
-
   private async findOne(where: ReturnType<typeof and>): Promise<DocsImportRecord | null> {
     const [row] = await this.db
       .select({ row: docsImports, projectSlug: docsSites.slug, projectOwnerId: projects.userId })
@@ -522,17 +512,6 @@ const readableRepositoryColumns = {
 
 function readableNow() {
   return and(eq(githubInstallations.status, "active"), isNull(githubRepositories.disconnectedAt));
-}
-
-/** `isImported` as a column of a query on `projects`. */
-export function importedProjectSql(db: Pick<ReturnType<typeof createDb>, "select">) {
-  const imported = alias(docsImports, "project_import");
-  return exists(
-    db
-      .select({ id: imported.id })
-      .from(imported)
-      .where(and(eq(imported.projectId, projects.id), eq(imported.kind, "project"))),
-  ) as SQL<boolean>;
 }
 
 function heldBy(lease: DocsImportLease) {

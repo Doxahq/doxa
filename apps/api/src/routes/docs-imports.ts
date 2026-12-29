@@ -1,6 +1,7 @@
 import { PlanLimitError } from "@doxahq/billing";
 import { clientIpRateLimitKey } from "@doxahq/contracts/client-ip";
 import {
+  adoptDocsImportInputSchema,
   checkDocsImportUrlsInputSchema,
   claimDocsImportInputSchema,
   compareDocsImportInputSchema,
@@ -16,12 +17,14 @@ import { withUser } from "../http/auth";
 import { planLimitResponse } from "../http/billing-errors";
 import { readValidBody } from "../http/body";
 import { withProjectAccess } from "../http/project-access";
+import { generationStartOutcomeResponse } from "../http/generation-start-response";
 import { error, json, notFound } from "../http/response";
 import { parseValidatedJson } from "../http/validation";
 import { billingConfigFor } from "../services/billing/config";
 import { reportPlanLimitHit } from "../services/billing/plan-limit-analytics";
 import { DocsImportToolRequestsRepository } from "../repositories/docs-import-tool-requests";
 import { DocsImportError } from "../services/docs-import/errors";
+import { ImportAdoptionService } from "../services/docs-import/import-adoption";
 import { ImportPreviewsService } from "../services/docs-import/import-previews";
 import { findOwnImport } from "../services/docs-import/import-reader";
 import { toLookupDto } from "../services/docs-import/import-source";
@@ -116,6 +119,32 @@ export function createProjectImportRoutes(): ApiApp {
     }),
   );
 
+  // Adopt mode. Doxabot runs cost credits and read the code, so the people who start generations adopt.
+  app.post("/adoption", (context) =>
+    withProjectAccess(context, "generation.run", async ({ projectId, actorUserId, ownerUserId }) => {
+      const input = await parseValidatedJson(context, adoptDocsImportInputSchema, "Choose how much Doxabot may change.");
+      if (!input.ok) return input.response;
+      return withImportErrors(context, actorUserId, async () => {
+        const result = await importAdoption(context).adopt({ projectId, ownerUserId, actorUserId, changeScope: input.data.changeScope });
+        if (result.outcome === "start_refused") {
+          if (result.start.outcome === "billing_refused") reportPlanLimitHit(context.env, actorUserId, result.start.error, projectId);
+          return generationStartOutcomeResponse(result.start, context.env);
+        }
+        return json({ adoption: result.adoption, jobId: result.start.job.id }, ACCEPTED);
+      });
+    }),
+  );
+
+  app.patch("/adoption", (context) =>
+    withProjectAccess(context, "generation.run", async ({ projectId, actorUserId }) => {
+      const input = await parseValidatedJson(context, adoptDocsImportInputSchema, "Choose how much Doxabot may change.");
+      if (!input.ok) return input.response;
+      return withImportErrors(context, actorUserId, async () =>
+        json({ adoption: await importAdoption(context).setChangeScope(projectId, input.data.changeScope) }),
+      );
+    }),
+  );
+
   // Only an owner or an admin can move the domain, so only they can unlock it.
   app.post("/accept-missing-urls", (context) =>
     withProjectAccess(context, "domains.write", ({ projectId, actorUserId }) =>
@@ -203,6 +232,9 @@ const ERROR_STATUS: Record<DocsImportErrorCode, number> = {
   import_already_claimed: 409,
   import_in_progress: 409,
   import_failed: 500,
+  import_adopted: 409,
+  repository_required: 409,
+  import_not_adopted: 409,
 };
 
 function clientIpKeyOf(context: ApiContext): string | null {
@@ -234,6 +266,10 @@ function privateJson(data: unknown, init: ResponseInit = {}): Response {
 
 function projectImports(context: ApiContext): ProjectImportsService {
   return new ProjectImportsService(context.env, serviceDeps(context));
+}
+
+function importAdoption(context: ApiContext): ImportAdoptionService {
+  return ImportAdoptionService.fromEnv(context.env, serviceDeps(context));
 }
 
 function importPreviews(context: ApiContext): ImportPreviewsService {

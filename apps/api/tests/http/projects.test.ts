@@ -135,10 +135,9 @@ vi.mock("../../src/repositories/github-lifecycle", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/repositories/github-lifecycle")>()),
   findProjectRepositoryIssue: vi.fn(async () => null),
 }));
-vi.mock("../../src/repositories/docs-imports", () => ({
-  DocsImportsRepository: class {
-    isImported = mocks.isImportedSite;
-  },
+vi.mock("../../src/repositories/docs-import-adoptions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/repositories/docs-import-adoptions")>()),
+  isBlockedByImport: () => mocks.isImportedSite(),
 }));
 
 vi.mock("../../src/services/container-generation", () => ({
@@ -2102,7 +2101,7 @@ function createDoxabotProjectState(
       productionBranch: "main",
       connectionIssue: null,
     },
-    isImported: false,
+    importState: "none",
     hasPublishedVersion: true,
     storedEnabled: false,
     mergeTrigger: "batched",

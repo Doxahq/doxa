@@ -1,5 +1,5 @@
 import { formatSeedConflicts } from "@doxahq/contracts/generation-reviews";
-import type { DocumentationStructure, PreviousPage, ProjectAnalysis } from "../../../types";
+import type { AdoptScope, DocumentationStructure, PreviousPage, ProjectAnalysis } from "../../../types";
 import { parseFrontmatter } from "../../../utils/frontmatter";
 import { collectionsWithPages } from "../../../utils/documentation-collection-policy";
 import { isTemplateRenderedPage } from "../../page-renderer-kind";
@@ -494,13 +494,76 @@ Return ONLY this JSON, no prose, no fences:
 }
 
 /**
+ * The existing text of the page that the writer starts from: an imported page
+ * of an adopted site, the owner's page of a seeded first run, or the
+ * published version of a page that the run updates. One block at most.
+ */
+function existingPageBlock(context: PromptRenderContext): string {
+  const adopted = isAdoptEditScope(context.adoptScope)
+    ? adoptedPageBlock(context.adoptScope, context.seedPageText, context.previousPage)
+    : "";
+  if (adopted) return adopted;
+  return context.seedPageText ? seedPageBlock(context.seedPageText) : previousPageBlock(context.previousPage);
+}
+
+/**
+ * A page of an adopted (imported) site. The old site's text is the owner's
+ * promise to its readers, so the writer keeps it word for word and changes
+ * only what the source proves wrong. Each change is listed, with the file
+ * that proves it, in the comment that the review shows.
+ */
+function adoptedPageBlock(
+  scope: AdoptEditScope,
+  seedPageText: string | undefined,
+  previousPage: PreviousPage | undefined,
+): string {
+  const body = (seedPageText ?? (previousPage ? parseFrontmatter(previousPage.content).body : "")).trim();
+  if (!body) return "";
+  const changedFiles = previousPage && previousPage.changedSources.length > 0
+    ? `\nChanged files this page depends on: ${previousPage.changedSources.join(", ")}\n`
+    : "";
+  return `
+IMPORTED PAGE TO KEEP UP TO DATE:
+The owner imported this page from their old docs site and asked Doxa to keep it up to date with the source. Return it as it is, except for these changes:
+${ADOPT_EDIT_RULES[scope]}
+- After the page content, list every change you made, one per line, in this exact comment. Omit the comment when you changed nothing.
+${formatSeedConflicts(["<the old text> -> <the new text> (<source path that proves it>)"])}
+${changedFiles}
+<imported-page>
+${body}
+</imported-page>
+`;
+}
+
+/** The scopes that edit an imported page in place. `refresh` writes as for any hand-written site. */
+type AdoptEditScope = Exclude<AdoptScope, "refresh">;
+
+function isAdoptEditScope(scope: AdoptScope | undefined): scope is AdoptEditScope {
+  return scope === "fix" || scope === "fill";
+}
+
+const ADOPT_KEEP_RULES = `- Keep every other heading, sentence, example, MDX component and prop, and their order, exactly as they are, word for word.
+- Do not reword, reorder, restyle, or reformat text that the source does not prove wrong.`;
+
+/** The edit rules of an adopted site, by its change scope. */
+const ADOPT_EDIT_RULES: Readonly<Record<AdoptEditScope, string>> = {
+  fix: `- Change a sentence, a value, or an example only when the source shows that it is wrong.
+${ADOPT_KEEP_RULES}
+- Add no section and remove no text that the source does not disprove.`,
+  fill: `- Change a sentence, a value, or an example when the source shows that it is wrong.
+- Add a short section, an option, or a parameter only for behavior that the source has and the page leaves out.
+${ADOPT_KEEP_RULES}
+- Remove text only when the source shows that the behavior is gone.`,
+};
+
+/**
  * The site owner's page for a seeded first generation. The writer keeps its
  * structure, tone, and terms where the source confirms them, follows the
  * source where it disagrees, and lists each disagreement in an MDX comment
  * that the review shows.
  */
-function seedPageBlock(seedPageText: string | undefined): string {
-  if (!seedPageText?.trim()) return "";
+function seedPageBlock(seedPageText: string): string {
+  if (!seedPageText.trim()) return "";
   return `
 EXISTING PAGE FROM THE SITE OWNER:
 The owner wrote this page before Doxa generated the docs. Use it as the starting point:
@@ -589,7 +652,7 @@ Page Type: ${context.pageType ?? "general"}
 CONTENT DESCRIPTION:
 ${description}
 
-${context.writerHandoffPageContext ? `${context.writerHandoffPageContext}\n` : ""}${seedPageBlock(context.seedPageText)}${context.seedPageText ? "" : previousPageBlock(context.previousPage)}
+${context.writerHandoffPageContext ? `${context.writerHandoffPageContext}\n` : ""}${existingPageBlock(context)}
 RELEVANT DATA FOR THIS PAGE:
 ${context.relevantContext || relevantContextFallback}
 

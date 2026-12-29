@@ -156,10 +156,10 @@ describe("GenerationStartService", () => {
 
   test("never rewrites an imported site, also when a repository is connected", async () => {
     const { admission } = setup();
-    const isImported = vi.fn(async () => true);
+    const isBlockedByImport = vi.fn(async () => true);
     const service = new GenerationStartService({
       projects: new InMemoryProjects([project()]),
-      isImported,
+      isBlockedByImport,
       jobs: new InMemoryJobs(),
       admission,
       dispatcher: new RecordingDispatcher(),
@@ -169,7 +169,7 @@ describe("GenerationStartService", () => {
       outcome: "import_not_adopted",
       message: "Doxabot does not work on an imported site yet. It would rewrite your pages.",
     });
-    expect(isImported).toHaveBeenCalledWith("project-1");
+    expect(isBlockedByImport).toHaveBeenCalledWith("project-1");
     expect(admission.calls).toEqual([]);
   });
 

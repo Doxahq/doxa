@@ -94,7 +94,7 @@ function automationContext(overrides: Partial<DoxabotAutomationContext> = {}): D
     mergeTrigger: "batched",
     allowedBotLogins: [],
     connectionIssue: null,
-    isImported: false,
+    importState: "none",
     hasPublishedVersion: true,
     publishedBaseline: { versionId: "version-live", sourceRevision: "a".repeat(40) },
     ...overrides,
@@ -212,7 +212,7 @@ describe("preview generation re-run", () => {
   });
 
   test("refuses a preview of an imported site", async () => {
-    const { service, admitted, queue } = previewSetup({ context: { isImported: true } });
+    const { service, admitted, queue } = previewSetup({ context: { importState: "not_adopted" } });
 
     await expect(service.rerun(failedRun())).resolves.toEqual({ outcome: "blocked", reason: "import_not_adopted" });
     expect(admitted).toHaveLength(0);

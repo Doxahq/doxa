@@ -64,7 +64,7 @@ function createAutomationContext(
     mergeTrigger: "batched",
     allowedBotLogins: [],
     connectionIssue: null,
-    isImported: false,
+    importState: "none",
     hasPublishedVersion: true,
     publishedBaseline: { versionId: baselineVersionId, sourceRevision: baseSha },
     ...overrides,
@@ -672,7 +672,7 @@ describe("Doxabot webhook orchestrator", () => {
   });
 
   test("ignores a pull request of an imported site", async () => {
-    const harness = createHarness(createAutomationContext({ isImported: true }));
+    const harness = createHarness(createAutomationContext({ importState: "not_adopted" }));
 
     await expect(harness.orchestrator.process(pullRequestDelivery({
       deliveryId: "delivery-imported",

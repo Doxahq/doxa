@@ -5,6 +5,7 @@ import { ExternalLink, Github, Loader2, RefreshCw } from "lucide-react"
 
 import { EmptyState, PageBody, PageHeading } from "~/components/dashboard/dashboard-header"
 import { RelativeDate } from "~/components/dashboard/exact-date-tooltip"
+import { AdoptionSection } from "~/components/dashboard/import/adoption-section"
 import { CompareSiteSection } from "~/components/dashboard/import/compare-site-section"
 import { ImportBlockerQuestion } from "~/components/dashboard/import/import-blocker-question"
 import { ImportFailure } from "~/components/dashboard/import/import-failure"
@@ -102,6 +103,8 @@ export function ProjectImportPage({ projectId }: { projectId: string }) {
 
   const report = currentReport(data)
   const canPublish = can("docs.publish")
+  // After an adoption Doxa is the source of the docs, so they no longer sync from the old site.
+  const canSync = canPublish && data.adoption === null
   return (
     <ImportPageBody
       description={IMPORT_PAGE_DESCRIPTION}
@@ -115,7 +118,7 @@ export function ProjectImportPage({ projectId }: { projectId: string }) {
               </a>
             </Button>
           ) : null}
-          {canPublish ? (
+          {canSync ? (
             <Button disabled={state.isRunning || state.sync.isPending} onClick={() => state.sync.mutate()}>
               {state.isRunning || state.sync.isPending ? (
                 <Loader2 aria-hidden="true" className="animate-spin" />
@@ -128,6 +131,7 @@ export function ProjectImportPage({ projectId }: { projectId: string }) {
         </div>
       }
     >
+      <AdoptionSection projectId={projectId} adoption={data.adoption} canRun={can("generation.run")} />
       <SyncResult sync={data.latestSync} startError={state.sync.error} projectImport={projectImport} />
       {report ? (
         <ImportReport

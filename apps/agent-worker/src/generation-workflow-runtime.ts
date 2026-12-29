@@ -2316,6 +2316,7 @@ async function createRevisionAwareStageRequest(
     writingFingerprint:
       executionConfig.writingFingerprint,
     ...(reusableState ? { reusableState } : {}),
+    ...(context.adoption ? { adoption: context.adoption } : {}),
     doxabotInstructions: context.doxabotInstructions ?? null,
   };
   const seed = context.seedVersion

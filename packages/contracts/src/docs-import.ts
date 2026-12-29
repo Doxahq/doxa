@@ -107,8 +107,33 @@ export const docsImportErrorCodeSchema = z.enum([
   "import_already_claimed",
   "import_in_progress",
   "import_failed",
+  /** Doxa is the source of an adopted site, so "Sync again" and a second adoption are closed. */
+  "import_adopted",
+  /** Doxabot reads code: an adoption needs a linked GitHub repository. */
+  "repository_required",
+  /** A change of the adoption on a site that nobody adopted. */
+  "import_not_adopted",
 ]);
 export type DocsImportErrorCode = z.infer<typeof docsImportErrorCodeSchema>;
+
+/**
+ * How much Doxabot may change on an adopted site. `fix`: only what the code
+ * proves wrong, no new pages. `fill`: also missing details and new pages.
+ * `refresh`: whole sections, to match the code.
+ */
+export const docsImportChangeScopeSchema = z.enum(["fix", "fill", "refresh"]);
+export type DocsImportChangeScope = z.infer<typeof docsImportChangeScopeSchema>;
+export const DEFAULT_DOCS_IMPORT_CHANGE_SCOPE: DocsImportChangeScope = "fill";
+
+/**
+ * The part of a page's blocks that a Doxabot edit may change before the
+ * review holds the page back. Null: no page is held back.
+ */
+export const ADOPT_REWRITE_LIMITS: Readonly<Record<DocsImportChangeScope, number | null>> = {
+  fix: 0.2,
+  fill: 0.4,
+  refresh: null,
+};
 
 const OWNER_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
@@ -409,8 +434,30 @@ export type CompareDocsImportInput = z.input<typeof compareDocsImportInputSchema
  * `GET /projects/:projectId/import`. `import` is null for a project that no
  * import made.
  */
+/** Adopt mode: Doxa is the source of the imported docs, and Doxabot keeps them up to date. An adoption is final. */
+export const docsImportAdoptionSchema = z.object({
+  adoptedAt: z.string(),
+  changeScope: docsImportChangeScopeSchema,
+  /** False until the first Doxabot run of the adopted site is published. */
+  firstRunPublished: z.boolean(),
+});
+export type DocsImportAdoptionDto = z.infer<typeof docsImportAdoptionSchema>;
+
+/** `POST /projects/:projectId/import/adoption`, and `PATCH` to change the scope later. */
+export const adoptDocsImportInputSchema = z.object({ changeScope: docsImportChangeScopeSchema }).strict();
+export type AdoptDocsImportInput = z.infer<typeof adoptDocsImportInputSchema>;
+
+/** The answer to `POST /adoption`: the adoption and its first Doxabot run. */
+export const adoptDocsImportResponseSchema = z.object({ adoption: docsImportAdoptionSchema, jobId: z.string() });
+export type AdoptDocsImportResponse = z.infer<typeof adoptDocsImportResponseSchema>;
+
+/** The answer to `PATCH /adoption`. */
+export const updateDocsImportAdoptionResponseSchema = z.object({ adoption: docsImportAdoptionSchema });
+
 export const projectDocsImportSchema = z.object({
   import: docsImportSchema.nullable(),
+  /** Null until an owner or admin adopts the site. */
+  adoption: docsImportAdoptionSchema.nullable(),
   /** A running "Sync again", or the last one. */
   latestSync: docsImportSchema.nullable(),
   /** True until every old URL opens a page or a redirect. It holds back the DNS record. */

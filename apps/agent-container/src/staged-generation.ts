@@ -12,6 +12,7 @@ import {
   editorialPageCount,
   flattenStructure,
   generateDocumentation,
+  applyAdoptedStructure,
   keepPublishedRoutes,
   normalizeProjectAnalysis,
   PUBLIC_DOCUMENTATION_POLICY_VERSION,
@@ -53,6 +54,7 @@ import {
   type StagedRuntimePage,
 } from "@doxahq/contracts";
 import { normalizeHref } from "@doxahq/docs-engine";
+import { adoptedBaseBodies, keepImportedBytes } from "./adopted-pages";
 import { assertGitAvailable, cloneRepository } from "./git";
 import {
   ensureRepositorySnapshot,
@@ -285,6 +287,9 @@ export async function runGenerationStage(
       pageCount: input.pageIds.length,
       pageConcurrency: resolvedPageConcurrency(input),
     });
+    const seedPages = input.seedBodies
+      ? seedTextForPages(structure, input.pageIds, new Map(Object.entries(input.seedBodies)))
+      : undefined;
     const generation = await generateDocumentation(
       config,
       structure,
@@ -302,24 +307,24 @@ export async function runGenerationStage(
               ),
             }
           : {}),
-        ...(input.seedBodies
-          ? {
-              seedPages: seedTextForPages(
-                structure,
-                input.pageIds,
-                new Map(Object.entries(input.seedBodies)),
-              ),
-            }
-          : {}),
+        ...(seedPages ? { seedPages } : {}),
         // Published pages that the run edits instead of writing again.
         ...(input.previousPages ? { previousPages: input.previousPages } : {}),
+        ...(input.adoption ? { adoptScope: input.adoption.changeScope } : {}),
       },
       undefined,
       undefined,
       { pageIds: input.pageIds, finalize: false },
     );
+    // An adopted site keeps the old bytes of every block that the writer left as it was.
+    const adoptedBodies = input.adoption
+      ? adoptedBaseBodies({ seedPages, previousPages: input.previousPages })
+      : null;
     const pages = generation.pages.map((page) =>
-      toStagedRuntimePage(page, generation.outputDir)
+      toStagedRuntimePage(
+        adoptedBodies ? keepImportedBytes(page, adoptedBodies.get(page.id)) : page,
+        generation.outputDir,
+      )
     );
     const failedPages = toFailedStagePages(generation.skippedPages);
     if (pages.length + failedPages.length !== input.pageIds.length) {
@@ -632,6 +637,12 @@ async function executeStructureStage(
     }
   }
 
+  // An adopted site keeps every imported route, and with the `fix` scope gets no new page.
+  const adoptedAnchor = input.adoption ? (baselineStructure ?? seedStructure(input.seedSite)) : null;
+  if (input.adoption && adoptedAnchor) {
+    structure = applyAdoptedStructure(structure, adoptedAnchor, input.adoption.changeScope);
+  }
+
   const targets = flattenStructure(structure);
   assertUniqueStructurePageIds(structure);
   const incremental =
@@ -651,6 +662,7 @@ async function executeStructureStage(
           structuralFingerprint,
           structure,
           preliminaryPlan: structurePlan,
+          ...(input.adoption ? { adoption: input.adoption } : {}),
         })
       : null;
   await emitEvent(

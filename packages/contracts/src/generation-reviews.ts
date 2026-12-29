@@ -118,6 +118,16 @@ export const generationReviewReasonSchema = z.discriminatedUnion("kind", [
       paths: z.array(z.string().min(1)).max(MAX_SOURCE_PATHS),
     })
     .strict(),
+  /**
+   * An adopted (imported) site: the edit changed more of the page than its
+   * change scope allows (`changedShare`, from 0 to 1), so the page starts on
+   * the published version until a person accepts the edit.
+   */
+  z
+    .object({ kind: z.literal("large_rewrite"), changedShare: z.number().min(0).max(1) })
+    .strict(),
+  /** An adopted site: the run left out an imported page, and the page stays on the site. */
+  z.object({ kind: z.literal("imported_page_kept") }).strict(),
 ]);
 
 const pageHrefSchema = z.string().startsWith("/").max(512);

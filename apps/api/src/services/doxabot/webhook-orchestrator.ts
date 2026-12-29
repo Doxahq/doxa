@@ -385,7 +385,7 @@ export class DoxabotWebhookOrchestrator {
         connected: true,
         visibility: event.repository.visibility,
       },
-      isImported: context.isImported,
+      importState: context.importState,
       hasPublishedVersion: context.hasPublishedVersion,
       storedEnabled: context.storedEnabled,
     });

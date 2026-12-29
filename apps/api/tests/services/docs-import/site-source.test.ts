@@ -46,7 +46,11 @@ describe("readSiteSource", () => {
     expect(page).toContain(`![a](../${png})`);
     expect(page).toContain(`![b](../${svg})`);
     expect(page).toContain("![c](https://files.gitbook.io/gone.png)");
-    expect(files).toMatchObject({ otherFiles: [], pageHrefs: { "guides/guide.md": "/guides/guide" }, skipped: [{ detail: "Other space" }] });
+    expect(files).toMatchObject({ otherFiles: [], pageHrefs: { "guides/guide.md": "/guides/guide" } });
+    expect(files.skipped).toEqual([
+      { sourcePath: "llms.txt", href: null, detail: "Other space", message: "Not copied." },
+      { sourcePath: "guides/guide.md", href: "/guides/guide", detail: "https://files.gitbook.io/gone.png", message: "The old site did not send this image, so the page still loads it from there." },
+    ]);
     expect(fetcher.bytesCalls).toEqual([site().images]);
   });
 
@@ -69,6 +73,12 @@ describe("readSiteSource", () => {
     const html = new TextEncoder().encode("<html>Not found</html>");
     const files = await read(fakeSiteFetcher({}, { "https://files.gitbook.io/a.png": html }));
     expect(files.images.size).toBe(0);
+    expect(files.skipped).toContainEqual({
+      sourcePath: "guides/guide.md",
+      href: "/guides/guide",
+      detail: "https://files.gitbook.io/a.png",
+      message: "This file is not a PNG, JPEG, WebP, GIF, ICO or SVG image, so the page still loads it from the old site.",
+    });
   });
 
   it("names the same snapshot for the same site, whatever order it came in", async () => {

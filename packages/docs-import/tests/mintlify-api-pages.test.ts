@@ -79,16 +79,23 @@ describe("API pages of a Mintlify site", () => {
     expect(converted.report.skipped.items).toEqual([]);
   });
 
-  it("leaves out the description that Mintlify copied from the spec, as the repository file has it", async () => {
-    const fromSpec = { pageMetadata: { title: "List users", href: "/api/users", openapi: "GET /users", description: "Lists every user." }, openApi: { file: SPEC_PATH, description: "Lists every user." } };
-    const own = { ...fromSpec, pageMetadata: { ...fromSpec.pageMetadata, description: "Our own words." } };
-    const fileOf = async (page: Partial<FakePage>) => {
-      const { result } = await read(site(page, SPEC_FILES));
+  // Mintlify gives both the page and its operation the same text: the description of the page, else the one of the spec.
+  it("keeps the description of an API page, and writes the text of the spec once", async () => {
+    const once = (content: string, text: string) => expect(content.split(text)).toHaveLength(2);
+    const spec = { ...SPEC, paths: { "/users": { get: { ...SPEC.paths["/users"].get, description: "Lists every user." } } } };
+    const contentOf = async (description: string) => {
+      const page: Partial<FakePage> = { ...USERS_PAGE, pageMetadata: { ...USERS_PAGE.pageMetadata, description }, compiledSource: undefined };
+      const { result } = await read(site(page, { ...SPEC_FILES, [SPEC_PATH]: JSON.stringify(spec) }));
       if (!result.ok) throw new Error(result.message);
-      return result.site.files["api/users.mdx"];
+      return contentAt(convert(result.site), "/api/users");
     };
-    expect(await fileOf(fromSpec)).toBe("---\ntitle: List users\nopenapi: GET /users\n---\n\nText of /api/users\n");
-    expect(await fileOf(own)).toContain("description: Our own words.\n");
+    const own = await contentOf("Our own words.");
+    expect(own).toContain("description: Our own words.\n");
+    // A page without text of its own shows the text of the spec.
+    once(own, "Lists every user.");
+    const fromSpec = await contentOf("Lists every user.");
+    expect(fromSpec).toContain("description: Lists every user.\n");
+    once(fromSpec, "Lists every user.");
   });
 
   it("keeps the page and reports why when the OpenAPI file does not download", async () => {

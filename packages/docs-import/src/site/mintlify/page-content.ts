@@ -36,18 +36,7 @@ export function pageContent(page: MintlifyPageData, pageUrl: string, location: S
     body = written.body;
     issues = written.issues;
   }
-  return { ok: true, content: pageFile(ownMetadata(page), body, navTitle), issues, links: [...links] };
-}
-
-/**
- * The frontmatter of the page file. Mintlify copies the description of an
- * operation into the metadata of its page, but the file of the repository
- * has it only in the spec, where the converter finds it.
- */
-function ownMetadata(page: MintlifyPageData): Record<string, unknown> {
-  const { description, ...others } = page.metadata;
-  const fromSpec = page.openApi?.description;
-  return fromSpec !== undefined && typeof description === "string" && description.trim() === fromSpec ? others : page.metadata;
+  return { ok: true, content: pageFile(page.metadata, body, navTitle), issues, links: [...links] };
 }
 
 /** The page path of a link of the page at `href`: a root path, or a relative one such as `other` or `../a`. Null for other links and for files. */

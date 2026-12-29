@@ -9,8 +9,8 @@ export interface FakePage {
   compiledSource?: string;
   originalFileLocation?: string;
   pageType?: string;
-  /** The reference data of an API page: its spec file and the description of its operation. */
-  openApi?: { file?: string; description?: string };
+  /** The reference data of an API page: its spec file. */
+  openApi?: { file?: string };
 }
 
 export interface FakeSite {
@@ -30,7 +30,7 @@ export function mintlifyHtml(page: FakePage, site: FakeSite): string {
       pageType: page.pageType ?? "default",
       mdx: page.compiledSource === undefined ? null : { mdxSource: { compiledSource: page.compiledSource, frontmatter: {}, scope: {} } },
       ...(page.originalFileLocation ? { originalFileLocation: page.originalFileLocation } : {}),
-      ...(page.openApi ? { openApiReferenceData: { operation: { method: "get", description: page.openApi.description }, originalFileLocation: page.openApi.file } } : {}),
+      ...(page.openApi ? { openApiReferenceData: { operation: { method: "get" }, originalFileLocation: page.openApi.file } } : {}),
     },
     nav: site.nav,
     basePath: site.manifestBasePath ?? "",

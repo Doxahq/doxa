@@ -1,8 +1,10 @@
 import { DOCS_IMPORT_LIMITS, type DocsImportReportItem, type DocsImportTool } from "@doxahq/contracts/docs-import";
 import {
   finishSiteFiles,
+  firstFileOfImages,
   readGitbookSite,
   readMintlifySite,
+  type SiteBytesResult,
   type SiteFetcher,
   type SiteFiles,
   type SiteReadLimits,
@@ -67,7 +69,7 @@ export async function readSiteSource(input: {
     images: stored.images,
     otherFiles: [],
     pageHrefs: site.pageHrefs,
-    skipped: site.skipped,
+    skipped: [...site.skipped, ...stored.notCopied],
   };
 }
 
@@ -75,25 +77,45 @@ interface StoredImages {
   /** The virtual path of each image by its index in `SiteFiles.images`. Missing when it did not download. */
   paths: (string | undefined)[];
   images: Map<string, Uint8Array>;
+  /** One item for each image that keeps its old address, with the reason. */
+  notCopied: DocsImportReportItem[];
 }
 
-/** An image that does not download keeps its old address, and the converter reports it as missing. */
+type NotCopiedReason = "no_file" | "too_large" | "other_type";
+
+const NOT_COPIED: Readonly<Record<NotCopiedReason, string>> = {
+  no_file: "The old site did not send this image, so the page still loads it from there.",
+  too_large: `This image is larger than ${MAX_SOURCE_IMAGE_BYTES / (1024 * 1024)} MB, so the page still loads it from the old site.`,
+  other_type: "This file is not a PNG, JPEG, WebP, GIF, ICO or SVG image, so the page still loads it from the old site.",
+};
+
+/** An image that does not download keeps its old address, and the report says why. */
 async function downloadImages(site: SiteFiles, fetcher: SiteFetcher): Promise<StoredImages> {
   const paths: (string | undefined)[] = [];
   const images = new Map<string, Uint8Array>();
-  if (site.images.length === 0) return { paths, images };
+  const notCopied: DocsImportReportItem[] = [];
+  if (site.images.length === 0) return { paths, images, notCopied };
   const results = await fetcher.bytes(site.images);
+  const fileOf = firstFileOfImages(site);
   for (const [index, result] of results.entries()) {
-    if (!result.ok || result.bytes.byteLength > MAX_SOURCE_IMAGE_BYTES) continue;
-    const type = imageType(result.bytes);
-    if (!type) continue;
     const address = site.images[index]!;
+    const type = result.ok && result.bytes.byteLength <= MAX_SOURCE_IMAGE_BYTES ? imageType(result.bytes) : null;
+    if (!result.ok || !type) {
+      const sourcePath = fileOf.get(index) ?? address;
+      notCopied.push({ sourcePath, href: site.pageHrefs[sourcePath] ?? null, detail: address, message: NOT_COPIED[notCopiedReason(result)] });
+      continue;
+    }
     const folder = (await hashContent(address)).slice(0, IMAGE_FOLDER_LENGTH);
     const path = `${site.imageFolder}/${folder}/${assetBaseName(imageFileName(address))}.${EXTENSIONS[type]}`;
     paths[index] = path;
     images.set(path, result.bytes);
   }
-  return { paths, images };
+  return { paths, images, notCopied };
+}
+
+function notCopiedReason(result: SiteBytesResult): NotCopiedReason {
+  if (!result.ok) return result.reason === "too_large" ? "too_large" : "no_file";
+  return result.bytes.byteLength > MAX_SOURCE_IMAGE_BYTES ? "too_large" : "other_type";
 }
 
 /**

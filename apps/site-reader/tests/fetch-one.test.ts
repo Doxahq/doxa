@@ -32,10 +32,13 @@ describe("requests", () => {
     expect(request!.headers.get("authorization")).toBeNull();
   });
 
-  test("asks for images on a bytes read", async () => {
+  test("asks for images that Doxa stores, and never names AVIF", async () => {
     const site = fakeFetch(() => new Response(new Uint8Array([1, 2]), { headers: { "content-type": "image/png" } }));
     await fetchOne(start, textOptions({ kind: "bytes" }), fetchDeps(site.fetch));
-    expect(site.requests[0]!.headers.get("accept")).toMatch(/^image\/avif/);
+    const accept = site.requests[0]!.headers.get("accept");
+    expect(accept).toMatch(/^image\/webp, image\/png/);
+    // An image CDN sends AVIF when the header names it at all, and Doxa cannot store it.
+    expect(accept).not.toContain("avif");
   });
 
   test("adds the signature headers that sign gives", async () => {

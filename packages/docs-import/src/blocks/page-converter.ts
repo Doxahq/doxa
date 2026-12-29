@@ -344,7 +344,7 @@ export class PageConverter {
 function finishFlow(flow: MdNode[]): MdNode[] {
   const joined: MdNode[] = [];
   const stacks = new Set<MdNode>();
-  for (const node of flow) {
+  for (const node of flow.flatMap(splitThemePictures)) {
     const last = joined.at(-1);
     if (last && isComponent(node, "Step") && isComponent(last, "Step")) last.children!.push(...node.children!);
     else if (isComponent(node, "Card") && stacks.has(last!)) last!.children!.push(node);
@@ -357,6 +357,21 @@ function finishFlow(flow: MdNode[]): MdNode[] {
     else joined.push(node);
   }
   return groupApiParams(joined);
+}
+
+/**
+ * A light and a dark version of one picture stand side by side in the source,
+ * and the page shows only one of them. Each gets a line of its own, so the
+ * editor shows each as an image. A row of badges without a color mode stays.
+ */
+function splitThemePictures(node: MdNode): MdNode[] {
+  const pictures = node.type === "paragraph" ? lonePictures(node) : [];
+  if (pictures.length < 2 || !pictures.every(hasColorMode)) return [node];
+  return pictures.map((picture) => paragraph([picture]));
+}
+
+function hasColorMode(node: MdNode): boolean {
+  return node.type === "image" && splitImageOptions(node.url ?? "").options?.theme !== undefined;
 }
 
 /** The callout shows no title when the source has none: an empty title turns off the one that Doxa writes by itself. */

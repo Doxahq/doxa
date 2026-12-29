@@ -67,8 +67,17 @@ describe("Mintlify components", () => {
 
   it("keeps the copy for the dark mode, and the caption of a frame", () => {
     expect(mintlifyBody('<Frame caption="The *plan*">\n  <img src="/a.png" alt="Plan" className="block dark:hidden" />\n  <img src="/b.png" className="hidden dark:block" />\n</Frame>', {}, { "a.png": 1, "b.png": 1 })).toBe(
-      "![Plan](/__doxa-import-image/0#width=auto,align=center,theme=light)![](/__doxa-import-image/1#width=auto,align=center,theme=dark)\n\n_The plan_",
+      "![Plan](/__doxa-import-image/0#width=auto,align=center,theme=light)\n\n![](/__doxa-import-image/1#width=auto,align=center,theme=dark)\n\n_The plan_",
     );
+  });
+
+  it("puts each copy of a picture for one color mode on a line of its own, and keeps a row of badges", () => {
+    const images = { "light.png": 1, "dark.png": 1 };
+    const card = '<a href="/start">\n  <img src="/light.png" alt="Start" className="block dark:hidden w-full" />\n  <img src="/dark.png" alt="Start" className="hidden dark:block w-full" />\n</a>';
+    expect(mintlifyBody(card, {}, images)).toBe(
+      "![Start](/__doxa-import-image/0#width=100%25,theme=light)\n\n![Start](/__doxa-import-image/1#width=100%25,theme=dark)",
+    );
+    expect(mintlifyBody("![Build](/light.png) ![Version](/dark.png)", {}, images)).toBe("![Build](/__doxa-import-image/0#width=auto) ![Version](/__doxa-import-image/1#width=auto)");
   });
 
   it("keeps the size of an image", () => {

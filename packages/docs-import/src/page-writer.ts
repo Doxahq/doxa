@@ -56,7 +56,7 @@ function pageBlocks(site: SiteContext, page: PagePlan, converter: PageConverter,
   if (!page.operation) return blocks;
   if (operation) {
     const { description } = operation;
-    const isProse = description !== undefined && (Boolean(page.description) || !isShort(description)) && page.body.trim() === "";
+    const isProse = description !== undefined && (ownDescription(page, operation) !== undefined || !isShort(description)) && page.body.trim() === "";
     const prose = isProse ? converter.convertFlow(site.parse(description)) : [];
     return [...operationProse(operation), ...prose, ...blocks, ...renderOperation(operation, site.parse, converter)];
   }
@@ -72,7 +72,7 @@ function tagLine({ tags = [] }: PagePlan, converter: PageConverter): MdNode[] {
 }
 
 function writeHead(page: PagePlan, operation: ApiOperation | null): string {
-  const description = page.description ?? (operation?.description && isShort(operation.description) ? operation.description : undefined);
+  const description = ownDescription(page, operation) ?? (operation?.description && isShort(operation.description) ? operation.description : undefined);
   const { title, icon, keywords, operation: reference } = page;
   return writeFrontmatter({
     title,
@@ -82,6 +82,15 @@ function writeHead(page: PagePlan, operation: ApiOperation | null): string {
     // A webhook page is a page of text with an endpoint block: `apiMethod` names only methods that a reader can call.
     ...(reference && reference.method !== WEBHOOK_METHOD ? { apiMethod: reference.method, apiPath: operation?.path ?? reference.path } : {}),
   });
+}
+
+/**
+ * The description that the page gives in its own words. Mintlify copies the
+ * description of an operation into its page, so the same text is the spec's.
+ */
+function ownDescription(page: PagePlan, operation: ApiOperation | null): string | undefined {
+  const { description } = page;
+  return description !== undefined && description.trim() === operation?.description?.trim() ? undefined : description;
 }
 
 function isShort(description: string): boolean {

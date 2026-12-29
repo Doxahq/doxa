@@ -132,7 +132,7 @@ describe("HTML in Markdown", () => {
 
   it("keeps both files of a picture for two color modes", () => {
     expect(gitbookBody('<picture><source srcset="dark.png" media="(prefers-color-scheme: dark)"><img src="a.png" alt="Map"></picture>', {}, { "a.png": 1, "dark.png": 1 })).toBe(
-      "![Map](/__doxa-import-image/0#width=auto,theme=light)![Map](/__doxa-import-image/1#width=auto,theme=dark)",
+      "![Map](/__doxa-import-image/0#width=auto,theme=light)\n\n![Map](/__doxa-import-image/1#width=auto,theme=dark)",
     );
   });
 

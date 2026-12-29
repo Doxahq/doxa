@@ -31,6 +31,18 @@ export function siteImageToken(index: number): string {
   return `${TOKEN_PREFIX}${index}__`;
 }
 
+/** The first file that shows each image, by token index: the page that a report item names. */
+export function firstFileOfImages(site: SiteFiles): Map<number, string> {
+  const files = new Map<number, string>();
+  for (const [path, content] of Object.entries(site.files)) {
+    for (const match of content.matchAll(TOKEN_PATTERN)) {
+      const index = Number(match[1]);
+      if (!files.has(index)) files.set(index, path);
+    }
+  }
+  return files;
+}
+
 /**
  * Puts the downloaded images into the files. `storedPath` gives the virtual
  * path of image `index`, or null when it did not download: the file then keeps

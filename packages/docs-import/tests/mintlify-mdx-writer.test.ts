@@ -120,6 +120,11 @@ describe("writeMintlifyMdx", () => {
     expect(write(md("a", { href: "/q" }, html("div", { className: "tile" }, "Quick"))).body).toBe('<a href="/q"><div className="tile">Quick</div></a>');
   });
 
+  it("writes the classes without the prefix that Mintlify adds when it builds the site", () => {
+    const image = html("img", { src: "/light.png", alt: "Plan", className: "mint-block dark:mint-hidden -mint-mt-2 !mint-w-full mint-card-x text-primary" });
+    expect(write(image).body).toBe('<img src="IMG:/light.png" alt="Plan" className="block dark:hidden -mt-2 !w-full card-x text-primary" />');
+  });
+
   it("reports code that it leaves out", () => {
     const { body, issues } = write(c("Card", { title: "A", icon: { kind: "unsupported", source: "_jsx(Logo,{})" } }), { type: "unsupported", source: "props.x" });
     expect(body).toBe('<Card title="A" />');

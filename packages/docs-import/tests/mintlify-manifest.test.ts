@@ -33,9 +33,6 @@ describe("readMintlifyPage", () => {
     expect(fileOf(withReference({ originalFileLocation: "  " }))).toBeUndefined();
     expect(fileOf(withReference("openapi.json"))).toBeUndefined();
     expect(fileOf(mintlifyHtml({ pageMetadata: { href: "/a" } }, { nav: {} }))).toBeUndefined();
-
-    const split = readMintlifyPage(withReference({ originalFileLocation: "openapi.json", data: { operation: { description: " Lists users. " } } }));
-    expect(split.ok ? split.page.openApi : split.reason).toEqual({ file: "openapi.json", description: "Lists users." });
   });
 
   it("says when a page has no manifest", () => {

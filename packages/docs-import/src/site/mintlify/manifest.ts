@@ -6,8 +6,6 @@ import { restoreCloudflareEmails } from "./cloudflare-email";
 export interface OpenApiReference {
   /** The spec file, as the repository names it: `api-reference/openapi.json`. */
   file?: string;
-  /** The description of the operation in the spec. */
-  description?: string;
 }
 
 /** The page that a Mintlify HTML page holds, with the site data that the reader uses. */
@@ -105,14 +103,12 @@ function findCanonicalOrigin(html: string): string | undefined {
   return undefined;
 }
 
-/** Mintlify puts the file and the operation at the top of the reference data, or in its `data`. */
+/** Mintlify puts the file at the top of the reference data, or in its `data`. */
 function readOpenApiReference(value: unknown): OpenApiReference | undefined {
   if (!isRecord(value)) return undefined;
   const layers = isRecord(value.data) ? [value, value.data] : [value];
-  const first = (read: (layer: Record<string, unknown>) => string | undefined) => layers.map(read).find((found) => found !== undefined);
-  const file = first((layer) => readString(layer.originalFileLocation));
-  const description = first((layer) => (isRecord(layer.operation) ? readString(layer.operation.description) : undefined));
-  return { ...(file ? { file } : {}), ...(description ? { description } : {}) };
+  const file = layers.map((layer) => readString(layer.originalFileLocation)).find((found) => found !== undefined);
+  return file ? { file } : {};
 }
 
 /** The text of the first `<template data-mint="…">` of each name. */

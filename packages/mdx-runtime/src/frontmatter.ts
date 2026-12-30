@@ -1,4 +1,8 @@
-import type { RuntimeMdxFrontmatter } from "./types";
+import {
+  RUNTIME_MDX_PAGE_LAYOUTS,
+  type RuntimeMdxFrontmatter,
+  type RuntimeMdxPageLayout,
+} from "./types";
 
 export interface RuntimeMdxSource {
   content: string;
@@ -62,6 +66,11 @@ function parseFrontmatterYaml(yaml: string): RuntimeMdxFrontmatter {
 
     if (key === "apiPath") {
       data.apiPath = readYamlString(rawValue);
+      continue;
+    }
+
+    if (key === "layout") {
+      data.layout = readPageLayout(rawValue);
     }
   }
 
@@ -71,7 +80,15 @@ function parseFrontmatterYaml(yaml: string): RuntimeMdxFrontmatter {
     keywords: data.keywords?.length ? data.keywords : undefined,
     apiMethod: data.apiMethod,
     apiPath: data.apiPath,
+    // Only when set, so a page without it keeps the same frontmatter object.
+    ...(data.layout ? { layout: data.layout } : {}),
   };
+}
+
+/** A layout name, or undefined for any other value, which keeps `docs`. */
+function readPageLayout(value: string): RuntimeMdxPageLayout | undefined {
+  const name = readYamlString(value)?.toLowerCase();
+  return RUNTIME_MDX_PAGE_LAYOUTS.find((layout) => layout === name);
 }
 
 function readApiMethod(

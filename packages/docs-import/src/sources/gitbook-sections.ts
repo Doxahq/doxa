@@ -1,6 +1,7 @@
 import type { Repository } from "../repository";
 import { isRecord, readString } from "../text";
 import type { ConvertedNavNode, ConvertedSection } from "../types";
+import { tabSectionSlugs } from "./tab-sections";
 
 /**
  * The file in which a read of a live GitBook site lists its site sections.
@@ -45,28 +46,20 @@ export function readGitbookSections(repository: Repository): GitbookSectionFolde
   return sections.length > 1 ? sections : null;
 }
 
-const SECTION_SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-
 /**
  * The Doxa sections of a GitBook site: the first site section is the default
- * one. The renderer finds the section of a page by the first segment of its
- * path, so another site section is a Doxa section only when all its pages
- * share a segment that no other section uses. Else it is a heading of the
- * default section.
+ * one, and every other one is a section of its own (`tabSectionSlugs`).
  */
 export function gitbookSiteSections(parts: readonly { title: string; nodes: ConvertedNavNode[] }[]): ConvertedSection[] {
-  const segmentsOf = (nodes: readonly ConvertedNavNode[]) => new Set(nodes.flatMap((node) => ("href" in node ? [node.href.split("/")[1] ?? ""] : [])));
-  const uses = new Map<string, number>();
-  for (const part of parts) for (const segment of segmentsOf(part.nodes)) uses.set(segment, (uses.get(segment) ?? 0) + 1);
   const [first, ...rest] = parts;
+  const others = rest.filter((part) => part.nodes.length > 0);
+  const slugs = tabSectionSlugs(others, first?.nodes);
   const defaults: ConvertedNavNode[] = [...(first?.nodes ?? [])];
   const sections: ConvertedSection[] = [];
-  for (const part of rest) {
-    if (part.nodes.length === 0) continue;
-    const [segment = "", ...others] = segmentsOf(part.nodes);
-    const isOwn = others.length === 0 && uses.get(segment) === 1 && segment !== "default" && SECTION_SLUG.test(segment);
-    if (isOwn && !sections.some((section) => section.slug === segment)) sections.push({ slug: segment, label: part.title, nodes: part.nodes });
+  others.forEach((part, index) => {
+    const slug = slugs[index];
+    if (slug) sections.push({ slug, label: part.title, nodes: part.nodes });
     else defaults.push({ heading: part.title }, ...part.nodes);
-  }
+  });
   return [{ slug: "default", label: first?.title || "Documentation", nodes: defaults }, ...sections];
 }

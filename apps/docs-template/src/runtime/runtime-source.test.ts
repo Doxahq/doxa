@@ -50,6 +50,26 @@ describe("runtime source helpers", () => {
     ).toBe("rest-api");
   });
 
+  test("puts a page in the section whose navigation lists it", () => {
+    const sections: RuntimeSection[] = [
+      { slug: "default", label: "Start", default: true },
+      { slug: "platform", label: "Platform" },
+      { slug: "plugins", label: "Plugins" },
+    ];
+    const listings = new Map([
+      ["default", new Set(["/introduction"])],
+      ["platform", new Set(["/platform/a", "/core/b"])],
+      ["plugins", new Set(["/platform/c"])],
+    ]);
+    const sectionOf = (href: string) =>
+      getRuntimeSectionFromHref(sections, href, listings)?.slug;
+
+    expect(sectionOf("/core/b")).toBe("platform");
+    expect(sectionOf("/platform/c/")).toBe("plugins");
+    expect(sectionOf("/platform/unlisted")).toBe("platform");
+    expect(sectionOf("/unlisted")).toBe("default");
+  });
+
   test("flattens nested navigation and filters linkable pages", () => {
     const navigation: RuntimeNavNode[] = [
       { heading: "Start" },

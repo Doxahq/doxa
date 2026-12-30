@@ -4,7 +4,7 @@ import {
   type DocsContentPageDetailDto,
 } from "@doxahq/contracts"
 
-import { sectionHrefPrefix, sourcePathForHref } from "~/lib/dashboard/content-drag"
+import { pageHrefPrefix, sourcePathForHref } from "~/lib/dashboard/content-drag"
 import type { ContentTreeSection } from "~/lib/dashboard/content-navigation"
 
 /** The part of a page URL that a rename can change. */
@@ -32,7 +32,7 @@ export function pageSlugTarget(
     if (section.slug === "__other") continue
     const page = section.groups.flatMap((group) => group.pages).find((candidate) => candidate.href === href)
     if (!page) continue
-    const prefix = sectionHrefPrefix(section)
+    const prefix = pageHrefPrefix(section, href)
     const root = prefix ? `/${prefix}` : "/"
     if (href === root || !href.startsWith(prefix ? `${root}/` : "/")) return null
     return { prefix, slug: href.slice(root.length + (prefix ? 1 : 0)), title: page.title }

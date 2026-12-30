@@ -26,6 +26,7 @@ describe("route icons", () => {
       route(
         [
           { heading: "Start" },
+          { heading: "Tools", icon: "bean" },
           {
             title: "Guide",
             href: "/guide",
@@ -45,7 +46,7 @@ describe("route icons", () => {
     );
 
     // `house` and `rocket` are suggested icons, which the renderer bundles.
-    expect(keys).toEqual(["anchor", "bird", "bookHeart"]);
+    expect(keys).toEqual(["anchor", "bean", "bird", "bookHeart"]);
   });
 
   test("a route with only suggested icons sends no glyphs", async () => {

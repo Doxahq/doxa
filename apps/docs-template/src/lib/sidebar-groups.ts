@@ -7,18 +7,32 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
  */
 export type MenuBlock<TPage, TItem> =
   | { type: "item"; item: TItem; index: number }
-  | { type: "group"; heading: string; pages: TPage[]; index: number };
+  | {
+      type: "group";
+      heading: string;
+      icon?: string;
+      pages: TPage[];
+      index: number;
+    };
 
 export function groupMenu<TItem, TPage extends TItem>(
   items: readonly TItem[],
-  isHeading: (item: TItem) => item is TItem & { heading: string },
+  isHeading: (
+    item: TItem
+  ) => item is TItem & { heading: string; icon?: string },
   isPage: (item: TItem) => item is TPage
 ): MenuBlock<TPage, TItem>[] {
   const blocks: MenuBlock<TPage, TItem>[] = [];
   let group: Extract<MenuBlock<TPage, TItem>, { type: "group" }> | null = null;
   items.forEach((item, index) => {
     if (isHeading(item)) {
-      group = { type: "group", heading: item.heading, pages: [], index };
+      group = {
+        type: "group",
+        heading: item.heading,
+        ...(item.icon ? { icon: item.icon } : {}),
+        pages: [],
+        index,
+      };
       blocks.push(group);
     } else if (isPage(item) && group) {
       group.pages.push(item);

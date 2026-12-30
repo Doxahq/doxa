@@ -5,6 +5,7 @@ import {
 } from "@doxahq/contracts";
 import { navGroups, navNodeDepth } from "@doxahq/contracts/docs-navigation-tree";
 import type { PublicDocsFeatureConfig } from "@doxahq/contracts/docs-prerender";
+import { docsSectionForHref } from "@doxahq/contracts/docs-sections";
 import {
   SUPPORTED_DOCS_ARTIFACT_SCHEMA_VERSIONS,
   buildArtifactPrefix,
@@ -129,6 +130,8 @@ interface RuntimeNavPage {
 
 interface RuntimeNavHeading {
   heading: string;
+  /** Drawn before the heading. Absent in older artifacts. */
+  icon?: string;
   depth?: number;
 }
 
@@ -1294,12 +1297,16 @@ async function getRouteData(
   const sectionHomeHrefsRead = sectionsRead.then((sections) =>
     getSectionHomeHrefs(env, context, sections, runtimeContext),
   );
+  const sectionListingsRead = sectionsRead.then((sections) =>
+    readSectionListings(env, context, sections, runtimeContext),
+  );
   // A redirect or a not-found page returns before these reads are awaited.
   for (const read of [
     sectionsRead,
     siteConfigRead,
     homeHrefRead,
     sectionHomeHrefsRead,
+    sectionListingsRead,
   ]) {
     read.catch(() => undefined);
   }
@@ -1329,7 +1336,11 @@ async function getRouteData(
   const href = normalizeHref(resolution.href);
   const slug =
     resolution.type === "page" ? resolution.slug : normalizeSlug(href);
-  const currentSection = getSectionFromHref(sections, href);
+  const currentSection = getSectionFromHref(
+    sections,
+    href,
+    await sectionListingsRead,
+  );
   const sectionSlug = currentSection?.slug ?? "";
   const [
     rawSectionNavigation,
@@ -1473,8 +1484,12 @@ async function getPage(
   const raw = await getRawPage(env, context, slugOrHref, runtimeContext);
   if (!raw) return null;
 
-  const [sections, assets] = await Promise.all([
-    readSections(env, context, runtimeContext),
+  const sections = readSections(env, context, runtimeContext);
+  const [listings, resolvedSections, assets] = await Promise.all([
+    sections.then((all) =>
+      readSectionListings(env, context, all, runtimeContext),
+    ),
+    sections,
     readPageAssetVersions(
       runtimeContext.artifacts,
       context.artifactPrefix,
@@ -1484,7 +1499,7 @@ async function getPage(
   return {
     ...raw,
     keywords: parseFrontmatter(raw.body).keywords,
-    sectionSlug: getSectionSlugForHref(sections, raw.href),
+    sectionSlug: getSectionSlugForHref(resolvedSections, raw.href, listings),
     headings: extractHeadings(raw.body),
     ...(assets ? { assets } : {}),
   };
@@ -1576,13 +1591,10 @@ async function readNavigation(
     runtimeModuleCaches.navigation,
     cacheKey,
     async () => {
-      const fileName =
-        normalizedSectionSlug === DEFAULT_SECTION.slug
-          ? "settings/documents.json"
-          : `settings/documents.${normalizedSectionSlug}.json`;
-      const raw = await readText(
+      const raw = await readNavigationFile(
         env,
-        safeArtifactPath(context.artifactPrefix, fileName),
+        context,
+        normalizedSectionSlug,
         runtimeContext,
       );
       if (!raw) {
@@ -1603,6 +1615,48 @@ async function readNavigation(
     runtimeContext.timing,
     { cacheKind: "navigation", artifactKind: "navigation" },
   );
+}
+
+function readNavigationFile(
+  env: RuntimeSourceEnv,
+  context: ProjectRuntimeContext,
+  sectionSlug: string,
+  runtimeContext: RuntimeRequestContext,
+): Promise<string | null> {
+  const fileName =
+    sectionSlug === DEFAULT_SECTION.slug
+      ? "settings/documents.json"
+      : `settings/documents.${sectionSlug}.json`;
+  return readText(
+    env,
+    safeArtifactPath(context.artifactPrefix, fileName),
+    runtimeContext,
+  );
+}
+
+/**
+ * The hrefs that the navigation file of each section lists. A section without
+ * a file is missing from the map: its navigation is every page, which says
+ * nothing about where a page belongs.
+ */
+async function readSectionListings(
+  env: RuntimeSourceEnv,
+  context: ProjectRuntimeContext,
+  sections: RuntimeSection[],
+  runtimeContext: RuntimeRequestContext,
+): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  const entries = await Promise.all(
+    sections.map(async (section) => {
+      const slug = safeRelativePath(section.slug);
+      if ((await readNavigationFile(env, context, slug, runtimeContext)) === null) {
+        return null;
+      }
+      const routes = await readRoutes(env, context, slug, runtimeContext);
+      const hrefs = new Set(routes.map((route) => normalizeHref(route.href)));
+      return [section.slug, hrefs] as const;
+    }),
+  );
+  return new Map(entries.filter((entry) => entry !== null));
 }
 
 async function readRoutes(
@@ -1970,17 +2024,15 @@ function isSectionHomeHrefEntry(
   return entry !== null;
 }
 
+/** The section of a page: see `docsSectionForHref`. */
 function getSectionFromHref(
   sections: RuntimeSection[],
   href: string,
+  listings: ReadonlyMap<string, ReadonlySet<string>>,
 ): RuntimeSection | null {
-  const normalizedHref = normalizeHref(href);
-  const firstSegment = normalizedHref.split("/").filter(Boolean)[0];
-  const prefixedSection = sections.find(
-    (section) => !section.default && section.slug === firstSegment,
+  return docsSectionForHref(sections, normalizeHref(href), (slug) =>
+    listings.get(slug),
   );
-
-  return prefixedSection ?? sections.find((section) => section.default) ?? null;
 }
 
 function flattenNavigation(
@@ -2070,8 +2122,17 @@ function normalizeNavNode(value: RuntimeNavNode): RuntimeNavNode {
       ...(node.items ? { items: node.items.map(normalizeNavNode) } : {}),
     };
   }
+  if (isRuntimeNavHeading(node) && "icon" in node) {
+    const { icon, ...heading } = node;
+    return isDocsIconName(icon) ? { ...heading, icon } : heading;
+  }
 
   return node;
+}
+
+/** An icon name as the public route contract accepts it. Others are left out. */
+function isDocsIconName(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z][A-Za-z0-9]{0,39}$/.test(value);
 }
 
 /** Drops a depth that the public contract does not accept. */
@@ -2121,16 +2182,10 @@ function isRuntimeNavSpacer(value: unknown): value is RuntimeNavSpacer {
 function getSectionSlugForHref(
   sections: RuntimeSection[],
   href: string,
+  listings: ReadonlyMap<string, ReadonlySet<string>>,
 ): string {
-  const normalizedHref = normalizeHref(href);
-  const firstSegment = normalizedHref.split("/").filter(Boolean)[0];
-  const prefixedSection = sections.find(
-    (section) => !section.default && section.slug === firstSegment,
-  );
   return (
-    prefixedSection?.slug ??
-    sections.find((section) => section.default)?.slug ??
-    DEFAULT_SECTION.slug
+    getSectionFromHref(sections, href, listings)?.slug ?? DEFAULT_SECTION.slug
   );
 }
 

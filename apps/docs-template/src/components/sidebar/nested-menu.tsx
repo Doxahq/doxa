@@ -7,6 +7,7 @@ import {
 import { useLocation } from "@tanstack/react-router";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 
+import type { IconName } from "@/src/settings/icons";
 import { useOpenBranch } from "@/src/lib/sidebar-groups";
 import { cn } from "@/src/lib/utils";
 import {
@@ -14,6 +15,7 @@ import {
   CollapsiblePanel,
 } from "@/src/components/sidebar/collapsible-group";
 import {
+  GroupIcon,
   isMenuHeading,
   isMenuPage,
   MenuHeading,
@@ -62,6 +64,7 @@ function MenuItems({
           <NestedGroup
             key={key}
             heading={node.heading}
+            icon={node.icon}
             hrefs={branchHrefs(children)}
             isReference={style.isReference}
           >
@@ -73,6 +76,7 @@ function MenuItems({
         <CollapsibleGroup
           key={key}
           heading={node.heading}
+          icon={node.icon}
           hrefs={branchHrefs(children)}
           isReference={style.isReference}
         >
@@ -84,6 +88,7 @@ function MenuItems({
           <MenuHeading
             key={key}
             heading={node.heading}
+            icon={node.icon}
             isReference={style.isReference}
           />,
           <MenuItems key={`pages-${index}`} items={children} {...style} />,
@@ -110,11 +115,13 @@ function MenuItems({
 /** A group inside another group. Its whole heading is the toggle. */
 function NestedGroup({
   heading,
+  icon,
   hrefs,
   isReference,
   children,
 }: {
   heading: string;
+  icon?: IconName;
   hrefs: readonly string[];
   isReference: boolean;
   children: ReactNode;
@@ -136,7 +143,10 @@ function NestedGroup({
         onClick={() => setOpen(!open)}
         className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium text-foreground/80 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="min-w-0 truncate">{heading}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <GroupIcon name={icon} className="size-4" />
+          <span className="min-w-0 truncate">{heading}</span>
+        </span>
         <Chevron
           aria-hidden="true"
           className="mr-0.5 size-3.5 shrink-0 text-muted-foreground"

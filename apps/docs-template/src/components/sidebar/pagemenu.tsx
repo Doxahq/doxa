@@ -55,6 +55,7 @@ export function PageMenu({
               <CollapsibleGroup
                 key={`group-${block.heading}-${block.index}`}
                 heading={block.heading}
+                icon={block.icon}
                 hrefs={block.pages.map((page) => page.href)}
                 isReference={isReference}
               >
@@ -87,6 +88,7 @@ export function PageMenu({
             <MenuHeading
               key={`heading-${item.heading}-${index}`}
               heading={item.heading}
+              icon={item.icon}
               isReference={isReference}
             />
           );

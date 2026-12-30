@@ -313,6 +313,14 @@ export class PageConverter {
     return undefined;
   }
 
+  /** The URL of a drawing that the page holds itself, such as an `<svg>` icon. */
+  useDrawing(svg: string): string | undefined {
+    const result = this.site.images.useDrawing(svg);
+    if ("url" in result) return result.url;
+    this.site.report.missingImages.add({ sourcePath: this.file, href: this.page.href, detail: "<svg>", message: result.problem });
+    return undefined;
+  }
+
   convertImage(url: string, alt: string, title?: string, options: ImageOptions = {}): MdNode[] {
     const resolved = this.resolveImage(url);
     if (!resolved) return alt.trim() ? [text(alt.trim())] : [];

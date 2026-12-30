@@ -25,6 +25,7 @@ import {
   TabsView,
 } from "~/components/dashboard/content/write-editor/container-views"
 import { EmbedView, ImageView } from "~/components/dashboard/content/write-editor/media-views"
+import { HeroView } from "~/components/dashboard/content/write-editor/hero-view"
 import type { MdxAttribute } from "~/lib/editor/mdx-document"
 import type { WriteNodeViews } from "~/lib/editor/write-extensions"
 
@@ -187,4 +188,5 @@ export const WRITE_NODE_VIEWS: WriteNodeViews = {
   mermaid: ReactNodeViewRenderer(MermaidView),
   image: ReactNodeViewRenderer(ImageView, { stopEvent: insideField }),
   embed: ReactNodeViewRenderer(EmbedView, { stopEvent: insideField }),
+  hero: ReactNodeViewRenderer(HeroView),
 }

@@ -93,7 +93,7 @@ describe("buildDocsJson", () => {
     };
     const site = convert(files);
     expect(site.sections[0]!.nodes).toEqual([
-      { heading: "Start" },
+      { heading: "Start", icon: "rocket" },
       { title: "Intro", href: "/intro" },
       { title: "SDK", href: "/sdk" },
       { title: "JavaScript", href: "/sdk/js", depth: 1 },

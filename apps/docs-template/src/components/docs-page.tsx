@@ -6,6 +6,7 @@ import {
   type ComponentType,
   type LazyExoticComponent,
 } from "react";
+import type { RuntimeMdxPageLayout } from "@doxahq/mdx-runtime";
 import { useDemoMode } from "@/src/contexts/demo-mode";
 import type {
   DocsRoutePageData,
@@ -128,19 +129,44 @@ export function DocsPage({ data }: DocsPageProps) {
   // `margin: 0` on the article itself, so the cap goes on a wrapper. With
   // "Beside content" every wrapper keeps its old box, or has none.
   const pageEdge = layout.sidebar === "page-edge";
+  // The layout of an endpoint page is its reference layout.
+  const pageLayout = referenceLayout ? "docs" : pageLayoutOf(data);
+  const isWide = pageLayout === "wide";
+  const sectionTabs = (
+    <SectionTabs
+      sections={data.sections}
+      currentSectionSlug={data.currentSection?.slug ?? null}
+      sectionHomeHrefs={data.sectionHomeHrefs}
+    />
+  );
+
+  if (pageLayout === "landing") {
+    return (
+      <div className={`flex flex-col ${tabsHeightClass}`}>
+        {sectionTabs}
+        <article
+          key={slug}
+          className={cn(ARTICLE_CLASS, "mx-auto max-w-6xl pt-6")}
+        >
+          <div className="prose-content">
+            <MdxContent slug={slug} runtimeDocument={data.runtimeDocument} />
+          </div>
+          {!isDemoMode && <Footer />}
+        </article>
+      </div>
+    );
+  }
 
   return (
     <div className={`flex flex-col ${tabsHeightClass}`}>
-      <SectionTabs
-        sections={data.sections}
-        currentSectionSlug={data.currentSection?.slug ?? null}
-        sectionHomeHrefs={data.sectionHomeHrefs}
-      />
+      {sectionTabs}
       <div
         className={cn(
           "flex items-start gap-4 md:gap-8 lg:gap-12",
           pageEdge &&
-            "xl:grid xl:grid-cols-[minmax(240px,1fr)_minmax(0,52rem)_minmax(240px,1fr)]"
+            (isWide
+              ? "xl:grid xl:grid-cols-[minmax(240px,1fr)_minmax(0,64rem)_minmax(240px,1fr)]"
+              : "xl:grid xl:grid-cols-[minmax(240px,1fr)_minmax(0,52rem)_minmax(240px,1fr)]")
         )}
       >
         <Sidebar
@@ -158,11 +184,20 @@ export function DocsPage({ data }: DocsPageProps) {
             <div
               className={
                 pageEdge
-                  ? "mx-auto w-full max-w-[52rem] min-w-0 flex-1 xl:pt-6"
+                  ? cn(
+                      "mx-auto w-full min-w-0 flex-1 xl:pt-6",
+                      isWide ? "max-w-[64rem]" : "max-w-[52rem]"
+                    )
                   : "contents"
               }
             >
-              <article className="prose-code:font-code @container/article prose w-full max-w-3xl min-w-0 flex-1 prose-zinc dark:prose-invert prose-headings:scroll-m-20 prose-headings:scroll-mt-[calc(var(--docs-navbar-h)+var(--docs-tabs-h)+1rem)] prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:bg-muted/25 prose-img:rounded-md">
+              <article
+                className={cn(
+                  ARTICLE_CLASS,
+                  "flex-1",
+                  isWide ? "max-w-5xl" : "max-w-3xl"
+                )}
+              >
                 {data.sectionHeading && (
                   <p className="not-prose mb-2 text-sm font-medium text-primary">
                     {data.sectionHeading}
@@ -227,7 +262,7 @@ export function DocsPage({ data }: DocsPageProps) {
                 {!isDemoMode && <Footer />}
               </article>
             </div>
-            {!chatOpen && (
+            {!chatOpen && !isWide && (
               <TableOfContents
                 tocs={{ tocs: pageDocument.tocs }}
                 pathName={slug}
@@ -242,6 +277,17 @@ export function DocsPage({ data }: DocsPageProps) {
       </div>
     </div>
   );
+}
+
+/** The prose styles of the article, in every layout. */
+const ARTICLE_CLASS =
+  "prose-code:font-code @container/article prose w-full min-w-0 prose-zinc dark:prose-invert prose-headings:scroll-m-20 prose-headings:scroll-mt-[calc(var(--docs-navbar-h)+var(--docs-tabs-h)+1rem)] prose-code:before:content-none prose-code:after:content-none prose-pre:border prose-pre:bg-muted/25 prose-img:rounded-md";
+
+/** The `layout` of the page's frontmatter. Without one, the docs layout. */
+function pageLayoutOf(data: DocsRoutePageData): RuntimeMdxPageLayout {
+  return data.runtimeDocument?.ok
+    ? (data.runtimeDocument.document.frontmatter.layout ?? "docs")
+    : "docs";
 }
 
 function MdxContent({

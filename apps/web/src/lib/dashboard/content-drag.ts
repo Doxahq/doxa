@@ -693,13 +693,19 @@ type ContentHrefSection =
   | ContentTreeSection
   | DocsContentNavigationSectionDto
 
-/** Rewrites one href with the destination section prefix. */
+/**
+ * The href of a page after a move to another section. A page below its section
+ * path takes the path of the target section. A page of an imported tab that
+ * does not sit below its section path keeps its address: the navigation, not
+ * the path, puts it in a section.
+ */
 export function moveHref(
   href: string,
   source: ContentHrefSection,
   target: ContentHrefSection,
 ): string {
-  const sourcePrefix = sectionHrefPrefix(source)
+  const sourcePrefix = pageHrefPrefix(source, href)
+  if (!source.isDefault && !sourcePrefix) return href
   const slug = sourcePrefix
     ? href.replace(new RegExp(`^/${escapeRegExp(sourcePrefix)}/?`), "")
     : href.replace(/^\//, "")
@@ -708,17 +714,20 @@ export function moveHref(
 }
 
 /**
- * The path segment before every page slug of a section. The default section
+ * The path before the slug of a new page in a section. The default section
  * owns the site root, so its prefix is empty.
  */
-export function sectionHrefPrefix(section: ContentHrefSection): string {
-  const hrefs = section.groups.flatMap((group) =>
-    "hrefs" in group ? group.hrefs : group.pages.map((page) => page.href),
-  )
-  const isDefault = hrefs.some(
-    (href) => !href.startsWith(`/${section.slug}/`) && href !== `/${section.slug}`,
-  )
-  return isDefault ? "" : section.slug
+export function sectionHrefPrefix(section: Pick<ContentHrefSection, "slug" | "isDefault">): string {
+  return section.isDefault ? "" : section.slug
+}
+
+/**
+ * The path before the slug of one page: the section path when the page sits
+ * below it, else empty. An imported tab can hold pages below other paths.
+ */
+export function pageHrefPrefix(section: Pick<ContentHrefSection, "slug" | "isDefault">, href: string): string {
+  const prefix = sectionHrefPrefix(section)
+  return prefix && (href === `/${prefix}` || href.startsWith(`/${prefix}/`)) ? prefix : ""
 }
 
 function escapeRegExp(value: string): string {

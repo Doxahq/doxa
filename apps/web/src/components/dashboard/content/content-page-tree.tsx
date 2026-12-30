@@ -38,7 +38,6 @@ import {
   renameGroupRequest,
   renamePageRequest,
   renameSectionRequest,
-  sectionHrefPrefix,
 } from "~/components/dashboard/content/content-structure-dialog-requests"
 import {
   contentRowIndent,
@@ -79,6 +78,7 @@ import {
   destinationExpandIds,
   keyboardMoveTarget,
   moveHref,
+  sectionHrefPrefix,
   pageRowId,
   planContentDrop,
   SPRING_OPEN_DELAY_MS,
@@ -1117,7 +1117,8 @@ function describeCrossSectionMove(
 
   const count = movedPages(source, active).length
   if (active.kind === "page" && count === 1) {
-    return `${active.href} will become ${moveHref(active.href, source, target)}.`
+    const href = moveHref(active.href, source, target)
+    return href === active.href ? `${active.href} keeps its URL.` : `${active.href} will become ${href}.`
   }
   if (active.kind === "section") return "The moved pages will receive new URLs."
   const prefix = sectionHrefPrefix(target) || "default"

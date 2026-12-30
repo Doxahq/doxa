@@ -35,7 +35,10 @@ export function PropsForm({
   const visible = fields.filter((field) => {
     if (!field.visibleWhen) return true
     const other = byName.get(field.visibleWhen.name)
-    return other ? read(other) === field.visibleWhen.value : true
+    if (!other) return true
+    const { value } = field.visibleWhen
+    const current = read(other)
+    return typeof value === "string" ? current === value : value.some((option) => option === current)
   })
 
   return (

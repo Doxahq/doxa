@@ -26,6 +26,7 @@ const BLOCK_TYPES = [
   "mermaid",
   "image",
   "embed",
+  "hero",
   "mdxBlock",
 ]
 
@@ -451,6 +452,24 @@ const Embed = Node.create({
   },
 })
 
+/** The centered top of a landing page: `<Hero title="…" accent="…" description="…" />`. */
+const Hero = Node.create({
+  name: "hero",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes() {
+    return { attributes: { default: [], rendered: false } }
+  },
+  parseHTML() {
+    return [{ tag: "div[data-hero]" }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-hero": "" })]
+  },
+})
+
 /** A block the editor cannot model. It keeps its MDX source as it is. */
 const MdxBlock = Node.create({
   name: "mdxBlock",
@@ -534,6 +553,7 @@ export interface WriteNodeViews {
   mermaid?: NodeViewRenderer
   image?: NodeViewRenderer
   embed?: NodeViewRenderer
+  hero?: NodeViewRenderer
 }
 
 function withView(node: Node, view: NodeViewRenderer | undefined): Node {
@@ -573,6 +593,7 @@ export function createWriteExtensions(views: WriteNodeViews = {}, extra: AnyExte
     withView(Mermaid, views.mermaid),
     withView(Image, views.image),
     withView(Embed, views.embed),
+    withView(Hero, views.hero),
     Blockquote,
     TableKit.configure({
       table: { resizable: false, allowTableNodeSelection: true },

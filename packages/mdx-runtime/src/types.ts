@@ -17,6 +17,7 @@ export const RUNTIME_MDX_COMPONENT_NAMES = [
   "File",
   "FileTree",
   "Folder",
+  "Hero",
   "Icon",
   "Mermaid",
   "Note",
@@ -102,7 +103,18 @@ export interface RuntimeMdxFrontmatter {
   keywords?: string[];
   apiMethod?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
   apiPath?: string;
+  /** How the page is laid out. Absent means `docs`. */
+  layout?: RuntimeMdxPageLayout;
 }
+
+/**
+ * - `docs`: the sidebar, the article and its table of contents.
+ * - `wide`: the sidebar and a wider article, with no table of contents.
+ * - `landing`: the article alone at the full page width, with no sidebar,
+ *   no table of contents and no title header. The page draws its own top.
+ */
+export const RUNTIME_MDX_PAGE_LAYOUTS = ["docs", "wide", "landing"] as const;
+export type RuntimeMdxPageLayout = (typeof RUNTIME_MDX_PAGE_LAYOUTS)[number];
 
 export interface RuntimeMdxDocument {
   frontmatter: RuntimeMdxFrontmatter;

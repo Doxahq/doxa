@@ -155,7 +155,7 @@ export interface RuntimeDocsNavigationInput {
 /** One node of `settings/documents*.json`, with its nesting in `depth`. */
 export type RuntimeNavNode =
   | RuntimeNavPageNode
-  | { heading: string; depth?: number }
+  | { heading: string; icon?: string; depth?: number }
   | { spacer: true };
 
 /**

@@ -21,12 +21,19 @@ export const MDX_COMPONENT_GUIDES: readonly MdxComponentGuide[] = [
     use: "2 to 6 navigation links at the start or end of a section.",
     props: [
       "CardGrid: columns (\"1\" to \"4\"). Leave it out and the width of the screen decides",
-      "Card: title (string, required), subtitle, description, href, icon (docs icon name), iconImage (address of a logo in place of the icon), image, variant (\"normal\" | \"small\" | \"image\"), external (boolean)",
+      "Card: title (string, required), subtitle, description, href, icon (docs icon name), iconImage (address of a logo in place of the icon), image, imageDark (the picture for the dark mode), variant (\"normal\" | \"small\" | \"image\" | \"cover\": cover draws a 2:1 picture over the title and the description), external (boolean)",
     ],
     example: `<CardGrid>
   <Card title="Quickstart" description="Install and run it." href="/quickstart" />
   <Card title="Repository" href="https://github.com/acme/app" external={true} />
 </CardGrid>`,
+  },
+  {
+    title: "Hero",
+    names: ["Hero"],
+    use: "The centered top of a page with `layout: landing` in its frontmatter. That layout has no sidebar, no table of contents and no title header.",
+    props: ["Hero: title, accent (words after the title in the primary color), description"],
+    example: `<Hero title="Build with" accent="Acme" description="Acme keeps the state of your jobs." />`,
   },
   {
     title: "Notes",

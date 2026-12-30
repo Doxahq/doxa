@@ -82,6 +82,27 @@ describe("nested sidebar menu", () => {
     ]);
   });
 
+  test.each([
+    ["a flat menu", false, false],
+    ["a flat menu with collapsible groups", false, true],
+    ["a nested menu", true, false],
+    ["a nested menu with collapsible groups", true, true],
+  ])(
+    "draws the icon of a group heading in %s",
+    async (_name, isNested, collapsibleGroups) => {
+      const routes: MenuRoute[] = [
+        { heading: "Guides", icon: "bookOpen" },
+        { title: "Setup", href: "/setup" },
+        { heading: "Cloud", icon: "bookOpen", ...(isNested ? { depth: 1 } : {}) },
+        { title: "AWS", href: "/aws", ...(isNested ? { depth: 1 } : {}) },
+        { heading: "Plain" },
+        { title: "FAQ", href: "/faq" },
+      ];
+      const html = await render(routes, "/", collapsibleGroups);
+      expect(groupIconCount(html)).toBe(2);
+    }
+  );
+
   test("a flat menu gets no toggle and no guide line", async () => {
     const html = await render(flat, "/setup");
     expect(toggles(html)).toEqual([]);
@@ -139,6 +160,12 @@ async function render(
   });
   await router.load();
   return renderToStaticMarkup(createElement(RouterProvider, { router }));
+}
+
+/** The icons drawn beside group headings. */
+function groupIconCount(html: string): number {
+  return [...html.matchAll(/<svg [^>]*class="[^"]*text-foreground\/60/g)]
+    .length;
 }
 
 /** The name and the state of every toggle. */

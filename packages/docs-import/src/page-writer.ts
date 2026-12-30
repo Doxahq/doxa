@@ -73,12 +73,13 @@ function tagLine({ tags = [] }: PagePlan, converter: PageConverter): MdNode[] {
 
 function writeHead(page: PagePlan, operation: ApiOperation | null): string {
   const description = ownDescription(page, operation) ?? (operation?.description && isShort(operation.description) ? operation.description : undefined);
-  const { title, icon, keywords, operation: reference } = page;
+  const { title, icon, keywords, layout, operation: reference } = page;
   return writeFrontmatter({
     title,
     ...(description ? { description } : {}),
     ...(icon ? { icon } : {}),
     ...(keywords ? { keywords } : {}),
+    ...(layout && !reference ? { layout } : {}),
     // A webhook page is a page of text with an endpoint block: `apiMethod` names only methods that a reader can call.
     ...(reference && reference.method !== WEBHOOK_METHOD ? { apiMethod: reference.method, apiPath: operation?.path ?? reference.path } : {}),
   });

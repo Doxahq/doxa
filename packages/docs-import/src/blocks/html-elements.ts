@@ -5,6 +5,7 @@ import { convertCode } from "./code";
 import { lonePictures, mapImageOptions, withImageDefaults, type ElementConverter } from "./page-converter";
 import { readAlign, readImageOptions, readStyle, readTextLook, withTextLook } from "./styles";
 import { convertHtmlTable, withCaption } from "./tables";
+import { htmlCardGrid, htmlHero } from "./html-layouts";
 
 /** The tag says nothing that Doxa can show: its content stays. */
 const unwrapInline: ElementConverter = (element, page) => page.convert(element.children);
@@ -21,6 +22,9 @@ const unwrapBlock: ElementConverter = (element, page) => {
   }
   return mapImageOptions(flow, (options) => ({ ...options, align }));
 };
+
+/** A box that can draw a layout of its own: a centered top, or a grid of cards. */
+const layoutBlock: ElementConverter = (element, page) => htmlHero(element, page) ?? htmlCardGrid(element, page) ?? unwrapBlock(element, page);
 
 function withoutImages(node: MdNode): MdNode {
   return { ...node, children: (node.children ?? []).filter((child) => child.type !== "image") };
@@ -270,7 +274,8 @@ export const htmlElements: ReadonlyMap<string, ElementConverter> = new Map<strin
   ["col", drop],
   ["colgroup", drop],
   ...([1, 2, 3, 4, 5, 6] as const).map((depth): [string, ElementConverter] => [`h${depth}`, heading(depth)]),
-  ...["div", "p", "center", "section", "article", "aside", "header", "footer", "main", "nav", "dt", "dd", "caption", "tr", "thead", "tbody", "tfoot"].map(
+  ...["div", "section", "header"].map((name): [string, ElementConverter] => [name, layoutBlock]),
+  ...["p", "center", "article", "aside", "footer", "main", "nav", "dt", "dd", "caption", "tr", "thead", "tbody", "tfoot"].map(
     (name): [string, ElementConverter] => [name, unwrapBlock],
   ),
   ["span", span],

@@ -44,7 +44,7 @@ const FONT_AWESOME_TO_LUCIDE: Readonly<Record<string, string>> = {
   "pen-to-square": "squarePen", "pencil": "pencil", "people-group": "users", "percentage": "percent",
   "person-running": "footprints", "phone": "phone", "photo-film": "images", "plug-circle-bolt": "plugZap",
   "puzzle-piece": "puzzle", "python": "code", "question": "circleHelp", "question-circle": "circleHelp",
-  "rectangle-list": "layoutList", "rectangle-terminal": "squareTerminal", "refresh": "refreshCw", "robot": "bot",
+  "ranking-star": "trophy", "rectangle-list": "layoutList", "rectangle-terminal": "squareTerminal", "refresh": "refreshCw", "robot": "bot",
   "rocket-launch": "rocket", "rotate": "refreshCw", "rust": "cog", "scale-balanced": "scale", "screwdriver-wrench": "wrench",
   "seedling": "sprout", "shapes": "shapes", "share-nodes": "share2", "shield-check": "shieldCheck", "shield-halved": "shieldHalf",
   "shield-keyhole": "shield", "shop": "store", "sidebar": "panelLeft", "sitemap": "network", "sliders": "slidersHorizontal",
@@ -68,4 +68,9 @@ export function doxaIconName(value: unknown): string | undefined {
   if (LUCIDE_NAMES.has(camel)) return camel;
   // Lucide names given in camelCase already.
   return LUCIDE_NAMES.has(value.trim()) ? value.trim() : undefined;
+}
+
+/** An icon value that is the address of a picture, such as `/images/logo.svg`, and not the name of an icon. */
+export function isIconAddress(value: string): boolean {
+  return /\/|\.(?:svg|png|jpe?g|gif|webp)$/i.test(value.trim());
 }

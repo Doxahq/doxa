@@ -11,7 +11,7 @@ import { LazyCodeEditor, preloadCodeEditor } from "~/components/code-editor/lazy
 import { Select, TextArea, TextInput } from "~/components/dashboard/content/site-settings/fields/controls"
 import { EmbedLinkField, ImageDropzone } from "~/components/dashboard/content/write-editor/media-views"
 import { ToolbarButton } from "~/components/dashboard/content/write-editor/selection-toolbar"
-import { ACCORDION_OPEN_PROP, EMBED_URL_PROP, NOTE_PROPS, readProp, writeProp, type PropField } from "~/lib/editor/component-props"
+import { ACCORDION_OPEN_PROP, EMBED_URL_PROP, HERO_PROPS, NOTE_PROPS, readProp, writeProp, type PropField } from "~/lib/editor/component-props"
 import { formatOutline, parseOutline } from "~/lib/editor/file-tree-outline"
 import { canUploadImages, uploadIntoImage } from "~/lib/editor/image-upload"
 import type { FileTreeItem, MdxAttribute } from "~/lib/editor/mdx-document"
@@ -29,6 +29,7 @@ const COMPONENT_LABELS: Record<string, string> = {
   mermaid: "Diagram",
   image: "Image",
   embed: "Video",
+  hero: "Hero",
 }
 
 /** Components with a source panel that the bar can open. */
@@ -262,6 +263,8 @@ export function ComponentToolbar({ editor, appendTo }: { editor: Editor; appendT
                 pos={target.pos}
                 attributes={(target.attrs.attributes ?? []) as MdxAttribute[]}
               />
+            ) : target.type === "hero" ? (
+              <HeroControls editor={editor} pos={target.pos} attributes={(target.attrs.attributes ?? []) as MdxAttribute[]} />
             ) : PANEL_TYPES.has(target.type) ? (
               <ToolbarButton
                 label={target.type === "mermaid" ? "Edit the chart" : "Edit the outline"}
@@ -587,6 +590,34 @@ function ImageControls({ editor, pos, alt }: { editor: Editor; pos: number; alt:
 }
 
 /** A selected video: its YouTube, Vimeo or Loom link. */
+/** The title, the accent and the description of a hero, in the bar. */
+function HeroControls({ editor, pos, attributes }: { editor: Editor; pos: number; attributes: MdxAttribute[] }) {
+  function set(field: PropField, value: string) {
+    editor
+      .chain()
+      .command(({ tr }) => {
+        tr.setNodeAttribute(pos, "attributes", writeProp(attributes, field, value))
+        return true
+      })
+      .run()
+  }
+  const widths: Record<string, string> = { title: "w-36", accent: "w-24", description: "w-72 max-w-[40vw]" }
+  return (
+    <div className="flex items-center gap-1.5 border-r border-divider px-1.5 py-1">
+      {HERO_PROPS.map((field) => (
+        <TextInput
+          key={field.name}
+          value={String(readProp(attributes, field))}
+          onValueChange={(value) => set(field, value)}
+          placeholder={field.kind === "text" ? field.placeholder : undefined}
+          aria-label={`Hero ${field.label.toLowerCase()}`}
+          className={`h-7 text-xs ${widths[field.name] ?? "w-36"}`}
+        />
+      ))}
+    </div>
+  )
+}
+
 function EmbedControls({ editor, pos, attributes }: { editor: Editor; pos: number; attributes: MdxAttribute[] }) {
   return (
     <div className="flex items-center border-r border-divider px-1.5 py-1">

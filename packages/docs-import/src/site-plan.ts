@@ -13,6 +13,8 @@ export interface PagePlan {
   description?: string;
   icon?: string;
   keywords?: string[];
+  /** The Doxa page layout. Absent for the docs layout. */
+  layout?: "wide" | "landing";
   /** Address of the wide picture above the text, as the source writes it. */
   cover?: string;
   /** Labels above the text. */

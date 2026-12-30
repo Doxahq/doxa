@@ -5,7 +5,8 @@ import { isRecord, readString } from "../text";
 export type MintlifyItem =
   | { kind: "page"; path: string }
   /** `root` is the page that the title of the group opens. */
-  | { kind: "group"; title: string; root?: string; items: MintlifyItem[]; isHidden: boolean }
+  /** `icon` is the name in the source, as Mintlify reads it. */
+  | { kind: "group"; title: string; icon?: string; root?: string; items: MintlifyItem[]; isHidden: boolean }
   /** One operation, or all of a spec when `operation` is missing. */
   | { kind: "openapi"; source: string; directory?: string; operation?: { method: string; path: string } };
 
@@ -21,7 +22,7 @@ export interface MintlifyNavigation {
   /** Languages and versions that the reader can switch to. Doxa shows one. */
   otherLanguages: { name: string; pages: string[] }[];
   otherVersions: { name: string; pages: string[] }[];
-  /** Groups and menus that have an icon of their own. */
+  /** Tabs that have an icon of their own. */
   iconCount: number;
 }
 
@@ -73,10 +74,17 @@ class NavigationReader {
     const own = this.readItems({ ...withoutContainers(node) }, inherited, depth + 1);
     const tabs: MintlifyTab[] = own.length > 0 ? [{ items: own }] : [];
     if (variant) tabs.push(...this.readTabs(variant, inherited, depth + 1));
+    const wrapper = onlyWrapper(node);
     for (const key of CONTAINERS) {
       for (const entry of records(node[key])) {
+        if (entry === wrapper) {
+          if (entry.icon) this.iconCount += 1;
+          tabs.push(...this.readTabs(entry, inherited, depth + 1));
+          continue;
+        }
         const title = titleOf(entry);
         const items = this.readItems(entry, inherited, depth + 1);
+        if (items.length > 0 && iconOf(entry)) this.iconCount += 1;
         if (items.length > 0) tabs.push({ title, items });
         else this.addExternalLink(title, entry);
       }
@@ -99,11 +107,10 @@ class NavigationReader {
       for (const entry of records(node[key])) {
         const title = titleOf(entry);
         const inner = this.readItems(entry, inherited, depth + 1);
-        if (inner.length > 0) items.push({ kind: "group", title, items: inner, isHidden: entry.hidden === true });
+        if (inner.length > 0) items.push({ kind: "group", title, ...withIcon(entry), items: inner, isHidden: entry.hidden === true });
         else this.addExternalLink(title, entry);
       }
     }
-    if (items.length > 0 && node.icon) this.iconCount += 1;
     if (items.length === 0 && Array.isArray(node.openapi)) return node.openapi.flatMap((entry) => specItem(readSpec(entry)));
     return items.length === 0 ? specItem(ownSpec) : items;
   }
@@ -130,7 +137,7 @@ class NavigationReader {
     const root = readString(entry.root);
     if (items.length === 0 && !root) this.addExternalLink(titleOf(entry), entry);
     if (!title || (items.length === 0 && !root)) return items;
-    return [{ kind: "group", title, ...(root ? { root } : {}), items, isHidden: entry.hidden === true }];
+    return [{ kind: "group", title, ...withIcon(entry), ...(root ? { root } : {}), items, isHidden: entry.hidden === true }];
   }
 
   private addExternalLink(title: string, entry: Record<string, unknown>): void {
@@ -196,9 +203,39 @@ function specItem(spec: SpecSetting | undefined): MintlifyItem[] {
   return spec ? [{ kind: "openapi", ...spec }] : [];
 }
 
+/** The icon of an entry: a name, or `{ name, style }`. */
+function iconOf(entry: Record<string, unknown>): string | undefined {
+  return readString(entry.icon) ?? (isRecord(entry.icon) ? readString(entry.icon.name) : undefined);
+}
+
+function withIcon(entry: Record<string, unknown>): { icon?: string } {
+  const icon = iconOf(entry);
+  return icon ? { icon } : {};
+}
+
 function titleOf(entry: Record<string, unknown>): string {
   const names = [entry.tab, entry.anchor, entry.dropdown, entry.product, entry.item, entry.group, entry.version, entry.language, entry.name, entry.title];
   return names.map(readString).find(Boolean) ?? "Pages";
+}
+
+/**
+ * The one menu entry that holds all the pages of its level through its tabs,
+ * such as an anchor or a product around the tabs. Mintlify shows those tabs in
+ * the top bar, so they become the tabs here too. Two such entries stay tabs,
+ * with their tabs as headings: the tabs of two products can have the same names.
+ */
+function onlyWrapper(node: Record<string, unknown>): Record<string, unknown> | undefined {
+  const entries = CONTAINERS.flatMap((key) => records(node[key]).map((entry) => ({ key, entry }))).filter(({ entry }) => hasContent(entry));
+  const [only] = entries;
+  if (entries.length !== 1 || !only || only.key === "tabs") return undefined;
+  const { entry } = only;
+  if (Array.isArray(entry.pages) || Array.isArray(entry.groups)) return undefined;
+  return records(entry.tabs).some(hasContent) ? entry : undefined;
+}
+
+/** True for a menu entry with pages below it, not for a link to another site. */
+function hasContent(entry: Record<string, unknown>): boolean {
+  return ["pages", "groups", "openapi", ...CONTAINERS, "languages", "versions"].some((key) => entry[key] !== undefined);
 }
 
 function withoutContainers(node: Record<string, unknown>): Record<string, unknown> {

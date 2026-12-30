@@ -343,6 +343,10 @@ function toEditorComponent(node: MdxJsxFlowElement): JSONContent | null {
     return node.children.length === 0 ? { type: "embed", attrs: { attributes } } : null
   }
 
+  if (node.name === "Hero") {
+    return node.children.length === 0 ? { type: "hero", attrs: { attributes } } : null
+  }
+
   // A card on its own, without a grid: the site draws it full width.
   if (node.name === "Card") {
     const card = toCard(node)
@@ -817,6 +821,13 @@ function fromEditorBlock(node: JSONContent): RootContent | null {
       return {
         type: "mdxJsxFlowElement",
         name: "Embed",
+        attributes: toMdxAttributes(node.attrs?.attributes),
+        children: [],
+      }
+    case "hero":
+      return {
+        type: "mdxJsxFlowElement",
+        name: "Hero",
         attributes: toMdxAttributes(node.attrs?.attributes),
         children: [],
       }

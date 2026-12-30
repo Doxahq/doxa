@@ -77,6 +77,7 @@ export const PUBLIC_RUNTIME_MDX_ELEMENT_NAMES = [
   "File",
   "FileTree",
   "Folder",
+  "Hero",
   "h1",
   "h2",
   "h3",
@@ -156,6 +157,8 @@ const runtimeMdxFrontmatterSchema = z
       .enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
       .optional(),
     apiPath: z.string().optional(),
+    // Keep in step with `RUNTIME_MDX_PAGE_LAYOUTS` in `@doxahq/mdx-runtime`.
+    layout: z.enum(["docs", "wide", "landing"]).optional(),
   })
   .strict();
 
@@ -282,7 +285,7 @@ type PublicNavNode =
       depth?: number;
       items?: PublicNavNode[];
     }
-  | { heading: string; depth?: number }
+  | { heading: string; icon?: DocsIconName; depth?: number }
   | { spacer: true };
 
 const navDepthSchema = z.number().int().min(1).max(DOCS_NAV_MAX_DEPTH);
@@ -302,7 +305,11 @@ const navNodeSchema: z.ZodType<PublicNavNode> = z.lazy(() =>
       })
       .strict(),
     z
-      .object({ heading: z.string(), depth: navDepthSchema.optional() })
+      .object({
+        heading: z.string(),
+        icon: docsIconNameSchema.optional(),
+        depth: navDepthSchema.optional(),
+      })
       .strict(),
     z.object({ spacer: z.literal(true) }).strict(),
   ]),

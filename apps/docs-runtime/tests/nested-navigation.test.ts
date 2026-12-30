@@ -81,6 +81,28 @@ describe("nested navigation", () => {
       { title: "Mac", href: "/2024-notes/mac", depth: 5 },
     ]);
   });
+
+  test("keeps the icon of a group, and drops one that is not an icon name", async () => {
+    const route = await routeData(
+      [
+        { heading: "Guides", icon: "lightbulb" },
+        { title: "Notes", href: "/2024-notes" },
+        { heading: "Integrations", icon: "fa-solid fa-plug", depth: 1 },
+        { title: "Mac", href: "/2024-notes/mac", depth: 1 },
+        { heading: "More", icon: 7 },
+        { title: "1Password", href: "/integrations/1password" },
+      ],
+      "/2024-notes",
+    );
+    expect(route.sectionNavigation).toEqual([
+      { heading: "Guides", icon: "lightbulb" },
+      { title: "Notes", href: "/2024-notes" },
+      { heading: "Integrations", depth: 1 },
+      { title: "Mac", href: "/2024-notes/mac", depth: 1 },
+      { heading: "More" },
+      { title: "1Password", href: "/integrations/1password" },
+    ]);
+  });
 });
 
 /** The frozen starter set with another navigation, and a page for each entry. */

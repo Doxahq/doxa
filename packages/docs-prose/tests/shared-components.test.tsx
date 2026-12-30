@@ -145,3 +145,38 @@ describe("embed", () => {
     expect(renderToStaticMarkup(<Embed url="javascript:alert(1)" />)).toBe("");
   });
 });
+
+describe("landing page blocks", () => {
+  const components = createProseComponents({ resolveImageUrl: (url) => `https://cdn.test${url}` });
+  const render = (source: string) =>
+    renderToStaticMarkup(<RuntimeMdxContent document={parseRuntimeMdx(source)} components={components} />);
+
+  test("a Hero draws its title, its accent in the primary color and its description", () => {
+    const html = render('<Hero title="Build with" accent="Acme" description="Memory for agents." />');
+    expect(html).toMatch(/<h1 [^>]*>Build with <span class="text-primary">Acme<\/span><\/h1>/);
+    expect(html).toContain(">Memory for agents.</p>");
+  });
+
+  test("a cover card draws both pictures, one for each color mode, and its description", () => {
+    const html = render(
+      '<Card title="Start" description="Five minutes." href="/start" image="/a/light.png" imageDark="/a/dark.png" variant="cover" />',
+    );
+    expect(html).toMatch(/<img src="https:\/\/cdn\.test\/a\/light\.png"[^>]*class="[^"]*aspect-\[2\/1\][^"]*dark:hidden"/);
+    expect(html).toMatch(/<img src="https:\/\/cdn\.test\/a\/dark\.png"[^>]*class="[^"]*hidden dark:block"/);
+    expect(html).toContain("Five minutes.");
+  });
+
+  test("an image card keeps one picture for both modes without imageDark, and no description", () => {
+    const html = render('<Card title="Start" description="Five minutes." image="/a/light.png" variant="image" />');
+    expect(html.match(/<img /g)).toHaveLength(1);
+    expect(html).not.toContain("dark:hidden");
+    expect(html).not.toContain("Five minutes.");
+  });
+
+  // The article rule `.prose img { width: 100% }` has no layer, so it wins over
+  // the size classes. A logo then fills the card and pushes the title out.
+  test("the icon picture of a card is outside the prose image rule, so it keeps the icon size", () => {
+    const html = render('<Card title="Camel AI" iconImage="/icons/camel.svg">Agents.</Card>');
+    expect(html).toMatch(/<img src="https:\/\/cdn\.test\/icons\/camel\.svg"[^>]*class="not-prose [^"]*size-5\.5"/);
+  });
+});

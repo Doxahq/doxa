@@ -97,6 +97,24 @@ When the docs runtime meets an unsupported version:
 This case is a deploy-order bug. The renderer must always deploy before a
 writer that produces a new schema version.
 
+## The Section Of A Page
+
+`settings/sections.json` lists the sections (the top tabs). The renderer finds
+the section of a page with `docsSectionForHref`
+(`packages/contracts/src/docs-sections.ts`), in this order:
+
+1. The section named by the first path segment, when its navigation lists the
+   page.
+2. Else the first section whose navigation lists the page.
+3. Else the section named by the first path segment.
+4. Else the default section.
+
+Rules 3 and 4 are the older path rule, so every older artifact keeps its tabs.
+A section without its own `settings/documents.{section}.json` lists no page
+here: its fallback navigation is every page, which says nothing about where a
+page belongs. Rules 1 and 2 let an imported site keep the old addresses of its
+pages: one tab can list pages below several paths, and two tabs can share one.
+
 ## Navigation Depth
 
 `settings/documents.json` and `settings/documents.{section}.json` stay flat
@@ -134,6 +152,44 @@ dispatcher rejects a `depth`. Deploy in this order:
 
 After a site with `depth` is published, do not roll the readers back to a
 build from before step 1.
+
+## Group Icons
+
+A heading can have an optional `icon`: a Lucide name in camelCase, as a page
+icon has. The sidebar draws it before the heading text in every menu style.
+
+- The field is additive, so it does not change the schema version. A heading
+  without `icon` renders exactly as before.
+- `apps/docs-runtime` keeps an `icon` that matches
+  `/^[a-z][A-Za-z0-9]{0,39}$/` and drops any other value, because the public
+  route data is strict.
+- The renderer sends the glyph of a group icon with the route data when the
+  bundled core set does not have it, as for a page icon.
+
+Deploy in the same order as for `depth`: the readers first, then the docs
+import, which is the first writer that emits `icon` on a heading.
+
+## Page Layouts And Landing Blocks
+
+A page can set `layout` in its frontmatter: `docs`, `wide` or `landing`
+(`RUNTIME_MDX_PAGE_LAYOUTS` in `packages/mdx-runtime`). `apps/docs-template`
+draws `wide` with no table of contents and a wider article, and `landing` with
+no sidebar, no table of contents and no title header.
+
+- All parts are additive, so the schema version does not change.
+- A page without `layout`, or with any other value, renders exactly as before.
+  The parser leaves the field out, so the frontmatter object stays the same.
+- An endpoint page keeps its reference layout.
+- The new `Hero` component draws a centered top: `title`, `accent` and
+  `description`.
+- `Card` has a new variant, `cover`, and a new prop, `imageDark`, for the
+  `image` and `cover` variants. The parser resolves `imageDark` as it
+  resolves `image`.
+
+The public route data is strict, so deploy the readers first:
+`apps/docs-runtime`, `apps/docs-template`, `apps/docs-dispatcher` and
+`apps/docs-prerenderer`. Then deploy `apps/api`, `apps/mcp` and `apps/web`,
+because the docs import and the Write editor are the first writers.
 
 ## Components And Image Options Of The Docs Import
 

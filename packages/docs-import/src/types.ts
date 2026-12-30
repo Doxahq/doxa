@@ -23,7 +23,7 @@ export interface ConvertInput {
 /** A node of `settings/documents*.json`. The list is flat: `depth` gives the nesting. */
 export type ConvertedNavNode =
   | { title: string; href: string; icon?: string; depth?: number }
-  | { heading: string; depth?: number }
+  | { heading: string; icon?: string; depth?: number }
   | { spacer: true };
 
 export interface ConvertedSection {
@@ -46,8 +46,10 @@ export interface ConvertedPage {
 }
 
 export interface ConvertedImage {
-  /** File in the repository. */
+  /** File in the repository. For a drawing in a page, a made-up path that names it. */
   sourcePath: string;
+  /** The SVG text of a drawing that a page holds itself, such as the icon of a card. It has no file. */
+  content?: string;
 }
 
 export interface ConvertedRedirect {

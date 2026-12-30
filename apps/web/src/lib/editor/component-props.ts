@@ -15,8 +15,8 @@ interface PropFieldBase {
   description?: string
   /** The group the field sits in, in a form with several groups. */
   section?: string
-  /** Shows the field only while another prop has this value. */
-  visibleWhen?: { name: string; value: string }
+  /** Shows the field only while another prop has this value, or one of these values. */
+  visibleWhen?: { name: string; value: string | readonly string[] }
 }
 
 export type PropField =
@@ -48,8 +48,8 @@ export const NOTE_PROPS: readonly PropField[] = [
 ]
 
 /**
- * Card props in the order the settings show them. `subtitle` and `image` are
- * drawn only by the style that uses them, so they show only with that style.
+ * Card props in the order the settings show them. `subtitle` and the images
+ * are drawn only by the styles that use them, so they show only with those.
  */
 export const CARD_PROPS: readonly PropField[] = [
   { name: "title", label: "Title", kind: "text", section: "Content", placeholder: "Card title" },
@@ -86,6 +86,7 @@ export const CARD_PROPS: readonly PropField[] = [
       { value: "normal", label: "Normal" },
       { value: "small", label: "Small" },
       { value: "image", label: "Image" },
+      { value: "cover", label: "Cover" },
     ],
     defaultValue: "normal",
   },
@@ -96,8 +97,23 @@ export const CARD_PROPS: readonly PropField[] = [
     kind: "link",
     section: "Appearance",
     placeholder: "https://…",
-    visibleWhen: { name: "variant", value: "image" },
+    visibleWhen: { name: "variant", value: ["image", "cover"] },
   },
+  {
+    name: "imageDark",
+    label: "Dark mode image URL",
+    kind: "link",
+    section: "Appearance",
+    placeholder: "Leave empty to use the image above",
+    visibleWhen: { name: "variant", value: ["image", "cover"] },
+  },
+]
+
+/** The props of a `<Hero>`, the centered top of a landing page. */
+export const HERO_PROPS: readonly PropField[] = [
+  { name: "title", label: "Title", kind: "text", placeholder: "Build with" },
+  { name: "accent", label: "Accent", kind: "text", placeholder: "Acme" },
+  { name: "description", label: "Description", kind: "text", placeholder: "One line about the product" },
 ]
 
 /** Whether an `<Accordion>` is open when the page loads. */

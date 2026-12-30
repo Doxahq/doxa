@@ -9,6 +9,7 @@ import {
 } from "./card";
 import { Column, Columns } from "./columns";
 import { Embed } from "./embed";
+import { Hero } from "./hero";
 import { createFileTree, type FileTreeIcons } from "./file-tree";
 import { createBadge, createInlineIcon, TextStyle } from "./inline";
 import { ProseLink, type ProseLinkComponent } from "./link";
@@ -66,6 +67,7 @@ export function createProseComponents({
     Column,
     Columns,
     Embed,
+    Hero,
     Icon: createInlineIcon(resolveIcon),
     Note,
     Step,

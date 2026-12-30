@@ -37,6 +37,7 @@
     "./site-assets": "./src/site-assets.ts",
     "./entitlements": "./src/entitlements.ts",
     "./docs-prerender": "./src/docs-prerender.ts",
+    "./docs-sections": "./src/docs-sections.ts",
     "./docs-prerender-tasks": "./src/docs-prerender-tasks.ts",
     "./docs-resolver": "./src/docs-resolver.ts",
     "./docs-hostname-map": "./src/docs-hostname-map.ts",

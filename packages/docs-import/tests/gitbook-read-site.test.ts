@@ -364,12 +364,13 @@ describe("GitBook site sections in the converter", () => {
     "more/other.md": "# Other\n",
   };
 
-  it("makes a section a heading of the default section when its pages share no own first segment", () => {
+  it("makes a section of a site section whose pages share no own first segment, with a slug of its title", () => {
     const result = convertDocs({ repository: "docs.example.com", path: null, files, images: {}, pageHrefs: { "README.md": "/", "api/keys.md": "/api/keys", "more/notes.md": "/notes", "more/other.md": "/other" } });
     if (!result.ok) throw new Error(result.message);
     expect(result.site.sections).toEqual([
-      { slug: "default", label: "Docs", nodes: [{ title: "Home", href: "/" }, { heading: "More" }, { title: "Notes", href: "/notes" }, { title: "Other", href: "/other" }] },
+      { slug: "default", label: "Docs", nodes: [{ title: "Home", href: "/" }] },
       { slug: "api", label: "API", nodes: [{ title: "Keys", href: "/api/keys" }] },
+      { slug: "more", label: "More", nodes: [{ title: "Notes", href: "/notes" }, { title: "Other", href: "/other" }] },
     ]);
   });
 

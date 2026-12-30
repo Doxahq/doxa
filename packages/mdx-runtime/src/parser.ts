@@ -375,7 +375,7 @@ function createMdxComponentNode(
   if (typeof props.href === "string") props.href = sanitizeComponentHref(props.href);
   // The pictures of a card can point at an uploaded image, like a markdown image.
   if (name === "Card") {
-    for (const prop of ["image", "iconImage"]) {
+    for (const prop of ["image", "imageDark", "iconImage"]) {
       const url = props[prop];
       if (typeof url === "string") props[prop] = resolveAssetUrl(url, options);
     }

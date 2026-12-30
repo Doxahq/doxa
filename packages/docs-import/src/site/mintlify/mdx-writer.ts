@@ -7,6 +7,7 @@ import { unified } from "unified";
 
 import { codeFromBlock, codeFromPre } from "./code-block";
 import { propOf, stringPropOf, textOf, type CompiledElement, type CompiledEntry, type CompiledNode } from "./compiled-tree";
+import { isIconAddress } from "../../icons";
 import { toAttribute } from "./jsx-attributes";
 import { markdownTable } from "./markdown-table";
 import { authorName, authorProps } from "./mintlify-props";
@@ -40,6 +41,11 @@ const IMAGE_PROPS: Readonly<Record<string, ReadonlySet<string>>> = {
   img: new Set(["src"]),
   OptimizedImage: new Set(["src"]),
   Card: new Set(["img"]),
+};
+
+/** Props that hold an icon: the name of an icon, or the address of a picture, which the import copies. */
+const ICON_PROPS: Readonly<Record<string, ReadonlySet<string>>> = {
+  Card: new Set(["icon"]),
 };
 
 const stringifier = unified()
@@ -232,8 +238,9 @@ class MdxWriter {
   private attributes(element: CompiledElement): MdxJsxAttribute[] {
     const name = authorName(element);
     const images = IMAGE_PROPS[element.name] ?? IMAGE_PROPS[name];
+    const icons = ICON_PROPS[element.name] ?? ICON_PROPS[name];
     return authorProps(element).flatMap((entry): MdxJsxAttribute[] => {
-      const attribute = toAttribute(this.withAddress(entry, images));
+      const attribute = toAttribute(this.withAddress(entry, images, icons));
       if (!attribute) {
         const source = entry.value.kind === "unsupported" ? entry.value.source : entry.key;
         this.issues.push({ detail: `<${name}> ${entry.key === "..." ? source : `${entry.key}=${source}`}`, message: "This prop is code, not a value, so it was left out." });
@@ -243,9 +250,10 @@ class MdxWriter {
     });
   }
 
-  private withAddress(entry: CompiledEntry, images: ReadonlySet<string> | undefined): CompiledEntry {
+  private withAddress(entry: CompiledEntry, images: ReadonlySet<string> | undefined, icons: ReadonlySet<string> | undefined): CompiledEntry {
     if (entry.value.kind !== "string") return entry;
-    if (images?.has(entry.key)) return { key: entry.key, value: { kind: "string", value: this.context.image(entry.value.value) } };
+    const isPicture = images?.has(entry.key) || (icons?.has(entry.key) && isIconAddress(entry.value.value));
+    if (isPicture) return { key: entry.key, value: { kind: "string", value: this.context.image(entry.value.value) } };
     if (entry.key === "href") return { key: entry.key, value: { kind: "string", value: this.context.link(entry.value.value) } };
     return entry;
   }

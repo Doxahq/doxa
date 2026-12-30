@@ -335,6 +335,62 @@ describe("applyStructureEdit", () => {
     expect(result.bodyWrites).toEqual([]);
   });
 
+  describe("a section of an imported site, with pages below other paths", () => {
+    function importedStructure(): ContentStructure {
+      const structure = createStructure();
+      structure.pages.push(
+        { title: "Memory", href: "/core-concepts/memory", sourcePath: "source/core-concepts/memory/index.mdx" },
+        { title: "Quickstart", href: "/platform/quickstart", sourcePath: "source/platform/quickstart/index.mdx" },
+      );
+      structure.sections.push({
+        slug: "mem0-platform",
+        label: "Mem0 Platform",
+        default: false,
+        attributes: {},
+        nodes: [
+          { title: "Quickstart", href: "/platform/quickstart" },
+          { title: "Memory", href: "/core-concepts/memory" },
+        ],
+      });
+      return structure;
+    }
+
+    test("keeps the address of a page when it moves to another section", () => {
+      const result = applyStructureEdit(importedStructure(), {
+        type: "move_page",
+        href: "/core-concepts/memory",
+        toSectionSlug: "api",
+        toGroupIndex: 0,
+        beforeHref: null,
+      });
+
+      expect(pageHrefs(result.structure.sections[1]?.nodes ?? [])).toContain("/core-concepts/memory");
+      expect(pageHrefs(result.structure.sections[2]?.nodes ?? [])).toEqual(["/platform/quickstart"]);
+      expect(result.bodyWrites).toEqual([]);
+    });
+
+    test("renames such a page with its whole path, and a new page goes below the section path", () => {
+      const renamed = applyStructureEdit(importedStructure(), {
+        type: "rename_page",
+        href: "/core-concepts/memory",
+        title: "Memory",
+        slug: "core-concepts/memories",
+      });
+      expect(renamed.bodyWrites).toEqual([
+        { type: "copy", fromHref: "/core-concepts/memory", toHref: "/core-concepts/memories", title: "Memory" },
+      ]);
+
+      const created = applyStructureEdit(importedStructure(), {
+        type: "create_page",
+        sectionSlug: "mem0-platform",
+        groupIndex: null,
+        title: "New",
+        slug: "new",
+      });
+      expect(created.bodyWrites[0]).toMatchObject({ type: "create", href: "/mem0-platform/new" });
+    });
+  });
+
   test("adds the target prefix when a page moves to another section", () => {
     const result = applyStructureEdit(createStructure(), {
       type: "move_page",

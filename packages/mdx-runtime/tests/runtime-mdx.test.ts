@@ -29,6 +29,17 @@ Endpoint details.
     });
   });
 
+  test.each([
+    ["landing", "landing"],
+    ['"wide"', "wide"],
+    ["Docs", "docs"],
+    ["custom", undefined],
+  ])("reads the page layout %s as %s", (value, layout) => {
+    const { frontmatter } = parseRuntimeMdx(`---\ntitle: A\nlayout: ${value}\n---\n\nText\n`);
+    expect(frontmatter.layout).toBe(layout);
+    expect("layout" in frontmatter).toBe(layout !== undefined);
+  });
+
   test("parses frontmatter, GFM tables, code, and registered components", () => {
     const source = `---
 title: Runtime Page

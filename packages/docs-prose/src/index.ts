@@ -108,6 +108,7 @@ export {
   type IconResolver,
   type ImageUrlResolver,
 } from "./components/card";
+export { Hero, type HeroProps } from "./components/hero";
 export { createPre, type PreIcons, type PreProps } from "./components/pre";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { createMermaid, type DiagramRenderer, type MermaidProps } from "./components/mermaid";

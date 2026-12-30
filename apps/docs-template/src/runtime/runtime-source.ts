@@ -1,4 +1,5 @@
 import type { PublicDocsFeatureConfig } from "@doxahq/contracts/docs-prerender";
+import { docsSectionForHref } from "@doxahq/contracts/docs-sections";
 import type { ResolvedSiteConfig, ThemePresetName } from "@doxahq/site-config";
 
 import type { IconName } from "../settings/icons";
@@ -74,6 +75,8 @@ export interface RuntimeNavPage {
 
 export interface RuntimeNavHeading {
   heading: string;
+  /** Drawn before the heading. Absent in older artifacts. */
+  icon?: IconName;
   depth?: number;
 }
 
@@ -241,17 +244,20 @@ export function getRuntimeDefaultSection(
   return sections.find((section) => section.default) ?? null;
 }
 
+/**
+ * The section of a page: see `docsSectionForHref`. Without `listings`, the
+ * first path segment decides.
+ */
 export function getRuntimeSectionFromHref(
   sections: readonly RuntimeSection[],
-  href: string
+  href: string,
+  listings?: ReadonlyMap<string, ReadonlySet<string>>
 ): RuntimeSection | null {
-  const normalizedHref = normalizeRuntimeHref(href);
-  const firstSegment = normalizedHref.split("/").filter(Boolean)[0];
-  const prefixedSection = sections.find(
-    (section) => !section.default && section.slug === firstSegment
+  return (
+    docsSectionForHref(sections, normalizeRuntimeHref(href), (slug) =>
+      listings?.get(slug)
+    ) ?? getRuntimeDefaultSection(sections)
   );
-
-  return prefixedSection ?? getRuntimeDefaultSection(sections);
 }
 
 export function flattenRuntimeNavigation(

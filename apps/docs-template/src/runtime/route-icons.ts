@@ -24,8 +24,8 @@ interface RouteIconSources {
 }
 
 /**
- * The icon keys a route draws that the bundled core set lacks: page icons in
- * the sidebar, and `icon` props in the page content (cards).
+ * The icon keys a route draws that the bundled core set lacks: page and group
+ * icons in the sidebar, and `icon` props in the page content (cards).
  */
 export function collectRouteIconKeys(route: RouteIconSources): string[] {
   const keys = new Set<string>();
@@ -37,6 +37,7 @@ export function collectRouteIconKeys(route: RouteIconSources): string[] {
 
   const visitNavigation = (nodes: readonly RuntimeNavNode[]) => {
     for (const node of nodes) {
+      if ("heading" in node && !("href" in node)) add(node.icon);
       if (!("href" in node)) continue;
       add(node.icon);
       if (node.items) visitNavigation(node.items);

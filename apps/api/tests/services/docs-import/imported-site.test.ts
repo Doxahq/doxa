@@ -108,6 +108,23 @@ describe("toImportedSite", () => {
     expect(result.report.imageCount).toBe(2);
   });
 
+  test("stores a drawing of a page from its text, cleaned as any SVG file", async () => {
+    const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10" stroke-width="2"/><script>alert(1)</script></svg>`;
+    const result = await convert(
+      converted({
+        pages: [page("/start", `<Card title="Ops" iconImage="${importedImageUrl(0)}" />`)],
+        images: [{ sourcePath: "doxa-drawings/icon-1.svg", content: drawing }],
+      }),
+    );
+
+    expect(result.content.assets).toHaveLength(1);
+    const stored = new TextDecoder().decode(result.content.assets[0]?.content as Uint8Array);
+    expect(stored).toContain('stroke-width="2"');
+    expect(stored).not.toContain("script");
+    expect(result.content.pages[0]?.content).toContain(result.content.assets[0]!.path.split("/").at(-1));
+    expect(result.report.missingImages.count).toBe(0);
+  });
+
   test("reports an image that is absent or is no image, and names its page", async () => {
     const result = await convert(
       converted({

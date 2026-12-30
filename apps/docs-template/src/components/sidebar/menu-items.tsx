@@ -1,7 +1,9 @@
 import type { RuntimeNavNode, RuntimeNavPage } from "@/src/runtime";
+import type { IconName } from "@/src/settings/icons";
 
 import type { Paths } from "@/src/lib/pageroutes";
 import type { SubLinkRoute } from "@/src/components/sidebar/sublink";
+import { DocsIcon } from "@/src/components/docs-icon";
 
 export type MenuRoute = Paths | RuntimeNavNode;
 export type MenuPage = RuntimeNavPage & SubLinkRoute;
@@ -26,16 +28,35 @@ export function MenuSpacer({ index }: { index: number }) {
 
 export function MenuHeading({
   heading,
+  icon,
   isReference,
 }: {
   heading: string;
+  icon?: IconName;
   isReference: boolean;
 }) {
   return (
     <div
-      className={`${isReference ? "mt-3 mb-1" : "mt-2 mb-2"} px-2 text-[0.7rem] font-semibold text-foreground/50 dark:text-foreground/45`}
+      className={`${isReference ? "mt-3 mb-1" : "mt-2 mb-2"} flex items-center gap-1.5 px-2 text-[0.7rem] font-semibold text-foreground/50 dark:text-foreground/45`}
     >
-      {heading}
+      <GroupIcon name={icon} className="size-3.5" />
+      <span className="min-w-0">{heading}</span>
     </div>
+  );
+}
+
+/** The icon of a group heading. A heading without one draws nothing. */
+export function GroupIcon({
+  name,
+  className,
+}: {
+  name: IconName | undefined;
+  className: string;
+}) {
+  return (
+    <DocsIcon
+      name={name}
+      className={`${className} shrink-0 text-foreground/60`}
+    />
   );
 }

@@ -79,6 +79,33 @@ export function Column({ children }: PropsWithChildren) {
   return React.createElement("div", { className: "doxa-column" }, children);
 }
 
+export function Hero({
+  title,
+  accent,
+  description,
+  children,
+}: PropsWithChildren<{
+  title?: string;
+  accent?: string;
+  description?: string;
+}>) {
+  return React.createElement(
+    "div",
+    { className: "doxa-hero" },
+    title || accent
+      ? React.createElement(
+          "h1",
+          null,
+          title,
+          title && accent ? " " : null,
+          accent ? React.createElement("span", null, accent) : null
+        )
+      : null,
+    description ? React.createElement("p", null, description) : null,
+    children
+  );
+}
+
 export function Badge({ children }: PropsWithChildren) {
   return React.createElement("span", { className: "doxa-badge" }, children);
 }
@@ -228,6 +255,7 @@ export const runtimeComponents = {
   File,
   FileTree,
   Folder,
+  Hero,
   Icon,
   Mermaid,
   Note,

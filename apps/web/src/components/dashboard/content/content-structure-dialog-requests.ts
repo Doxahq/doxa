@@ -2,6 +2,7 @@ import type {
   ContentTreeGroup,
   ContentTreeSection,
 } from "~/lib/dashboard/content-navigation"
+import { pageHrefPrefix, sectionHrefPrefix } from "~/lib/dashboard/content-drag"
 import { contentGroupPages } from "~/lib/dashboard/content-tree-nodes"
 import type { ContentStructureActions } from "~/lib/dashboard/use-content-structure"
 import type { ContentStructureDialogRequest } from "~/components/dashboard/content/content-structure-dialog"
@@ -97,27 +98,17 @@ export function renamePageRequest(
     initialName: page.title,
     initialSlug: pageSlug(section, page.href),
     slugKind: "page",
-    hrefPrefix: sectionHrefPrefix(section),
+    hrefPrefix: pageHrefPrefix(section, page.href),
     submitLabel: "Save page",
     onSubmit: async ({ name, slug }) => {
       await structure?.renamePage(page.href, name.trim(), slug.trim())
-      onSelect(pageHref(sectionHrefPrefix(section), slug))
+      onSelect(pageHref(pageHrefPrefix(section, page.href), slug))
     },
   }
 }
 
-export function sectionHrefPrefix(section: ContentTreeSection): string {
-  const isDefault = section.groups.some((group) =>
-    group.pages.some(
-      (page) =>
-        !page.href.startsWith(`/${section.slug}/`) && page.href !== `/${section.slug}`,
-    ),
-  )
-  return isDefault ? "" : section.slug
-}
-
 function pageSlug(section: ContentTreeSection, href: string): string {
-  const prefix = sectionHrefPrefix(section)
+  const prefix = pageHrefPrefix(section, href)
   const withoutPrefix = prefix
     ? href.replace(new RegExp(`^/${prefix}/?`), "")
     : href.slice(1)

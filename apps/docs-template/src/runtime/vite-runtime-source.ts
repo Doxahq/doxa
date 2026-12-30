@@ -523,6 +523,7 @@ function toRuntimeNavNode(node: Paths): RuntimeNavNode {
   if ("heading" in node && !("title" in node)) {
     return {
       heading: node.heading,
+      ...(node.icon ? { icon: node.icon } : {}),
       ...(node.depth ? { depth: node.depth } : {}),
     };
   }

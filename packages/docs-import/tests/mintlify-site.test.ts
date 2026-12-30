@@ -27,6 +27,26 @@ describe("Mintlify navigation", () => {
     expect(result.homePage).toBe("/intro");
   });
 
+  it("keeps the icon of a group as a Doxa icon, and reports one that Doxa does not have", () => {
+    const result = site(
+      {
+        groups: [
+          { group: "Start", icon: "lightbulb", pages: ["intro", { group: "API", icon: { name: "plug", style: "solid" }, pages: ["api/a"] }] },
+          { group: "More", icon: "fa-solid fa-flag", pages: ["more/b"] },
+          { group: "Odd", icon: "no-such-icon", pages: ["odd/c"] },
+        ],
+      },
+      pages("intro", "api/a", "more/b", "odd/c"),
+    );
+    expect(sectionNodes(result).filter((node) => "heading" in node)).toEqual([
+      { heading: "Start", icon: "lightbulb" },
+      { heading: "API", icon: "plug", depth: 1 },
+      { heading: "More", icon: "flag" },
+      { heading: "Odd" },
+    ]);
+    expect(result.report.skipped.items.map((item) => item.detail)).toEqual(['icon "no-such-icon"']);
+  });
+
   it("makes a section of a tab that owns its first path segment", () => {
     const result = site(
       { tabs: [{ tab: "Guides", groups: [{ group: "G", pages: ["intro"] }] }, { tab: "API", pages: ["api-reference/a", "api-reference/b"] }] },
@@ -36,28 +56,24 @@ describe("Mintlify navigation", () => {
     expect(sectionNodes(result, "api-reference")).toHaveLength(2);
   });
 
-  it("puts other tabs under a heading of the default section", () => {
+  it("makes a section of every tab, also when its pages sit below other paths", () => {
     const result = site(
       {
         tabs: [
           { tab: "Guides", groups: [{ group: "G", pages: ["guide/a"] }] },
           { tab: "More", groups: [{ group: "M", pages: ["guide/b", "other/c"] }] },
           { tab: "Bad_Slug", pages: ["Bad_Slug/d"] },
+          { tab: "More", pages: ["more/e"] },
         ],
       },
-      pages("guide/a", "guide/b", "other/c", "Bad_Slug/d"),
+      pages("guide/a", "guide/b", "other/c", "Bad_Slug/d", "more/e"),
     );
-    expect(result.sections).toHaveLength(1);
-    expect(sectionNodes(result)).toEqual([
-      { heading: "Guides" },
-      { heading: "G", depth: 1 },
-      { title: "a", href: "/guide/a", depth: 1 },
-      { heading: "More" },
-      { heading: "M", depth: 1 },
-      { title: "b", href: "/guide/b", depth: 1 },
-      { title: "c", href: "/other/c", depth: 1 },
-      { heading: "Bad_Slug" },
-      { title: "d", href: "/Bad_Slug/d" },
+    expect(result.sections).toEqual([
+      { slug: "default", label: "Guides", nodes: [{ heading: "G" }, { title: "a", href: "/guide/a" }] },
+      { slug: "more-2", label: "More", nodes: [{ heading: "M" }, { title: "b", href: "/guide/b" }, { title: "c", href: "/other/c" }] },
+      { slug: "bad-slug", label: "Bad_Slug", nodes: [{ title: "d", href: "/Bad_Slug/d" }] },
+      // Its pages own `/more`, so it keeps that path, and the other "More" takes a number.
+      { slug: "more", label: "More", nodes: [{ title: "e", href: "/more/e" }] },
     ]);
   });
 
@@ -86,7 +102,41 @@ describe("Mintlify navigation", () => {
     ]);
     expect(result.report.skipped.items[0]).toMatchObject({ detail: "Blog: https://acme.com/blog" });
     const products = site({ products: [{ product: "P1", pages: ["x/a"] }, { product: "P2", tabs: [{ tab: "T", pages: ["x/b"] }] }] }, pages("x/a", "x/b"));
-    expect(sectionNodes(products).filter((node) => "heading" in node)).toEqual([{ heading: "P1" }, { heading: "P2" }, { heading: "T", depth: 1 }]);
+    expect(products.sections.map(({ slug, label }) => [slug, label])).toEqual([["default", "P1"], ["p2", "P2"]]);
+    expect(products.sections[1]!.nodes.filter((node) => "heading" in node)).toEqual([{ heading: "T" }]);
+  });
+
+  it("makes sections of the tabs inside the only anchor, as Mintlify shows them in the top bar", () => {
+    const result = site(
+      {
+        anchors: [
+          { anchor: "Documentation", icon: "book", tabs: [{ tab: "Start", pages: ["index"] }, { tab: "Guides", pages: ["guides/a"] }, { tab: "API", pages: ["api/a"] }] },
+          { anchor: "Blog", href: "https://acme.com/blog" },
+        ],
+      },
+      pages("index", "guides/a", "api/a"),
+    );
+    expect(result.sections.map(({ slug, label }) => [slug, label])).toEqual([["default", "Start"], ["guides", "Guides"], ["api", "API"]]);
+    expect(result.report.skipped.items.map((item) => item.detail)).toEqual(["1 tab icon", "Blog: https://acme.com/blog"]);
+
+    const twoAnchors = site(
+      { anchors: [{ anchor: "Docs", tabs: [{ tab: "Guides", pages: ["guides/a"] }] }, { anchor: "API", pages: ["api/a"] }] },
+      pages("guides/a", "api/a"),
+    );
+    expect(twoAnchors.sections.map(({ slug }) => slug)).toEqual(["default", "api"]);
+    expect(sectionNodes(twoAnchors).filter((node) => "heading" in node)).toEqual([{ heading: "Guides" }]);
+  });
+
+  it("lists a page of two tabs in the first one, and reports the other", () => {
+    const result = site({ tabs: [{ tab: "Start", pages: ["index"] }, { tab: "Platform", pages: ["platform/a", "shared"] }, { tab: "Open Source", pages: ["oss/a", "shared"] }] }, pages("index", "platform/a", "oss/a", "shared"));
+    expect(result.sections.map(({ slug, nodes }) => [slug, nodes.map((node) => ("href" in node ? node.href : ""))])).toEqual([
+      ["default", ["/"]],
+      ["platform", ["/platform/a", "/shared"]],
+      ["oss", ["/oss/a"]],
+    ]);
+    expect(result.report.skipped.items).toContainEqual(
+      expect.objectContaining({ href: "/shared", detail: "Tab Open Source", message: "The old site also lists this page in this tab. Doxa lists it once, in the tab Platform." }),
+    );
   });
 
   it("takes the default language and version, and reports the others", () => {
@@ -210,7 +260,7 @@ describe("Mintlify pages", () => {
       },
     );
     expect(sectionNodes(result)).toEqual([{ title: "A", href: "/a", icon: "rocket" }, { title: "No title", href: "/no-title" }]);
-    expect(pageAt(result, "/a").content).toBe('---\ntitle: "A: long"\nicon: rocket\nkeywords:\n  - one\n  - two, three\n---\n\nText\n');
+    expect(pageAt(result, "/a").content).toBe('---\ntitle: "A: long"\nicon: rocket\nkeywords:\n  - one\n  - two, three\nlayout: wide\n---\n\nText\n');
     expect(pageAt(result, "/b").content).toContain("## Own heading");
     expect(result.report.skipped.items).toMatchObject([{ sourcePath: "c.mdx", detail: "https://acme.com" }]);
   });

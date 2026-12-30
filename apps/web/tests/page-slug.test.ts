@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import type { DocsContentOverviewDto, DocsContentPageDetailDto, DocsContentPageDto } from "@doxahq/contracts"
 
 import type { ContentTreeSection } from "~/lib/dashboard/content-navigation"
+import { moveHref, sectionHrefPrefix } from "~/lib/dashboard/content-drag"
 import {
   followPageRename,
   pageHrefFromSlug,
@@ -27,6 +28,8 @@ function section(slug: string, pages: DocsContentPageDto[], isDefault = false): 
 const tree = [
   section("docs", [page("/"), page("/quickstart", "Quickstart"), page("/guides/setup", "Setup")], true),
   section("api", [page("/api"), page("/api/auth", "Auth")]),
+  // An imported tab: its pages keep the paths of the old site.
+  section("mem0-platform", [page("/platform/quickstart", "Quickstart"), page("/mem0-platform/new", "New")]),
   section("__other", [page("/orphan")]),
 ]
 
@@ -43,6 +46,11 @@ describe("page slug target", () => {
     expect(pageSlugTarget(tree, "/api/auth")).toEqual({ prefix: "api", slug: "auth", title: "Auth" })
   })
 
+  test("a page of an imported tab keeps its whole path editable", () => {
+    expect(pageSlugTarget(tree, "/platform/quickstart")).toEqual({ prefix: "", slug: "platform/quickstart", title: "Quickstart" })
+    expect(pageSlugTarget(tree, "/mem0-platform/new")).toEqual({ prefix: "mem0-platform", slug: "new", title: "New" })
+  })
+
   test.each([
     ["the site root", "/"],
     ["a section start page", "/api"],
@@ -54,6 +62,26 @@ describe("page slug target", () => {
 
   test("no page selected", () => {
     expect(pageSlugTarget(tree, null)).toBeNull()
+  })
+})
+
+describe("move href", () => {
+  const [docs, api, imported] = tree
+
+  test("a page below its section path takes the path of the target section", () => {
+    expect(moveHref("/api/auth", api!, docs!)).toBe("/auth")
+    expect(moveHref("/quickstart", docs!, api!)).toBe("/api/quickstart")
+    expect(moveHref("/mem0-platform/new", imported!, api!)).toBe("/api/new")
+  })
+
+  test("a page of an imported tab below another path keeps its address", () => {
+    expect(moveHref("/platform/quickstart", imported!, api!)).toBe("/platform/quickstart")
+    expect(moveHref("/platform/quickstart", imported!, docs!)).toBe("/platform/quickstart")
+  })
+
+  test("new pages of a section go below its path, also in an imported tab", () => {
+    expect(sectionHrefPrefix(docs!)).toBe("")
+    expect(sectionHrefPrefix(imported!)).toBe("mem0-platform")
   })
 })
 

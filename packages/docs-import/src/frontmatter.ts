@@ -44,6 +44,7 @@ export interface DoxaFrontmatter {
   keywords?: string[];
   apiMethod?: string;
   apiPath?: string;
+  layout?: "wide" | "landing";
 }
 
 export function writeFrontmatter(data: DoxaFrontmatter): string {
@@ -53,6 +54,7 @@ export function writeFrontmatter(data: DoxaFrontmatter): string {
   if (data.keywords?.length) lines.push("keywords:", ...data.keywords.map((keyword) => `  - ${yamlString(keyword)}`));
   if (data.apiMethod) lines.push(`apiMethod: ${data.apiMethod}`);
   if (data.apiPath) lines.push(`apiPath: ${yamlString(data.apiPath)}`);
+  if (data.layout) lines.push(`layout: ${data.layout}`);
   return `---\n${lines.join("\n")}\n---\n`;
 }
 

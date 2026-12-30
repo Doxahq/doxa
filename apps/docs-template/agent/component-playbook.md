@@ -34,7 +34,32 @@ Use cards for navigation: related pages, next steps, feature groups, and externa
 </CardGrid>
 ```
 
-**Props**: `title` (string), `subtitle?` (string), `description?` (string), `href?` (string), `icon?` (an icon name such as `"rocket"`, `"book"`, `"code"`, `"settings"`, or any Lucide icon name; camelCase `bookOpen` and kebab-case `book-open` both work), `image?` (string), `variant?` (`"normal"` | `"small"` | `"image"`), `external?` (boolean), `className?` (string)
+**Props**: `title` (string), `subtitle?` (string), `description?` (string), `href?` (string), `icon?` (an icon name such as `"rocket"`, `"book"`, `"code"`, `"settings"`, or any Lucide icon name; camelCase `bookOpen` and kebab-case `book-open` both work), `image?` (string), `imageDark?` (string: the picture for the dark mode; without it, `image` shows in both modes), `variant?` (`"normal"` | `"small"` | `"image"` | `"cover"`), `external?` (boolean), `className?` (string)
+
+The `image` variant draws a picture of fixed height over the title, and no description. The `cover` variant draws a 2:1 picture over the title and the description:
+
+```jsx
+<CardGrid columns="3">
+  <Card
+    title="Quickstart"
+    description="Install the package and send the first request."
+    href="/quickstart"
+    image="/assets/quickstart-light.png"
+    imageDark="/assets/quickstart-dark.png"
+    variant="cover"
+  />
+</CardGrid>
+```
+
+### Hero (`Hero`)
+
+A centered top for a page with `layout: landing` (see "Page Layouts"): a large title, optional words after it in the theme's primary color, and one line of text.
+
+```jsx
+<Hero title="Build with" accent="Widget" description="Widget keeps the state of your jobs between runs." />
+```
+
+**Props**: `title?` (string), `accent?` (string), `description?` (string)
 
 ### Notes (`Note`)
 
@@ -224,6 +249,21 @@ On a page whose frontmatter carries `apiMethod` and `apiPath`, the renderer draw
 The "Try it" playground sends requests only to the API base URL that the site owner sets in the site settings. The `baseUrl` of an `ApiEndpoint` appears in the request samples and never decides where a reader's request goes. A Doxa server sends each request by default, so the API needs no CORS setup. Do not tell readers that a request comes from their browser, and do not ask them to set up CORS.
 
 The optional `ApiParam` props `enum` (comma-separated allowed values), `example` and `default` give the playground typed inputs and hints. The row on the page does not draw them.
+
+## Page Layouts
+
+The `layout` field of the frontmatter sets how the page is drawn. Leave it out for a normal page.
+
+- `docs`: the sidebar, the page and the "On this page" column. This is the default.
+- `wide`: the sidebar and a wider page, with no "On this page" column.
+- `landing`: the page alone at the full width, with no sidebar, no "On this page" column and no title header. Start the page with a `Hero`, because the page title does not show.
+
+```md
+---
+title: Widget
+layout: landing
+---
+```
 
 ## Markdown Features
 

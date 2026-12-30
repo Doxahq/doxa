@@ -6,12 +6,17 @@ import { importedImageUrl, type ConvertedImage } from "./types";
 /** The upload limit of a site image. The import job compresses a larger PNG or JPEG. */
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
+/** The folder of the made-up paths of drawings. No repository file has a path in it. */
+const DRAWING_FOLDER = "doxa-drawings";
+const DRAWING_KEY = "drawing:";
+
 export type ImageResult = { url: string } | { problem: string };
 
 /** Gives each image file that a page uses one place in `ConvertedSite.images`. */
 export class ImageRegistry {
   readonly images: ConvertedImage[] = [];
   private readonly urls = new Map<string, string>();
+  private drawings = 0;
   private readonly repository: Repository;
 
   constructor(repository: Repository) {
@@ -26,6 +31,19 @@ export class ImageRegistry {
     const url = importedImageUrl(this.images.length);
     this.images.push({ sourcePath });
     this.urls.set(sourcePath, url);
+    return { url };
+  }
+
+  /** A drawing that a page holds itself, such as `<svg>` code in a card icon. One drawing gets one place. */
+  useDrawing(svg: string): ImageResult {
+    const key = `${DRAWING_KEY}${svg}`;
+    const known = this.urls.get(key);
+    if (known) return { url: known };
+    if (this.images.length >= DOCS_IMPORT_LIMITS.maxFiles) return { problem: "The site has too many images." };
+    this.drawings += 1;
+    const url = importedImageUrl(this.images.length);
+    this.images.push({ sourcePath: `${DRAWING_FOLDER}/icon-${this.drawings}.svg`, content: svg });
+    this.urls.set(key, url);
     return { url };
   }
 

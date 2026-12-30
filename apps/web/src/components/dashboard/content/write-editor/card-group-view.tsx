@@ -191,8 +191,9 @@ function cardProps(card: MdxCard) {
     description: text("description"),
     href: text("href"),
     image: text("image"),
+    imageDark: text("imageDark"),
     icon: text("icon"),
-    variant: text("variant") as "normal" | "small" | "image" | undefined,
+    variant: text("variant") as "normal" | "small" | "image" | "cover" | undefined,
     external: external ? external.value === null || external.value === "true" : undefined,
   }
 }

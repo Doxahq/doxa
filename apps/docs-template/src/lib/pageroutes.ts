@@ -20,6 +20,7 @@ export type Paths =
     }
   | {
       heading: string;
+      icon?: IconName;
       depth?: number;
     }
   | {

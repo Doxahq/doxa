@@ -14,6 +14,7 @@ import {
 import {
   RUNTIME_MDX_COMPONENT_NAMES,
   RUNTIME_MDX_INTRINSIC_NAMES,
+  RUNTIME_MDX_PAGE_LAYOUTS,
 } from "@doxahq/mdx-runtime";
 import { describe, expect, test } from "vitest";
 
@@ -56,6 +57,7 @@ describe("public docs route-data contract", () => {
       "File",
       "FileTree",
       "Folder",
+      "Hero",
       "Mermaid",
       "Note",
       "Step",
@@ -84,6 +86,36 @@ describe("public docs route-data contract", () => {
     expect([...PUBLIC_RUNTIME_MDX_ELEMENT_NAMES].sort()).toEqual(
       [...RUNTIME_MDX_COMPONENT_NAMES, ...RUNTIME_MDX_INTRINSIC_NAMES].sort()
     );
+  });
+
+  test.each(RUNTIME_MDX_PAGE_LAYOUTS)(
+    "round-trips the %s page layout",
+    (layout) => {
+      const input = createPageData();
+      if (input.type !== "page" || !input.runtimeDocument?.ok)
+        throw new Error("invalid fixture");
+      input.runtimeDocument.document.frontmatter.layout = layout;
+      expect(
+        parsePublicDocsRouteDataV1(JSON.parse(JSON.stringify(input)))
+      ).toEqual(input);
+    }
+  );
+
+  test("rejects a page layout that the renderer does not have", () => {
+    const input = JSON.parse(JSON.stringify(createPageData()));
+    input.runtimeDocument.document.frontmatter.layout = "custom";
+    expect(() => parsePublicDocsRouteDataV1(input)).toThrow();
+  });
+
+  test("round-trips the icon of a group heading", () => {
+    const input = createPageData();
+    input.sectionNavigation = [
+      { heading: "Essentials", icon: "flag" },
+      { title: "Overview", href: "/overview" },
+    ];
+    expect(
+      parsePublicDocsRouteDataV1(JSON.parse(JSON.stringify(input)))
+    ).toEqual(input);
   });
 
   test("keeps the icon vocabulary pinned to the docs icons", () => {

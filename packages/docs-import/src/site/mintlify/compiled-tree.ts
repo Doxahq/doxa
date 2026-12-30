@@ -10,6 +10,8 @@ export type CompiledValue =
   | { kind: "array"; items: CompiledValue[] }
   /** Entries in their order. A list, so a key such as `__proto__` stays plain data. */
   | { kind: "object"; entries: CompiledEntry[] }
+  /** An `<svg>` drawing that the author wrote as the value of a prop, such as `icon={<svg …/>}`. */
+  | { kind: "svg"; element: CompiledElement }
   /** Code that is not a literal, such as a variable or a function. `source` is a short part of it. */
   | { kind: "unsupported"; source: string };
 

@@ -196,6 +196,61 @@ describe("video embeds in Write", () => {
   })
 })
 
+describe("landing page blocks in Write", () => {
+  const LANDING = [
+    '<Hero title="Build with" accent="Acme" description="Memory for agents." />',
+    "",
+    '<CardGrid columns="3">',
+    '  <Card title="Start" description="Five minutes." href="/start" image="/assets/light.png" imageDark="/assets/dark.png" variant="cover" />',
+    "</CardGrid>",
+    "",
+  ].join("\n")
+
+  test("keeps the page layout in the frontmatter after an edit", () => {
+    const { editor, save } = load(`---\ntitle: Home\nlayout: landing\n---\n\n${LANDING}`)
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: "paragraph", content: [{ type: "text", text: "More." }] })
+    expect(save()).toMatch(/^---\ntitle: Home\nlayout: landing\n---\n/)
+  })
+
+  test("a Hero and a grid of cover cards are blocks that save back byte for byte", () => {
+    const { editor, save } = load(LANDING)
+    expect(topTypes(editor)).toEqual(["hero", "cardGroup"])
+    expect(save()).toBe(LANDING)
+  })
+
+  test("an edited Hero saves its new props", () => {
+    const { editor, save } = load(LANDING)
+    let position = -1
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === "hero") position = pos
+    })
+    editor
+      .chain()
+      .command(({ tr }) => {
+        tr.setNodeAttribute(position, "attributes", [
+          { name: "title", value: "Ship with" },
+          { name: "accent", value: "Acme" },
+        ])
+        return true
+      })
+      .run()
+    expect(save().split("\n")[0]).toBe('<Hero title="Ship with" accent="Acme" />')
+  })
+
+  test("a new Hero from the slash menu saves as <Hero>", () => {
+    const { editor, save } = load("Intro.\n")
+    editor.commands.insertContentAt(editor.state.doc.content.size, {
+      type: "hero",
+      attrs: { attributes: [{ name: "title", value: "Welcome" }] },
+    })
+    expect(save()).toBe('Intro.\n\n<Hero title="Welcome" />\n')
+  })
+
+  test("a <Hero> with children stays a locked block", () => {
+    expect(topTypes(load('<Hero title="A">\n  Text\n</Hero>\n').editor)).toEqual(["mdxBlock"])
+  })
+})
+
 describe("image files", () => {
   test("keeps only the image types a page can hold", () => {
     const files = [

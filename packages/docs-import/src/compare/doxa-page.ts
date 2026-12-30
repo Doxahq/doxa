@@ -70,10 +70,18 @@ class DoxaPageReader {
       return;
     }
     if (name === "Mermaid") return this.writer.addDetail(Object.values(props).join(" "));
+    if (name === "Hero") {
+      // The accent ends the title: the live page draws them in one heading.
+      this.writer.flush();
+      this.writer.addBlock([prop("title"), prop("accent")].filter(Boolean).join(" "));
+      if (prop("description")) this.writer.addBlock(prop("description"));
+      return;
+    }
     if (name === "ApiEndpoint") this.isEndpoint = true;
     if (name === "Embed") this.media.push(prop("url") || prop("src"));
     if (name === "img") this.addImage(prop("src"));
     this.addImage(prop("image"));
+    this.addImage(prop("imageDark"));
     const icon = imageName(prop("iconImage"));
     if (icon) this.icons.add(icon.key);
 

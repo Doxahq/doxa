@@ -589,7 +589,11 @@ function renamePage(
   const normalizedHref = normalizeHref(href);
   const page = requireManifestPage(structure, normalizedHref);
   const sourceSection = requirePageSection(structure, normalizedHref);
-  const nextHref = buildPageHref(sourceSection, slug);
+  // A page of an imported tab that is not below the section path keeps the
+  // whole path editable, as in the default section.
+  const nextHref = isBelowSection(normalizedHref, sourceSection)
+    ? buildPageHref(sourceSection, slug)
+    : buildPageHref({ ...sourceSection, default: true }, slug);
   assertHrefAvailable(structure, nextHref, new Set([normalizedHref]));
 
   rewritePage(structure, normalizedHref, nextHref, title);
@@ -923,16 +927,21 @@ function buildHrefChanges(
   sourceSection: ContentStructureSection,
   targetSection: ContentStructureSection,
 ): HrefChange[] {
-  return hrefs.map((href) => {
+  // A page of an imported tab that is not below the section path keeps its
+  // address: the navigation, not the path, puts it in a section.
+  return hrefs.flatMap((href) => {
+    if (!isBelowSection(href, sourceSection)) return [];
     const page = requireManifestPage(structure, href);
-    return {
-      fromHref: href,
-      toHref: buildPageHref(
-        targetSection,
-        pageSlugInsideSection(href, sourceSection),
-      ),
-      title: page.title,
-    };
+    return [
+      {
+        fromHref: href,
+        toHref: buildPageHref(
+          targetSection,
+          pageSlugInsideSection(href, sourceSection),
+        ),
+        title: page.title,
+      },
+    ];
   });
 }
 
@@ -1068,6 +1077,21 @@ function buildPageHref(section: ContentStructureSection, slug: string): string {
   const cleanSlug = slug.replace(/^\/+|\/+$/g, "");
   if (section.default) return cleanSlug ? `/${cleanSlug}` : "/";
   return cleanSlug ? `/${section.slug}/${cleanSlug}` : `/${section.slug}`;
+}
+
+/**
+ * True when the href sits below the path of its section. Every href of the
+ * default section does. A section of an imported site can also hold pages
+ * with other paths.
+ */
+function isBelowSection(
+  href: string,
+  section: ContentStructureSection,
+): boolean {
+  if (section.default) return true;
+  const normalizedHref = normalizeHref(href);
+  const prefix = `/${section.slug}`;
+  return normalizedHref === prefix || normalizedHref.startsWith(`${prefix}/`);
 }
 
 function pageSlugInsideSection(

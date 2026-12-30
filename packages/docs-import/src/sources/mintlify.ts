@@ -6,6 +6,7 @@ import { reportedIcon, type ImportReport } from "../report";
 import { basename, dirname, isMarkdownPath, joinPath, withoutMarkdownExtension, type Repository } from "../repository";
 import type { OperationReference, PagePlan, SitePlan } from "../site-plan";
 import { humanizeSlug, isRecord, readString } from "../text";
+import { tabSectionSlugs } from "./tab-sections";
 import type { ConvertedNavNode, ConvertedSection } from "../types";
 import { createIgnore } from "./ignore-file";
 import { parseLooseJson, resolveReferences } from "./loose-json";
@@ -102,7 +103,9 @@ class MintlifySiteBuilder {
   private readonly allocator = new PagePathAllocator();
   private readonly byFile = new Map<string, { page: PagePlan; navTitle: string; isHidden: boolean } | null>();
   private readonly oldPaths = new Set<string>();
-  private readonly listed = new Set<string>();
+  /** The tab that lists each page first, by href. */
+  private readonly listed = new Map<string, string | undefined>();
+  private currentTab: string | undefined;
   private readonly isIgnored: (path: string) => boolean;
 
   constructor(repository: Repository, site: MintlifySite, specs: SpecRegistry, report: ImportReport) {
@@ -118,6 +121,7 @@ class MintlifySiteBuilder {
     const source = navigation.tabs.length > 0 ? navigation.tabs : [{ items: this.itemsFromFolders() }];
     const tabs = source.map((tab: MintlifyTab): TabPlan => {
       const nodes: ConvertedNavNode[] = [];
+      this.currentTab = tab.title;
       tab.items.forEach((item) => this.addItem(item, 0, nodes, false));
       return { ...(tab.title ? { title: tab.title } : {}), nodes };
     });
@@ -133,7 +137,7 @@ class MintlifySiteBuilder {
       const start = nodes.length;
       // In a group, the page of a nested group holds the other pages. A group at the top needs its heading.
       if (item.root && level > 0) this.addItem({ kind: "page", path: item.root }, level, nodes, isHiddenGroup);
-      if (nodes.length === start && !isHiddenGroup) nodes.push({ heading: item.title, depth: level + 1 });
+      if (nodes.length === start && !isHiddenGroup) nodes.push({ heading: item.title, ...this.groupIcon(item), depth: level + 1 });
       if (item.root && level === 0) this.addItem({ kind: "page", path: item.root }, level + 1, nodes, isHiddenGroup);
       for (const child of item.items) this.addItem(child, level + 1, nodes, isHiddenGroup);
       return;
@@ -148,10 +152,29 @@ class MintlifySiteBuilder {
       return;
     }
     const entry = this.addFile(file);
-    // One page can stand in two menus. Doxa shows it in the first.
-    if (!entry || isHidden || entry.isHidden || this.listed.has(entry.page.href)) return;
-    this.listed.add(entry.page.href);
+    if (!entry || isHidden || entry.isHidden) return;
+    // One page can stand in two menus. Doxa shows it in the first: the
+    // dashboard edits each page at one place in the navigation.
+    if (this.listed.has(entry.page.href)) {
+      const first = this.listed.get(entry.page.href);
+      if (first !== this.currentTab && this.currentTab) {
+        this.report.skipped.add({
+          sourcePath: entry.page.sourcePath,
+          href: entry.page.href,
+          detail: `Tab ${this.currentTab}`,
+          message: `The old site also lists this page in this tab. Doxa lists it once, in ${first ? `the tab ${first}` : "the first tab"}.`,
+        });
+      }
+      return;
+    }
+    this.listed.set(entry.page.href, this.currentTab);
     nodes.push(pageNode(entry.page, entry.navTitle, level));
+  }
+
+  /** The icon of a group heading. The report names an icon that Doxa does not have. */
+  private groupIcon(item: Extract<MintlifyItem, { kind: "group" }>): { icon?: string } {
+    const icon = reportedIcon(item.icon, this.report, this.site.configPath, null);
+    return icon ? { icon } : {};
   }
 
   /** The Markdown files that are pages: not the snippets, and not the files for contributors. */
@@ -216,6 +239,7 @@ class MintlifySiteBuilder {
     const description = readString(data.description);
     const icon = reportedIcon(data.icon, this.report, file, null);
     const keywords = readKeywords(data.keywords);
+    const layout = pageLayout(data.mode);
     const rulePaths = folderPath !== null && !hasFolderPage ? [folderPath, path] : [path];
     const page = this.addPage(withLiveHref(rulePaths, this.repository.pageHrefs.get(file)), {
       sourcePath: file,
@@ -224,6 +248,7 @@ class MintlifySiteBuilder {
       ...(description ? { description } : {}),
       ...(icon ? { icon } : {}),
       ...(keywords ? { keywords } : {}),
+      ...(layout ? { layout } : {}),
       ...(operation ? { operation } : {}),
     });
     const label = readString(data.tag) ?? (data.deprecated === true ? "deprecated" : undefined);
@@ -329,6 +354,19 @@ function withLiveHref(paths: string[], liveHref: string | undefined): string[] {
   return [liveHref, ...paths];
 }
 
+/**
+ * The Doxa layout of a Mintlify page mode. `custom` draws the page alone, as
+ * `landing` does. `wide` and `center` drop the table of contents, as `wide` does.
+ */
+function pageLayout(mode: unknown): PagePlan["layout"] {
+  switch (readString(mode)?.toLowerCase()) {
+    case "custom": return "landing";
+    case "wide":
+    case "center": return "wide";
+    default: return undefined;
+  }
+}
+
 function pageNode(page: PagePlan, title: string, level: number): ConvertedNavNode {
   return { title, href: page.href, ...(page.icon ? { icon: page.icon } : {}), ...(level > 0 ? { depth: level } : {}) };
 }
@@ -362,35 +400,34 @@ function findSpec(repository: Repository, root: string, source: string): string 
     .find((file) => /\.(?:json|ya?ml)$/i.test(file) && basename(file).replace(/\.(?:json|ya?ml)$/i, "").toLowerCase() === name);
 }
 
-const SECTION_SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** `[spec] METHOD path` of an `openapi:` or `api:` line. */
 const OPERATION_LINE = new RegExp(`^(?:(.+?)\\s+)?(${OPERATION_METHODS})\\s+(\\S+)$`, "i");
 
 /**
- * The renderer finds the section of a page by the first segment of its path. So
- * a tab is a section only when that segment is its own. The other tabs are
- * headings of the default section.
+ * The tab with the home page is the default section. Every other tab is a
+ * section of its own (`tabSectionSlugs`). A tab without a title or a path of
+ * its own joins the default section.
  */
 function createSections(tabs: readonly TabPlan[], pages: readonly PagePlan[], rootTarget: string | undefined): { sections: ConvertedSection[]; homePage?: string } {
   const hrefsOf = (tab: TabPlan) => tab.nodes.flatMap((node) => ("href" in node ? [node.href] : []));
   const first = tabs.length > 0 ? hrefsOf(tabs[0]!)[0] : undefined;
   const homePage = pages.find((page) => page.href === "/")?.href ?? pages.find((page) => page.href === rootTarget)?.href ?? first ?? pages[0]?.href;
-  const segmentsOf = (tab: TabPlan) => new Set(hrefsOf(tab).map((href) => href.split("/")[1] ?? ""));
-  const uses = new Map<string, number>();
-  for (const tab of tabs) for (const segment of segmentsOf(tab)) uses.set(segment, (uses.get(segment) ?? 0) + 1);
+  const homeTab = tabs.find((tab) => hrefsOf(tab).includes(homePage ?? "")) ?? tabs[0];
+  const others = tabs.filter((tab) => tab !== homeTab);
+  const slugs = tabSectionSlugs(others, homeTab?.nodes);
 
   const sections: ConvertedSection[] = [];
-  const defaults: TabPlan[] = [];
-  const homeTab = tabs.find((tab) => hrefsOf(tab).includes(homePage ?? "")) ?? tabs[0];
-  for (const tab of tabs) {
-    const [segment = "", ...others] = segmentsOf(tab);
-    const isOwn = tab !== homeTab && others.length === 0 && uses.get(segment) === 1 && segment !== "default" && SECTION_SLUG.test(segment);
-    if (isOwn) sections.push({ slug: segment, label: tab.title ?? humanizeSlug(segment), nodes: withoutTabLevel(tab.nodes) });
-    else defaults.push(tab);
-  }
+  const sectioned = new Set<TabPlan>();
+  others.forEach((tab, index) => {
+    const slug = slugs[index];
+    if (!slug) return;
+    sections.push({ slug, label: tab.title ?? humanizeSlug(slug), nodes: withoutTabLevel(tab.nodes) });
+    sectioned.add(tab);
+  });
+  const defaults = tabs.filter((tab) => !sectioned.has(tab));
   const isAlone = defaults.length === 1;
   const nodes = defaults.flatMap((tab) => (isAlone || !tab.title ? withoutTabLevel(tab.nodes) : [{ heading: tab.title }, ...tab.nodes]));
-  const label = (isAlone ? defaults[0]!.title : undefined) ?? "Documentation";
+  const label = (isAlone ? defaults[0]!.title : homeTab?.title) ?? "Documentation";
   return { sections: [{ slug: "default", label, nodes }, ...sections], ...(homePage ? { homePage } : {}) };
 }
 
@@ -402,7 +439,7 @@ function withoutTabLevel(nodes: readonly ConvertedNavNode[]): ConvertedNavNode[]
 function reportNavigation(site: MintlifySite, report: ImportReport): void {
   const { iconCount, otherLanguages, otherVersions } = site.navigation;
   const add = (detail: string, message: string) => report.skipped.add({ sourcePath: site.configPath, href: null, detail, message });
-  if (iconCount > 0) add(`${iconCount} menu ${iconCount === 1 ? "icon" : "icons"}`, "The Doxa sidebar shows icons beside pages only, not beside groups and tabs.");
+  if (iconCount > 0) add(`${iconCount} tab ${iconCount === 1 ? "icon" : "icons"}`, "The Doxa section tabs show no icons. Groups and pages keep theirs.");
   for (const { name, pages } of otherLanguages) add(`Language ${name}, ${pages.length} pages`, "Doxa sites have one language. Only the default one was imported.");
   for (const { name, pages } of otherVersions) add(`Version ${name}, ${pages.length} pages`, "The pages of this version keep their addresses, but the sidebar does not list them.");
 }

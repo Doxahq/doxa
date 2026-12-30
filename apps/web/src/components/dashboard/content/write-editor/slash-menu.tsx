@@ -7,6 +7,7 @@ import {
   Code2,
   FolderTree,
   GitFork,
+  Heading1,
   Heading2,
   Heading3,
   ImageIcon,
@@ -164,6 +165,16 @@ export const BLOCK_COMMANDS: BlockCommand[] = [
     icon: PlayCircle,
     run: (editor, range) =>
       editor.chain().focus().deleteRange(range).insertContent({ type: "embed", attrs: { attributes: [] } }).run(),
+  },
+  {
+    id: "hero",
+    node: "hero",
+    group: "components",
+    label: "Hero",
+    description: "Centered title for a landing page",
+    icon: Heading1,
+    run: (editor, range) =>
+      editor.chain().focus().deleteRange(range).insertContent({ type: "hero", attrs: { attributes: [] } }).run(),
   },
   {
     id: "note",

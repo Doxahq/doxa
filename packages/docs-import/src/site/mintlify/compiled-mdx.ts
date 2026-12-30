@@ -128,7 +128,7 @@ class TreeReader {
         }
         const key = propertyKey(property.key);
         if (key === "children") children.push(...this.read(property.value, depth + 1));
-        else if (key !== null) entries.push({ key, value: readValue(property.value, this.source, this.constants) });
+        else if (key !== null) entries.push({ key, value: this.propValue(property.value, depth) });
       }
     } else if (props) {
       entries.push({ key: "...", value: { kind: "unsupported", source: excerpt(this.source, props) } });
@@ -138,6 +138,16 @@ class TreeReader {
     if (!named) return [this.unsupported(node)];
     const element: CompiledElement = { type: "element", kind: named.kind, name: named.name, props: entries, children };
     return [element];
+  }
+
+  /** A literal, or an `<svg>` drawing: an icon that the author drew in the page. Never any other element. */
+  private propValue(node: Expression, depth: number): CompiledValue {
+    if (node.type !== "CallExpression" || node.callee.type !== "Identifier" || !this.bindings.jsx.has(node.callee.name)) {
+      return readValue(node, this.source, this.constants);
+    }
+    const [element] = this.read(node, depth + 1);
+    if (element?.type === "element" && element.kind === "html" && element.name === "svg") return { kind: "svg", element };
+    return { kind: "unsupported", source: excerpt(this.source, node) };
   }
 
   /** `Card`, `_components.p`, `"br"` or `Tree.Folder`. Null for a component that the page defines itself. */

@@ -3,7 +3,11 @@ import type { ComponentType, ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { ProseLink, type ProseLinkComponent } from "./link";
 
-export type CardVariant = "normal" | "small" | "image";
+/**
+ * - `image`: a picture of fixed height over the title.
+ * - `cover`: a 2:1 picture over the title and the description.
+ */
+export type CardVariant = "normal" | "small" | "image" | "cover";
 
 export type IconComponent = ComponentType<{ className?: string }>;
 
@@ -19,6 +23,8 @@ export interface CardProps {
   description?: string;
   href?: string;
   image?: string;
+  /** The picture for the dark mode. Without it, `image` shows in both modes. */
+  imageDark?: string;
   className?: string;
   external?: boolean;
   icon?: string;
@@ -55,6 +61,7 @@ export function createCard({
     description,
     href,
     image,
+    imageDark,
     className,
     external = false,
     icon,
@@ -63,6 +70,11 @@ export function createCard({
     children,
   }: CardProps) {
     const IconComponent = icon ? resolveIcon(icon) : null;
+    const isPicture = variant === "image" || variant === "cover";
+    const pictureClass =
+      variant === "cover"
+        ? "m-0! aspect-[2/1] w-full rounded-none! border-0 object-cover object-center"
+        : "m-0! h-[180px] w-full rounded-none! border-0 object-cover object-center";
 
     const content = (
       <div
@@ -73,13 +85,13 @@ export function createCard({
           href && "hover:bg-muted/50",
           variant === "small"
             ? "items-center space-x-2 p-3"
-            : variant === "image"
-              ? "h-full flex-col justify-between p-0"
+            : isPicture
+              ? cn("h-full flex-col p-0", variant === "image" && "justify-between")
               : "h-full flex-col justify-between p-3 sm:p-4",
           className,
         )}
       >
-        {external && href && variant !== "image" && ExternalIcon && (
+        {external && href && !isPicture && ExternalIcon && (
           <div
             className={cn(
               "absolute top-2 text-muted-foreground",
@@ -95,14 +107,24 @@ export function createCard({
               {subtitle}
             </p>
           )}
-          {image && variant === "image" && (
+          {image && isPicture && (
             <img
               src={resolveImageUrl(image)}
               alt={title ?? ""}
               width={400}
-              height={400}
+              height={variant === "cover" ? 200 : 400}
               loading="lazy"
-              className="m-0! h-[180px] w-full rounded-none! border-0 object-cover object-center"
+              className={cn(pictureClass, imageDark && "dark:hidden")}
+            />
+          )}
+          {image && imageDark && isPicture && (
+            <img
+              src={resolveImageUrl(imageDark)}
+              alt={title ?? ""}
+              width={400}
+              height={variant === "cover" ? 200 : 400}
+              loading="lazy"
+              className={cn(pictureClass, "hidden dark:block")}
             />
           )}
           {/* The icon sits beside the title, centered on its first line, so a
@@ -113,6 +135,7 @@ export function createCard({
             className={cn(
               "flex items-start gap-2.5",
               variant === "image" && "p-4",
+              variant === "cover" && "px-4 pt-3",
             )}
           >
             {iconImage && (
@@ -120,8 +143,10 @@ export function createCard({
                 src={resolveImageUrl(iconImage)}
                 alt=""
                 loading="lazy"
+                // `not-prose`: the article draws every image as wide as the
+                // text, and that rule wins over the size classes.
                 className={cn(
-                  "m-0! shrink-0 rounded-none! border-0 object-contain",
+                  "not-prose m-0! shrink-0 rounded-none! border-0 object-contain",
                   variant === "normal" ? "mt-1 size-5.5" : "mt-0.5 size-4",
                 )}
               />
@@ -139,7 +164,9 @@ export function createCard({
                 "min-w-0 font-semibold",
                 variant === "normal"
                   ? "text-lg leading-7"
-                  : "text-sm leading-5",
+                  : variant === "cover"
+                    ? "text-base leading-6"
+                    : "text-sm leading-5",
                 className,
               )}
             >
@@ -151,8 +178,17 @@ export function createCard({
               {description}
             </p>
           )}
+          {description && variant === "cover" && (
+            <p className="mx-4! mt-2! mb-4! text-sm font-normal text-muted-foreground">
+              {description}
+            </p>
+          )}
         </div>
-        {children}
+        {variant === "cover" && children ? (
+          <div className="px-4 pb-4">{children}</div>
+        ) : (
+          children
+        )}
       </div>
     );
 

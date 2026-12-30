@@ -254,7 +254,16 @@ async function resolveDocsRouteDataWithoutIcons(
       : normalizeRuntimeHref(resolution.href);
   const slug =
     resolution.type === "page" ? resolution.slug : normalizeRuntimeSlug(href);
-  const currentSection = getRuntimeSectionFromHref(sections, href);
+  const sectionListings = await measureDocsRouteStep(
+    timing,
+    "route.getSectionListings",
+    () => getSectionListings(source, sections)
+  );
+  const currentSection = getRuntimeSectionFromHref(
+    sections,
+    href,
+    sectionListings
+  );
   const sectionSlug = currentSection?.slug ?? "";
   const rawSectionNavigation = sectionSlug
     ? await measureDocsRouteStep(
@@ -710,6 +719,21 @@ export function getPreviousNextFromRuntimeRoutes(
     previous: index > 0 ? pages[index - 1] : null,
     next: index < pages.length - 1 ? pages[index + 1] : null,
   };
+}
+
+/** The hrefs that the routes of each section list, for the section of a page. */
+async function getSectionListings(
+  source: DoxaDocsRuntimeSource,
+  sections: readonly RuntimeSection[]
+): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  const entries = await Promise.all(
+    sections.map(async (section) => {
+      const routes = await source.getRoutes(section.slug);
+      const hrefs = new Set(routes.map((route) => normalizeRuntimeHref(route.href)));
+      return [section.slug, hrefs] as const;
+    })
+  );
+  return new Map(entries);
 }
 
 async function getSectionHomeHrefs(

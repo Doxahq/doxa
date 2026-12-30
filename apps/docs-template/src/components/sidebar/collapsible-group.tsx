@@ -2,8 +2,10 @@ import { useEffect, useId, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 
+import type { IconName } from "@/src/settings/icons";
 import { useCollapsedGroup } from "@/src/lib/sidebar-groups";
 import { cn } from "@/src/lib/utils";
+import { GroupIcon } from "@/src/components/sidebar/menu-items";
 
 /**
  * A top-level group heading that collapses and expands its pages. Groups
@@ -12,11 +14,13 @@ import { cn } from "@/src/lib/utils";
  */
 export function CollapsibleGroup({
   heading,
+  icon,
   hrefs,
   isReference,
   children,
 }: {
   heading: string;
+  icon?: IconName;
   /** The pages of the group, at any depth. */
   hrefs: readonly string[];
   isReference: boolean;
@@ -44,7 +48,10 @@ export function CollapsibleGroup({
         onClick={() => setCollapsed(!collapsed)}
         className="group/heading flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm font-semibold text-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="min-w-0 truncate">{heading}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <GroupIcon name={icon} className="size-4" />
+          <span className="min-w-0 truncate">{heading}</span>
+        </span>
         <Chevron
           aria-hidden="true"
           className={cn(

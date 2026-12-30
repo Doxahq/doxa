@@ -27,6 +27,33 @@ The import copies the content. It does not improve it.
 
 - **Same as the source:** words, order, code, links, images and their sizes,
   columns, callout types, tabs, icons and tables. A page keeps its address.
+- **Same menu:** every tab of the old site is a Doxa section, with the same
+  label and the same pages in the same order. The tab with the home page is
+  the default section. A tab keeps its path as its slug when all its pages sit
+  below one path that no other tab uses, else it takes a slug of its title
+  (`tabSectionSlugs`). A single anchor or product around the tabs is unwrapped,
+  as Mintlify shows its tabs in the top bar. The renderer puts a page in the
+  tab whose navigation lists it, so the pages keep their addresses (see "The
+  Section Of A Page" in [docs-artifact-compatibility.md](docs-artifact-compatibility.md)).
+  A page that two tabs list is in the first one only, and the report names
+  the other tab: the dashboard edits each page at one place in the menu.
+- **Page layouts:** a Mintlify `mode` becomes the Doxa `layout`: `custom`
+  is `landing`, and `wide` and `center` are `wide`. On such a page, the
+  importer turns the common hand-written HTML into Doxa components
+  (`blocks/html-layouts.ts`). A centered `<div>` with an `<h1>` and one or two
+  `<p>` becomes a `Hero`, and the last `<span>` of the title becomes its
+  accent. A `grid` whose every item has pictures, one heading and text becomes
+  a `CardGrid` of `cover` cards, with the most `grid-cols-N` as its columns.
+  A light and a dark picture (`dark:hidden`, `hidden dark:block`) become
+  `image` and `imageDark`. Any other HTML keeps the plain element rules.
+- **Group icons:** a Mintlify group keeps its icon, mapped to a Lucide name
+  (`doxaIconName`). The report names an icon that Doxa does not have. Tab
+  icons are not shown, because the Doxa section tabs have no icons.
+- **Card icons:** a card icon is an icon name, a picture address, or an
+  `<svg>` drawing in the page (`icon={<svg …/>}`). A picture becomes
+  `iconImage`, and the import copies it, also from a live site. A drawing
+  becomes an SVG file (`svgFromJsx`, path `doxa-drawings/icon-N.svg`,
+  `ConvertedImage.content`). The import cleans it as any other SVG file.
 - **From Doxa:** fonts, spacing, the design of the blocks, the sidebar and the
   page layout. Colors and logo come from the source when the repository has
   them.

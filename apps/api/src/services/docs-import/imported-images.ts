@@ -40,8 +40,9 @@ export async function importImages(
   site: Pick<ConvertedSite, "pages" | "images">,
   sources: Map<string, Uint8Array>,
 ): Promise<ImportedImages> {
-  const stored = await mapWithConcurrency(site.images, IMAGE_CONCURRENCY, async ({ sourcePath }) => {
-    const bytes = sources.get(sourcePath);
+  const stored = await mapWithConcurrency(site.images, IMAGE_CONCURRENCY, async ({ sourcePath, content }) => {
+    // A drawing in a page, such as an `<svg>` icon, has its text and no file.
+    const bytes = sources.get(sourcePath) ?? (content === undefined ? undefined : new TextEncoder().encode(content));
     if (!bytes) return { name: await assetName(sourcePath, "png"), file: null, problem: MISSING };
     const checked = await prepareImportedImage(bytes, { cleaner: env.SVG_CLEANER, compressor: env.IMAGE_COMPRESSOR });
     sources.delete(sourcePath);

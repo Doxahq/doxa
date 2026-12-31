@@ -1,19 +1,8 @@
-import { createElement } from "react";
-import { SiteConfigProvider } from "@/src/site-config/site-config-context";
-import { resolveSiteConfig, toClientSiteConfig } from "@doxahq/site-config";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 
 import { isOpenBranch } from "@/src/lib/sidebar-groups";
 import type { MenuRoute } from "@/src/components/sidebar/menu-items";
-import { PageMenu } from "@/src/components/sidebar/pagemenu";
+import { renderPageMenu } from "@/src/components/sidebar/page-menu-test-support";
 
 const nested: MenuRoute[] = [
   { title: "Welcome", href: "/" },
@@ -137,34 +126,17 @@ describe("isOpenBranch", () => {
   });
 });
 
-async function render(
+function render(
   routes: MenuRoute[],
   pathname: string,
   collapsibleGroups = false
 ): Promise<string> {
-  const config = toClientSiteConfig(
-    resolveSiteConfig({ layout: { collapsibleGroups } })
-  );
-  const rootRoute = createRootRoute({
-    component: () =>
-      createElement(SiteConfigProvider, {
-        config,
-        children: createElement(PageMenu, { routes }),
-      }),
-  });
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([
-      createRoute({ getParentRoute: () => rootRoute, path: "$" }),
-    ]),
-    history: createMemoryHistory({ initialEntries: [pathname] }),
-  });
-  await router.load();
-  return renderToStaticMarkup(createElement(RouterProvider, { router }));
+  return renderPageMenu({ routes, pathname, layout: { collapsibleGroups } });
 }
 
 /** The icons drawn beside group headings. */
 function groupIconCount(html: string): number {
-  return [...html.matchAll(/<svg [^>]*class="[^"]*text-foreground\/60/g)]
+  return [...html.matchAll(/<svg [^>]*class="size-(?:4|3\.5) shrink-0"/g)]
     .length;
 }
 

@@ -1,4 +1,10 @@
 import { useSiteConfig } from "@/src/site-config/site-config-context";
+import {
+  SIDEBAR_PAGE_ACTIVE_CLASS,
+  SIDEBAR_PAGE_ACTIVE_HOVER_CLASS,
+  SIDEBAR_PAGE_HOVER_CLASS,
+  sidebarPageClass,
+} from "@doxahq/docs-prose";
 import { useLocation } from "@tanstack/react-router";
 
 import type { IconName } from "@/src/settings/icons";
@@ -11,6 +17,7 @@ import {
   SidebarNavMarker,
   sidebarNavTitle,
 } from "@/src/components/sidebar/http-method-badge";
+import { useSidebarStyle } from "@/src/components/sidebar/use-sidebar-style";
 
 export interface SubLinkRoute {
   title: string;
@@ -30,6 +37,7 @@ export default function SubLink(
   const docsSidebarLinkPreload = createDocsSidebarLinkPreload(
     useSiteConfig().features
   );
+  const style = useSidebarStyle();
   const location = useLocation();
   const path = location.pathname;
 
@@ -44,9 +52,9 @@ export default function SubLink(
       title={displayTitle}
       {...docsSidebarLinkPreload}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground/80 hover:bg-muted hover:text-foreground",
-        isActive &&
-          "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary",
+        sidebarPageClass(style),
+        SIDEBAR_PAGE_HOVER_CLASS,
+        isActive && [SIDEBAR_PAGE_ACTIVE_CLASS, SIDEBAR_PAGE_ACTIVE_HOVER_CLASS],
         hasToggle && "pr-8"
       )}
     >

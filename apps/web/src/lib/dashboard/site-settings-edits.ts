@@ -1,11 +1,12 @@
 import type { z } from "zod"
 import {
   createDefaultSiteConfig,
+  isDefaultLayout,
+  resolveLayout,
   resolveSiteConfig,
   toEditableSiteConfig,
   type EditableSiteConfig,
   type EditableTheme,
-  DEFAULT_LAYOUT,
   type DocsRedirect,
   type ResolvedLayout,
   type ResolvedTheme,
@@ -41,9 +42,8 @@ export function withLayout(
   change: Partial<ResolvedLayout>,
 ): EditableSiteConfig {
   const { layout: previous, ...rest } = config
-  const next = { ...DEFAULT_LAYOUT, ...previous, ...change }
-  const keys = Object.keys(DEFAULT_LAYOUT) as (keyof ResolvedLayout)[]
-  return keys.every((key) => next[key] === DEFAULT_LAYOUT[key]) ? rest : { ...rest, layout: next }
+  const next = resolveLayout({ layout: { ...previous, ...change } })
+  return isDefaultLayout(next) ? rest : { ...rest, layout: next }
 }
 
 /** Sets the page that the site root shows. An empty href removes the choice. */

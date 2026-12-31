@@ -18,7 +18,8 @@ interface AssetUploadFieldProps {
   kind: SiteAssetKind
   label: string
   value: AssetRef | null
-  onChange: (ref: AssetRef | null) => void
+  /** `file`: the file of a new upload, so the caller can read its size. */
+  onChange: (ref: AssetRef | null, file?: File) => void
   /** The surface the asset appears on, so a logo is judged on its background. */
   surface?: "light" | "dark"
   hint?: string
@@ -55,7 +56,7 @@ export function AssetUploadField({
     const result = await upload(kind, file)
     if (result.ok) {
       setUploadIssues(result.warnings)
-      onChange(result.ref)
+      onChange(result.ref, file)
     } else {
       setUploadIssues(result.message ? [{ severity: "error", message: result.message }] : result.issues)
     }

@@ -114,7 +114,9 @@ async function uploadBranding(
   // One after the other: uploads of one site take the same lock.
   const light = await upload(branding.logoLight ?? branding.logoDark, "logo");
   const dark = branding.logoDark && branding.logoDark !== branding.logoLight ? await upload(branding.logoDark, "logo") : light;
-  return { logo: { light, dark }, favicon: await upload(branding.favicon, "favicon") };
+  // Mintlify and GitBook show an uploaded logo alone, without the site name.
+  const showName = light === null && dark === null ? {} : { showName: false };
+  return { logo: { light, dark, ...showName }, favicon: await upload(branding.favicon, "favicon") };
 }
 
 function buildSiteConfig(

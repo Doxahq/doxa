@@ -1,4 +1,12 @@
 import { useEffect, useId, type ReactNode } from "react";
+import {
+  SIDEBAR_HEADING_BUTTON_CLASS,
+  sidebarGroupClass,
+  sidebarHeadingClass,
+  sidebarHeadingIconClass,
+  sidebarListClass,
+  type SidebarGroupPlacement,
+} from "@doxahq/docs-prose";
 import { useLocation } from "@tanstack/react-router";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 
@@ -6,16 +14,19 @@ import type { IconName } from "@/src/settings/icons";
 import { useCollapsedGroup } from "@/src/lib/sidebar-groups";
 import { cn } from "@/src/lib/utils";
 import { GroupIcon } from "@/src/components/sidebar/menu-items";
+import { useSidebarStyle } from "@/src/components/sidebar/use-sidebar-style";
 
 /**
  * A top-level group heading that collapses and expands its pages. Groups
- * start expanded. The heading is larger than a plain one, and a chevron shows
- * the action: always when collapsed, on hover or focus when expanded.
+ * start expanded. The heading has the box of a heading that does not
+ * collapse, so the setting does not move the menu. A chevron shows the
+ * action: always when collapsed, on hover or focus when expanded.
  */
 export function CollapsibleGroup({
   heading,
   icon,
   hrefs,
+  placement,
   isReference,
   children,
 }: {
@@ -23,9 +34,11 @@ export function CollapsibleGroup({
   icon?: IconName;
   /** The pages of the group, at any depth. */
   hrefs: readonly string[];
+  placement: SidebarGroupPlacement;
   isReference: boolean;
   children: ReactNode;
 }) {
+  const style = useSidebarStyle();
   const [collapsed, setCollapsed] = useCollapsedGroup(
     `${heading}\u0000${hrefs[0] ?? ""}`
   );
@@ -39,17 +52,18 @@ export function CollapsibleGroup({
   }, [containsCurrent, pathname, setCollapsed]);
 
   const Chevron = collapsed ? LuChevronRight : LuChevronDown;
+  const list = sidebarListClass(style, { dense: isReference });
   return (
-    <div className={isReference ? "mt-3" : "mt-2"}>
+    <div className={cn(list, sidebarGroupClass(style, placement))}>
       <button
         type="button"
         aria-expanded={!collapsed}
         aria-controls={pagesId}
         onClick={() => setCollapsed(!collapsed)}
-        className="group/heading flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm font-semibold text-foreground/80 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(sidebarHeadingClass(style), SIDEBAR_HEADING_BUTTON_CLASS)}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <GroupIcon name={icon} className="size-4" />
+          <GroupIcon name={icon} className={sidebarHeadingIconClass(style)} />
           <span className="min-w-0 truncate">{heading}</span>
         </span>
         <Chevron
@@ -62,11 +76,7 @@ export function CollapsibleGroup({
         />
       </button>
       <CollapsiblePanel id={pagesId} collapsed={collapsed}>
-        <div
-          className={`flex flex-col pt-2 ${isReference ? "gap-0.5" : "gap-1"}`}
-        >
-          {children}
-        </div>
+        <div className={list}>{children}</div>
       </CollapsiblePanel>
     </div>
   );

@@ -1,3 +1,5 @@
+import { isWordmarkLogo } from "@doxahq/site-config";
+
 import { isNeutral, parseColor, toHex } from "./color";
 import { lookupContextDevBrand } from "./context-dev";
 import { fetchPublic, type Fetcher } from "./fetch";
@@ -24,7 +26,8 @@ export interface DiscoveredBranding {
   homepage: string | null;
   repositoryUrl: string;
   repositoryIsPrivate: boolean;
-  logo: { light: string; dark: string | null; source: LogoSource } | null;
+  /** `wordmark`: the logo is wide, so it holds the site name itself. */
+  logo: { light: string; dark: string | null; source: LogoSource; wordmark: boolean } | null;
   favicon: string | null;
   primaryColor: { hex: string; source: "logo" | "context_dev_logo" } | null;
   socials: SocialLinks;
@@ -121,6 +124,7 @@ export async function discoverBranding(
         light: await input.storeAsset("logo", chosen.light.bytes),
         dark: chosen.dark ? await input.storeAsset("logo", chosen.dark.bytes) : null,
         source: chosen.source,
+        wordmark: isWordmarkLogo(chosen.light.info.width ?? 0, chosen.light.info.height ?? 0),
       }
     : null;
 

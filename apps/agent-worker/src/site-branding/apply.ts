@@ -49,7 +49,13 @@ export function applyDiscoveredBranding(
       ...next,
       branding: {
         ...next.branding,
-        logo: { ...next.branding?.logo, light: found.logo.light, dark: found.logo.dark },
+        logo: {
+          ...next.branding?.logo,
+          light: found.logo.light,
+          dark: found.logo.dark,
+          // A wordmark already shows the name, so the header shows it alone.
+          ...(found.logo.wordmark ? { showName: false } : {}),
+        },
       },
     };
     applied.push("logo");

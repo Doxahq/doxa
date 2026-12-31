@@ -9,7 +9,12 @@ export {
   themeFileSchema,
   type ResolvedTheme,
 } from "./schema/theme";
-export { brandingSchema } from "./schema/branding";
+export {
+  brandingSchema,
+  isWordmarkLogo,
+  showsSiteName,
+  WORDMARK_MIN_ASPECT,
+} from "./schema/branding";
 export { navbarSchema, linkSchema } from "./schema/navbar";
 export { footerSchema } from "./schema/footer";
 export { seoSchema } from "./schema/seo";
@@ -32,14 +37,22 @@ export {
 export {
   DEFAULT_LAYOUT,
   docsLayout,
+  GROUP_HEADING_STYLES,
+  isDefaultLayout,
   layoutSchema,
+  PAGE_LINK_STYLES,
+  resolveLayout,
   sidebarPosition,
+  sidebarStyle,
   SECTION_TABS_PLACEMENTS,
   SIDEBAR_POSITIONS,
   type DocsLayout,
+  type GroupHeadingStyle,
+  type PageLinkStyle,
   type ResolvedLayout,
   type SectionTabsPlacement,
   type SidebarPosition,
+  type SidebarStyle,
 } from "./schema/layout";
 export { homePageSchema, resolveHomeHref } from "./schema/home-page";
 export { redirectsSchema, SITE_REDIRECT_LIMITS } from "./schema/redirects";

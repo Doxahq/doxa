@@ -2,7 +2,7 @@
 
 **Status:** Implemented, not deployed
 
-**Last reviewed:** 2026-11-20
+**Last reviewed:** 2026-12-30
 
 ## Purpose
 
@@ -79,6 +79,23 @@ Each candidate must pass `inspectImage`:
 - An SVG whose paint is all light is a logo for dark backgrounds. It becomes
   the dark variant, and the search continues for a light logo.
 
+### The Site Name Next to the Logo
+
+The docs header draws a site logo at a fixed height (28 pixels alone, 24
+pixels next to the name) and at its own width, up to 200 pixels. It shows the
+site name next to the logo unless `branding.logo.showName` is `false`. A
+config without the field shows the name, so sites made before the field keep
+their header. Without a logo of its own, a site always shows the Doxa mark and
+its name (`showsSiteName` in `@doxahq/site-config`).
+
+Three writers turn the name off for a wordmark, a logo that already shows it:
+
+- This step, for a wordmark logo.
+- The Logo card in Site settings › Appearance, when a person uploads a
+  wordmark. The card also has the switch "Site name next to the logo".
+- The docs import from Mintlify or GitBook, for every imported logo: both
+  products show an uploaded logo without the site name.
+
 ## Choosing the Primary Color
 
 The color comes only from the chosen logo: the most used colored paint of an
@@ -97,6 +114,7 @@ brand color, such as lime, therefore applies to the dark mode only.
 | Field | Filled when |
 | --- | --- |
 | `branding.logo.light`, `branding.logo.dark` | Both are empty |
+| `branding.logo.showName` (set to `false`) | The step fills the logo, and the light logo is a wordmark: at least twice as wide as it is tall (`isWordmarkLogo`) |
 | `branding.favicon` | It is empty |
 | `theme.tokens.light/dark.primary` | `theme.primary` is empty and the tokens equal the preset |
 | `navbar.github` | It is empty and the repository is public |

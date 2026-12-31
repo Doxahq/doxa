@@ -12,6 +12,28 @@ import { z } from "zod";
 export const SIDEBAR_POSITIONS = ["beside-content", "page-edge"] as const;
 export type SidebarPosition = (typeof SIDEBAR_POSITIONS)[number];
 
+/**
+ * How the sidebar draws a group heading (the label above a group of pages).
+ *
+ * - `bold`: the text color and a bold font, at the size of the page links.
+ * - `small`: a small label in the muted text color, as the sidebar was
+ *   before these styles.
+ * - `caps`: a small label in capital letters with wide letter spacing, in
+ *   the muted text color.
+ */
+export const GROUP_HEADING_STYLES = ["bold", "small", "caps"] as const;
+export type GroupHeadingStyle = (typeof GROUP_HEADING_STYLES)[number];
+
+/**
+ * How the sidebar draws its page links.
+ *
+ * - `subtle`: the muted text color, quieter than the group headings.
+ * - `bright`: the text color, a little dimmer than bold group headings.
+ * - `compact`: the muted text color, smaller and closer together.
+ */
+export const PAGE_LINK_STYLES = ["subtle", "bright", "compact"] as const;
+export type PageLinkStyle = (typeof PAGE_LINK_STYLES)[number];
+
 export const layoutSchema = z
   .object({
     sidebar: z.enum(SIDEBAR_POSITIONS).default("beside-content"),
@@ -20,24 +42,57 @@ export const layoutSchema = z
      * expand from their heading. They all start expanded.
      */
     collapsibleGroups: z.boolean().default(false),
+    groupHeadings: z.enum(GROUP_HEADING_STYLES).default("bold"),
+    pageLinks: z.enum(PAGE_LINK_STYLES).default("subtle"),
+    /** A thin line separates each group of the sidebar from the one above it. */
+    groupLines: z.boolean().default(true),
   })
   .strict();
 
 export type ResolvedLayout = z.output<typeof layoutSchema>;
 
 /** Every layout value at its default: the same as a config without `layout`. */
-export const DEFAULT_LAYOUT: ResolvedLayout = {
-  sidebar: "beside-content",
-  collapsibleGroups: false,
-};
+export const DEFAULT_LAYOUT: ResolvedLayout = layoutSchema.parse({});
+
+/** The layout values that set the look of the sidebar. */
+export type SidebarStyle = Pick<
+  ResolvedLayout,
+  "groupHeadings" | "pageLinks" | "groupLines"
+>;
 
 interface LayoutConfig {
   layout?: Partial<ResolvedLayout>;
 }
 
+/** Every layout value of a config. A value the config does not set keeps its default. */
+export function resolveLayout(config: LayoutConfig): ResolvedLayout {
+  const layout = config.layout ?? {};
+  return {
+    sidebar: layout.sidebar ?? DEFAULT_LAYOUT.sidebar,
+    collapsibleGroups:
+      layout.collapsibleGroups ?? DEFAULT_LAYOUT.collapsibleGroups,
+    groupHeadings: layout.groupHeadings ?? DEFAULT_LAYOUT.groupHeadings,
+    pageLinks: layout.pageLinks ?? DEFAULT_LAYOUT.pageLinks,
+    groupLines: layout.groupLines ?? DEFAULT_LAYOUT.groupLines,
+  };
+}
+
+const LAYOUT_KEYS = layoutSchema.keyof().options;
+
+/** Whether every layout value is at its default, so a config needs no `layout`. */
+export function isDefaultLayout(layout: ResolvedLayout): boolean {
+  return LAYOUT_KEYS.every((key) => layout[key] === DEFAULT_LAYOUT[key]);
+}
+
 /** The sidebar position of a config. A config without `layout` keeps the default. */
 export function sidebarPosition(config: LayoutConfig): SidebarPosition {
-  return config.layout?.sidebar ?? DEFAULT_LAYOUT.sidebar;
+  return resolveLayout(config).sidebar;
+}
+
+/** The look of the sidebar of a config. */
+export function sidebarStyle(config: LayoutConfig): SidebarStyle {
+  const { groupHeadings, pageLinks, groupLines } = resolveLayout(config);
+  return { groupHeadings, pageLinks, groupLines };
 }
 
 /**
@@ -60,11 +115,9 @@ export interface DocsLayout extends ResolvedLayout {
 
 /** The docs page layout of a config: the one place that resolves it. */
 export function docsLayout(config: LayoutConfig): DocsLayout {
-  const sidebar = sidebarPosition(config);
+  const layout = resolveLayout(config);
   return {
-    sidebar,
-    collapsibleGroups:
-      config.layout?.collapsibleGroups ?? DEFAULT_LAYOUT.collapsibleGroups,
-    sectionTabs: sidebar === "page-edge" ? "in-navbar" : "below-navbar",
+    ...layout,
+    sectionTabs: layout.sidebar === "page-edge" ? "in-navbar" : "below-navbar",
   };
 }

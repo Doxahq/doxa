@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { isWordmarkLogo, showsSiteName, type AssetRef } from "@doxahq/site-config"
 
 import { EntitlementBadge } from "~/components/dashboard/content/site-settings/fields/entitlement-gate"
 import { AssetUploadField } from "~/components/dashboard/content/site-settings/fields/asset-upload-field"
@@ -13,6 +14,7 @@ import {
   ValidatedField,
 } from "~/components/dashboard/content/site-settings/fields/validated-field"
 import { useSiteSettingsContext } from "~/components/dashboard/content/site-settings/site-settings-context"
+import { readImageSize } from "~/lib/dashboard/image-size"
 import { describeSiteAssetFiles } from "~/lib/dashboard/site-asset-files"
 import { fieldIdForPointer, issuesAt } from "~/lib/dashboard/site-settings-issues"
 
@@ -31,6 +33,12 @@ export function BrandingTab({ afterSite }: { afterSite?: ReactNode } = {}) {
       branding: { ...current.branding, logo: { ...current.branding.logo, ...next } },
     }))
   const isPoweredByLocked = !state.entitlements.removePoweredBy
+  const hasLogo = branding.logo.light !== null || branding.logo.dark !== null
+  // A new logo decides if the name shows next to it: a wordmark already shows the name.
+  const changeLogo = (mode: "light" | "dark") => async (ref: AssetRef | null, file?: File) => {
+    const size = ref && file ? await readImageSize(file) : null
+    setLogo({ [mode]: ref, ...(size ? { showName: !isWordmarkLogo(size.width, size.height) } : {}) })
+  }
 
   return (
     <div className="space-y-8">
@@ -69,7 +77,7 @@ export function BrandingTab({ afterSite }: { afterSite?: ReactNode } = {}) {
               kind="logo"
               label="Logo for light mode"
               value={branding.logo.light}
-              onChange={(light) => setLogo({ light })}
+              onChange={(ref, file) => void changeLogo("light")(ref, file)}
               surface="light"
               showFileRules={false}
             />
@@ -78,7 +86,7 @@ export function BrandingTab({ afterSite }: { afterSite?: ReactNode } = {}) {
               kind="logo"
               label="Logo for dark mode"
               value={branding.logo.dark}
-              onChange={(dark) => setLogo({ dark })}
+              onChange={(ref, file) => void changeLogo("dark")(ref, file)}
               surface="dark"
               showFileRules={false}
             />
@@ -88,6 +96,15 @@ export function BrandingTab({ afterSite }: { afterSite?: ReactNode } = {}) {
             Both logos: {describeSiteAssetFiles("logo")}
           </p>
         </div>
+        {hasLogo ? (
+          <SwitchRow
+            id={fieldIdForPointer("/branding/logo/showName")}
+            title="Site name next to the logo"
+            description="The header shows the site name beside the logo. Turn it off when the logo already shows the name. A new logo sets it from its shape."
+            checked={showsSiteName(config)}
+            onCheckedChange={(showName) => setLogo({ showName })}
+          />
+        ) : null}
         <ValidatedField
           pointer="/branding/logo/href"
           label="Logo link"

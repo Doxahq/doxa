@@ -16,6 +16,20 @@
 export { ARTICLE_PROSE_CLASS } from "./article";
 
 export {
+  SIDEBAR_DIVIDER_CLASS,
+  SIDEBAR_HEADING_BUTTON_CLASS,
+  SIDEBAR_PAGE_ACTIVE_CLASS,
+  SIDEBAR_PAGE_ACTIVE_HOVER_CLASS,
+  SIDEBAR_PAGE_HOVER_CLASS,
+  sidebarGroupClass,
+  sidebarHeadingClass,
+  sidebarHeadingIconClass,
+  sidebarListClass,
+  sidebarPageClass,
+  type SidebarGroupPlacement,
+} from "./sidebar-style";
+
+export {
   activeTocIndex,
   tocScrollTargets,
   tocTriggers,

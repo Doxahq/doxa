@@ -161,6 +161,8 @@ describe("toImportedSite", () => {
       redirects: [{ from: "/old", to: "/start" }],
       theme: { primary: "#0a7bff" },
     });
+    // Mintlify and GitBook show an uploaded logo alone, without the site name.
+    expect(result.content.siteConfig.branding.logo.showName).toBe(false);
     expect(mocks.upload.mock.calls.map(([, , kind]) => kind)).toEqual(["logo", "favicon"]);
     expect(result.report.redirectCount).toBe(1);
   });
@@ -176,6 +178,8 @@ describe("toImportedSite", () => {
     expect(result.report.skipped.items).toEqual([
       expect.objectContaining({ sourcePath: "logo.png", message: expect.stringContaining("Add it in the site settings") }),
     ]);
+    // Without the logo, the header shows the site name.
+    expect(result.content.siteConfig.branding.logo).not.toHaveProperty("showName");
   });
 
   test("a home page that no page has is left out, and too many redirects are counted", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { InternalApiRpc } from "@doxahq/contracts";
-import { resolveSiteConfig } from "@doxahq/site-config";
+import { resolveSiteConfig, showsSiteName } from "@doxahq/site-config";
 import { applyDiscoveredBranding } from "../src/site-branding/apply";
 import { discoverBranding, type DiscoveredBranding } from "../src/site-branding/discover";
 import { fetchPublic, isFetchableUrl, type Fetcher } from "../src/site-branding/fetch";
@@ -285,7 +285,7 @@ function discovered(overrides: Partial<DiscoveredBranding> = {}): DiscoveredBran
     homepage: "https://acme.dev/",
     repositoryUrl: "https://github.com/acme/tool",
     repositoryIsPrivate: false,
-    logo: { light: `asset:${"a".repeat(64)}`, dark: `asset:${"b".repeat(64)}`, source: "readme_picture" },
+    logo: { light: `asset:${"a".repeat(64)}`, dark: `asset:${"b".repeat(64)}`, source: "readme_picture", wordmark: false },
     favicon: `asset:${"c".repeat(64)}`,
     primaryColor: { hex: "#635BFF", source: "logo" },
     socials: { github: "https://github.com/acme", x: "https://x.com/acmehq" },
@@ -306,6 +306,16 @@ describe("applying branding", () => {
     expect(resolved.navbar.github).toBe("https://github.com/acme/tool");
     expect(resolved.footer.socials).toMatchObject({ github: "https://github.com/acme", x: "https://x.com/acmehq" });
     expect(resolved.footer.groups).toHaveLength(1);
+  });
+
+  test("shows a wordmark logo without the site name next to it, and an icon logo with it", () => {
+    const logo = { light: `asset:${"a".repeat(64)}`, dark: null, source: "readme_picture" as const };
+    const wordmark = resolveSiteConfig(applyDiscoveredBranding(undefined, "Tool", discovered({ logo: { ...logo, wordmark: true } })).config);
+    const icon = resolveSiteConfig(applyDiscoveredBranding(undefined, "Tool", discovered({ logo: { ...logo, wordmark: false } })).config);
+    expect(wordmark.branding.logo.showName).toBe(false);
+    expect(showsSiteName(wordmark)).toBe(false);
+    expect(icon.branding.logo.showName).toBeUndefined();
+    expect(showsSiteName(icon)).toBe(true);
   });
 
   test("keeps a light brand color out of the light theme, where it does not read", () => {

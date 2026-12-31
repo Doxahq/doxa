@@ -54,6 +54,9 @@ The import copies the content. It does not improve it.
   `iconImage`, and the import copies it, also from a live site. A drawing
   becomes an SVG file (`svgFromJsx`, path `doxa-drawings/icon-N.svg`,
   `ConvertedImage.content`). The import cleans it as any other SVG file.
+- **Logo:** an imported logo shows without the site name next to it
+  (`branding.logo.showName: false`), as on Mintlify and GitBook. See
+  `site-branding.md`, "The Site Name Next to the Logo".
 - **From Doxa:** fonts, spacing, the design of the blocks, the sidebar and the
   page layout. Colors and logo come from the source when the repository has
   them.

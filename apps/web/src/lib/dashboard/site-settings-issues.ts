@@ -175,6 +175,7 @@ const SEGMENT_LABELS: Readonly<Record<string, string>> = {
   light: "Light",
   dark: "Dark",
   href: "Link",
+  showName: "Site name next to the logo",
   favicon: "Favicon",
   ogImage: "Social image",
   poweredBy: "Powered by Doxa",
@@ -210,6 +211,12 @@ const SEGMENT_LABELS: Readonly<Record<string, string>> = {
   from: "From",
   to: "To",
   features: "Features",
+  layout: "Layout",
+  sidebar: "Sidebar position",
+  collapsibleGroups: "Collapsible groups",
+  groupHeadings: "Group headings",
+  pageLinks: "Page links",
+  groupLines: "Lines between groups",
 }
 
 /** A readable location for the issue summary, for example "Navbar · Links 3 · Link". */

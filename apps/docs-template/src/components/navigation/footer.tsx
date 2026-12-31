@@ -24,7 +24,7 @@ export function Footer() {
     <footer className="not-prose">
       <div className="mt-18 flex flex-col gap-7 border-t pt-7 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <Logo size={18} className="text-[15px]" />
+          <Logo size={18} logoHeight={24} className="text-[15px]" />
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             {/* The icons pad themselves, so they need the pull only at the edge. */}
             <SocialLinks

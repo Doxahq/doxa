@@ -19,6 +19,7 @@ describe the implemented state.
 - [Production docs pre-rendering](production-docs-prerendering.md)
 - [Docs on a subpath](docs-subpath.md)
 - [Redirects](docs-redirects.md)
+- [Docs sidebar layout and look](docs-sidebar.md)
 - [Custom domain certificates](custom-domain-certificates.md)
 - [Docs artifact compatibility](docs-artifact-compatibility.md)
 - [Docs content storage](docs-content-storage.md)

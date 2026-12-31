@@ -4,6 +4,11 @@ import {
   navNodeDepth,
   type NavTreeItem,
 } from "@doxahq/contracts/docs-navigation-tree";
+import {
+  SIDEBAR_HEADING_BUTTON_CLASS,
+  sidebarListClass,
+  sidebarPageClass,
+} from "@doxahq/docs-prose";
 import { useLocation } from "@tanstack/react-router";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 
@@ -16,6 +21,7 @@ import {
 } from "@/src/components/sidebar/collapsible-group";
 import {
   GroupIcon,
+  groupPlacement,
   isMenuHeading,
   isMenuPage,
   MenuHeading,
@@ -24,6 +30,7 @@ import {
   type MenuRoute,
 } from "@/src/components/sidebar/menu-items";
 import SubLink from "@/src/components/sidebar/sublink";
+import { useSidebarStyle } from "@/src/components/sidebar/use-sidebar-style";
 
 interface MenuStyle {
   isReference: boolean;
@@ -52,7 +59,7 @@ function MenuItems({
   items,
   ...style
 }: MenuStyle & { items: readonly NavTreeItem<MenuRoute>[] }) {
-  return items.map(({ node, index, children }) => {
+  return items.map(({ node, index, children }, position) => {
     if ("spacer" in node) {
       return <MenuSpacer key={`spacer-${index}`} index={index} />;
     }
@@ -72,12 +79,14 @@ function MenuItems({
           </NestedGroup>
         );
       }
+      const placement = groupPlacement(items[position - 1]?.node);
       return style.collapsibleGroups ? (
         <CollapsibleGroup
           key={key}
           heading={node.heading}
           icon={node.icon}
           hrefs={branchHrefs(children)}
+          placement={placement}
           isReference={style.isReference}
         >
           {pages}
@@ -89,7 +98,7 @@ function MenuItems({
             key={key}
             heading={node.heading}
             icon={node.icon}
-            isReference={style.isReference}
+            placement={placement}
           />,
           <MenuItems key={`pages-${index}`} items={children} {...style} />,
         ]
@@ -112,7 +121,10 @@ function MenuItems({
   });
 }
 
-/** A group inside another group. Its whole heading is the toggle. */
+/**
+ * A group inside another group. Its whole heading is the toggle, drawn as a
+ * row of the page links around it.
+ */
 function NestedGroup({
   heading,
   icon,
@@ -126,6 +138,7 @@ function NestedGroup({
   isReference: boolean;
   children: ReactNode;
 }) {
+  const style = useSidebarStyle();
   const pathname = useLocation().pathname;
   const [open, setOpen] = useOpenBranch(
     `${heading}\u0000${hrefs[0] ?? ""}`,
@@ -141,10 +154,14 @@ function NestedGroup({
         aria-expanded={open}
         aria-controls={pagesId}
         onClick={() => setOpen(!open)}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium text-foreground/80 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          sidebarPageClass(style),
+          SIDEBAR_HEADING_BUTTON_CLASS,
+          "text-left font-medium"
+        )}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <GroupIcon name={icon} className="size-4" />
+          <GroupIcon name={icon} className="size-4 shrink-0" />
           <span className="min-w-0 truncate">{heading}</span>
         </span>
         <Chevron
@@ -215,12 +232,13 @@ function BranchPanel({
   isReference: boolean;
   children: ReactNode;
 }) {
+  const style = useSidebarStyle();
   return (
     <CollapsiblePanel id={id} collapsed={!open}>
       <div
         className={cn(
-          "mt-1 ml-3 flex flex-col border-l border-foreground/10 pl-2",
-          isReference ? "gap-0.5" : "gap-1"
+          sidebarListClass(style, { dense: isReference }),
+          "mt-1 ml-3 border-l border-foreground/10 pl-2"
         )}
       >
         {children}

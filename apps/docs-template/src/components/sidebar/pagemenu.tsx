@@ -1,10 +1,13 @@
 import { useSiteConfig } from "@/src/site-config/site-config-context";
+import { sidebarListClass } from "@doxahq/docs-prose";
 import { docsLayout } from "@doxahq/site-config";
 
 import { Routes } from "@/src/lib/pageroutes";
 import { groupMenu } from "@/src/lib/sidebar-groups";
+import { cn } from "@/src/lib/utils";
 import { CollapsibleGroup } from "@/src/components/sidebar/collapsible-group";
 import {
+  groupPlacement,
   isMenuHeading,
   isMenuPage,
   MenuHeading,
@@ -27,28 +30,28 @@ export function PageMenu({
 }: PageMenuProps) {
   const list = routes ?? Routes;
   const isReference = variant === "reference";
-  const { collapsibleGroups } = docsLayout(useSiteConfig());
+  const layout = docsLayout(useSiteConfig());
+  const menuClass = cn(
+    sidebarListClass(layout, { dense: isReference }),
+    "pb-6"
+  );
 
   if (isNestedMenu(list)) {
     return (
-      <div
-        className={`flex flex-col pb-6 ${isReference ? "gap-0.5" : "gap-1"}`}
-      >
+      <div className={menuClass}>
         <NestedMenu
           routes={list}
           isReference={isReference}
           isSheet={isSheet}
-          collapsibleGroups={collapsibleGroups}
+          collapsibleGroups={layout.collapsibleGroups}
         />
       </div>
     );
   }
 
-  if (collapsibleGroups) {
+  if (layout.collapsibleGroups) {
     return (
-      <div
-        className={`flex flex-col pb-6 ${isReference ? "gap-0.5" : "gap-1"}`}
-      >
+      <div className={menuClass}>
         {groupMenu(list, isMenuHeading, isMenuPage).map((block) => {
           if (block.type === "group") {
             return (
@@ -57,6 +60,7 @@ export function PageMenu({
                 heading={block.heading}
                 icon={block.icon}
                 hrefs={block.pages.map((page) => page.href)}
+                placement={groupPlacement(list[block.index - 1])}
                 isReference={isReference}
               >
                 {block.pages.map((page) => (
@@ -78,7 +82,7 @@ export function PageMenu({
   }
 
   return (
-    <div className={`flex flex-col pb-6 ${isReference ? "gap-0.5" : "gap-1"}`}>
+    <div className={menuClass}>
       {list.map((item, index) => {
         if ("spacer" in item) {
           return <MenuSpacer key={`spacer-${index}`} index={index} />;
@@ -89,21 +93,12 @@ export function PageMenu({
               key={`heading-${item.heading}-${index}`}
               heading={item.heading}
               icon={item.icon}
-              isReference={isReference}
+              placement={groupPlacement(list[index - 1])}
             />
           );
         }
         if (isMenuPage(item)) {
-          return (
-            <SubLink
-              key={item.href}
-              {...{
-                ...item,
-                href: item.href,
-                isSheet,
-              }}
-            />
-          );
+          return <SubLink key={item.href} {...item} isSheet={isSheet} />;
         }
         return null;
       })}

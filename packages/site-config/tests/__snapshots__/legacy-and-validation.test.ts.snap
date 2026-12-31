@@ -43,6 +43,9 @@ exports[`issue model and schema output > emits stable JSON Schemas 1`] = `
                 "null",
               ],
             },
+            "showName": {
+              "type": "boolean",
+            },
           },
           "type": "object",
         },
@@ -346,6 +349,28 @@ exports[`issue model and schema output > emits stable JSON Schemas 1`] = `
         "collapsibleGroups": {
           "default": false,
           "type": "boolean",
+        },
+        "groupHeadings": {
+          "default": "bold",
+          "enum": [
+            "bold",
+            "small",
+            "caps",
+          ],
+          "type": "string",
+        },
+        "groupLines": {
+          "default": true,
+          "type": "boolean",
+        },
+        "pageLinks": {
+          "default": "subtle",
+          "enum": [
+            "subtle",
+            "bright",
+            "compact",
+          ],
+          "type": "string",
         },
         "sidebar": {
           "default": "beside-content",

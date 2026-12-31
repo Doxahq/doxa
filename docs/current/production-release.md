@@ -33,7 +33,7 @@ calls new code. Services that call one another share a tier.
 
 | Tier | Services |
 |---|---|
-| 1 | docs resolver, playground proxy, agent container (live, see below) |
+| 1 | docs resolver, playground proxy, site reader, agent container (live, see below) |
 | 2 | search gateway |
 | 3 | docs runtime, shared renderer, API edge (and its origin color), dispatcher, prerenderer |
 | 4 | email Worker, MCP Worker, agent Worker |
@@ -51,6 +51,8 @@ such a service deploys it live, and the log says why:
   migration tag of the config with the deployed tag. A Worker with a new tag
   deploys live.
 - **A new Worker.** A version can be uploaded only to a Worker that exists.
+  The site reader (`doxa-site-reader`) is new in the release after
+  2026-12-06, so its first stage step deploys it live.
 
 ## The API origin: blue and green
 

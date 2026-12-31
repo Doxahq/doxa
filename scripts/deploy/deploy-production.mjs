@@ -50,6 +50,8 @@ const STEPS = [
   stageStep("docs-resolver", "the private docs resolver"),
   stageStep("docs-runtime", "the docs runtime"),
   stageStep("try-proxy", "the playground proxy"),
+  // The API edge binds to the site reader, so it must exist before the api step.
+  stageStep("site-reader", "the site reader"),
   stageStep("search-gateway", "the search gateway"),
   {
     name: "docs-rendering",
